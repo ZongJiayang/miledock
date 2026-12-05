@@ -1,3 +1,4 @@
+# 集成测试会实际写入 PostgreSQL 和 Redis，使用测试专用连接。
 spring:
   datasource:
     url: ${TEST_DB_URL:jdbc:postgresql://localhost:5432/miledock_test}

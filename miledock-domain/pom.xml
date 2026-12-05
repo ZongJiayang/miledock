@@ -1,5 +1,6 @@
 <?xml version="1.0" ?>
 <project xmlns="http://maven.apache.org/POM/4.0.0">
+    <!-- 领域代码只依赖公共类型，JUnit 仅进入测试类路径。 -->
     <modelVersion>4.0.0</modelVersion>
     <parent>
         <groupId>com.miledock</groupId>

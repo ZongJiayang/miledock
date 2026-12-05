@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.*;
 import java.net.URI;
 import java.util.UUID;
 
+/** 业务用户资料的 HTTP 入口，将创建、查询和禁用请求交给应用服务。 */
 @RestController
 @RequestMapping("/api/v1/users")
 public class UserController {

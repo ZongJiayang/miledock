@@ -3,6 +3,7 @@ package com.miledock.domain.identity.model;
 import java.util.UUID;
 import com.miledock.types.exception.BusinessException;
 
+/** 业务用户实体，在创建和从存储重建时均校验用户名与显示名称。 */
 public final class User {
     private final UUID id;
     private final String username;
@@ -24,9 +25,11 @@ public final class User {
     public static User create(String username, String displayName) {
         return new User(UUID.randomUUID(), username, displayName, UserStatus.ENABLED, 0);
     }
+    /** 保留已有标识、状态与版本，以便后续写入时检测并发修改。 */
     public static User restore(UUID id, String username, String displayName, UserStatus status, long version) {
         return new User(id, username, displayName, status, version);
     }
+    /** 首次禁用返回 true；已禁用返回 false，调用方据此跳过写库。 */
     public boolean disable() {
         if (status == UserStatus.DISABLED) return false;
         status = UserStatus.DISABLED;

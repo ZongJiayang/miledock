@@ -7,6 +7,7 @@ import org.springframework.stereotype.Repository;
 import java.util.Optional;
 import java.util.UUID;
 
+/** 将领域仓储操作映射到 PostgreSQL，并根据写入行数区分用户名冲突与版本冲突。 */
 @Repository
 public class MybatisUserRepository implements UserRepository {
     private final UserMapper mapper;

@@ -10,6 +10,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 
+/** 将请求、认证和业务异常转换为带错误码的 HTTP 响应。 */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
     @ExceptionHandler(NotLoginException.class)

@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import static org.junit.jupiter.api.Assertions.*;
 
+/** 通过真实数据库验证版本约束：重复禁用不递增版本，过期快照不能覆盖新状态。 */
 @SpringBootTest
 @org.springframework.test.context.ActiveProfiles("test")
 @org.springframework.transaction.annotation.Transactional

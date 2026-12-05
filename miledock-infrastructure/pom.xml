@@ -1,5 +1,6 @@
 <?xml version="1.0" ?>
 <project xmlns="http://maven.apache.org/POM/4.0.0">
+    <!-- 基础设施层集中引入数据库映射与模型客户端依赖。 -->
     <modelVersion>4.0.0</modelVersion>
     <parent>
         <groupId>com.miledock</groupId>

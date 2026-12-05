@@ -1,5 +1,6 @@
 <?xml version="1.0" ?>
 <project xmlns="http://maven.apache.org/POM/4.0.0">
+    <!-- 接口协议仅依赖校验注解，供入口层复用。 -->
     <modelVersion>4.0.0</modelVersion>
     <parent>
         <groupId>com.miledock</groupId>

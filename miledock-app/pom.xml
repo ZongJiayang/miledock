@@ -1,5 +1,6 @@
 <?xml version="1.0" ?>
 <project xmlns="http://maven.apache.org/POM/4.0.0">
+    <!-- 启动模块在这里装配入口、存储、缓存和数据库迁移依赖。 -->
     <modelVersion>4.0.0</modelVersion>
     <parent>
         <groupId>com.miledock</groupId>

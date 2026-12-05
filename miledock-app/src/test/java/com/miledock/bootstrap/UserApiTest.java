@@ -15,6 +15,7 @@ import org.springframework.test.context.ActiveProfiles;
 import tools.jackson.databind.ObjectMapper;
 import static org.junit.jupiter.api.Assertions.*;
 
+/** 通过真实 HTTP 请求验证管理员权限和用户生命周期，同时检查会话与缓存的 Redis 装配。 */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
 class UserApiTest {
@@ -69,6 +70,7 @@ class UserApiTest {
     }
 
     @Test void authenticatedNonAdminIsForbidden() throws Exception {
+        // 构造已登录但无管理员角色的身份，单独验证 403 分支。
         String token = StpUtil.createLoginSession("viewer");
         try {
             var response = request("GET", "/api/v1/users/" + UUID.randomUUID(), token, null);

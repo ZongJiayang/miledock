@@ -1,5 +1,6 @@
 <?xml version="1.0" ?>
 <project xmlns="http://maven.apache.org/POM/4.0.0">
+    <!-- 入口层组合协议与应用用例，负责 HTTP 校验和会话处理。 -->
     <modelVersion>4.0.0</modelVersion>
     <parent>
         <groupId>com.miledock</groupId>

@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.UUID;
 
+/** 在事务内编排业务用户的创建、查询和禁用，由领域对象决定是否发生状态变化。 */
 @Service
 public class UserApplicationService {
     private final UserRepository repository;

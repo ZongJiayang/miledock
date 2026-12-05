@@ -11,6 +11,7 @@ spring:
   data:
     redis:
       url: ${REDIS_URL:redis://localhost:6379/0}
+  # 业务缓存使用独立前缀和五分钟过期时间，登录态由下方 Sa-Token 配置管理。
   cache:
     type: redis
     redis:
@@ -20,6 +21,7 @@ miledock:
   admin:
     username: ${ADMIN_USERNAME:admin}
     password: ${ADMIN_PASSWORD}
+# 每次登录签发单独令牌，仅从请求头读取。
 sa-token:
   token-name: miledock-token
   is-read-cookie: false

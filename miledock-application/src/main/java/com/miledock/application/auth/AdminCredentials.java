@@ -5,6 +5,7 @@ import java.security.MessageDigest;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+/** 校验部署时配置的管理员凭证，供登录入口建立会话。 */
 @Service
 public class AdminCredentials {
     private final String username;
