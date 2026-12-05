@@ -1,0 +1,26 @@
+package com.miledock.bootstrap;
+
+import com.miledock.domain.identity.model.User;
+import com.miledock.domain.identity.repository.UserRepository;
+import com.miledock.types.exception.BusinessException;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import static org.junit.jupiter.api.Assertions.*;
+
+@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:repository;DB_CLOSE_DELAY=-1")
+class UserRepositoryTest {
+    @Autowired UserRepository repository;
+
+    @Test void staleWriteCannotOverwriteNewState() {
+        User original = User.create("concurrent_user", "并发用户");
+        repository.add(original);
+        User first = repository.findById(original.id()).orElseThrow();
+        User stale = repository.findById(original.id()).orElseThrow();
+        first.disable();
+        repository.save(first);
+        BusinessException error = assertThrows(BusinessException.class, () -> repository.save(stale));
+        assertEquals("USER_CONFLICT", error.code());
+        assertEquals("DISABLED", repository.findById(original.id()).orElseThrow().status().name());
+    }
+}

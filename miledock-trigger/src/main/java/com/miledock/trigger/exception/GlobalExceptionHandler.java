@@ -1,0 +1,26 @@
+package com.miledock.trigger.exception;
+
+import com.miledock.api.response.ErrorResponse;
+import com.miledock.types.exception.BusinessException;
+import org.springframework.http.*;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+    @ExceptionHandler(BusinessException.class)
+    public ResponseEntity<ErrorResponse> business(BusinessException e) {
+        HttpStatus status = switch (e.code()) {
+            case "USER_NOT_FOUND" -> HttpStatus.NOT_FOUND;
+            case "USERNAME_EXISTS", "USER_CONFLICT" -> HttpStatus.CONFLICT;
+            default -> HttpStatus.BAD_REQUEST;
+        };
+        return ResponseEntity.status(status).body(new ErrorResponse(e.code(), e.getMessage()));
+    }
+    @ExceptionHandler({MethodArgumentNotValidException.class, MethodArgumentTypeMismatchException.class, HttpMessageNotReadableException.class})
+    public ResponseEntity<ErrorResponse> invalid(Exception e) {
+        return ResponseEntity.badRequest().body(new ErrorResponse("INVALID_REQUEST", "请求参数不合法"));
+    }
+}
