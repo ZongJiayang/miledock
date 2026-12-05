@@ -12,6 +12,15 @@ import static org.junit.jupiter.api.Assertions.*;
 class UserRepositoryTest {
     @Autowired UserRepository repository;
 
+    @Autowired com.miledock.application.identity.UserApplicationService users;
+
+    @Test void repeatedDisableKeepsStoredVersion() {
+        var id = users.create("retry_user", "重复禁用").id();
+        users.disable(id);
+        users.disable(id);
+        assertEquals(1L, repository.findById(id).orElseThrow().version());
+    }
+
     @Test void staleWriteCannotOverwriteNewState() {
         User original = User.create("concurrent_user", "并发用户");
         repository.add(original);

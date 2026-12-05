@@ -27,7 +27,11 @@ public final class User {
     public static User restore(UUID id, String username, String displayName, UserStatus status, long version) {
         return new User(id, username, displayName, status, version);
     }
-    public void disable() { status = UserStatus.DISABLED; }
+    public boolean disable() {
+        if (status == UserStatus.DISABLED) return false;
+        status = UserStatus.DISABLED;
+        return true;
+    }
     public UUID id() { return id; }
     public String username() { return username; }
     public String displayName() { return displayName; }

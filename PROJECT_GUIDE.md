@@ -163,7 +163,7 @@ types → 无直接依赖
 | --- | --- | --- |
 | 1 | 创建业务用户，生成 UUID，默认 ENABLED | `UserApplicationService.create`、`User.create` |
 | 2 | 按 UUID 查询业务用户 | `UserApplicationService.get`、`UserRepository.findById` |
-| 3 | 禁用业务用户；领域重复禁用保持 DISABLED | `UserApplicationService.disable`、`User.disable`；HTTP 重复调用仍执行保存并递增数据库版本 |
+| 3 | 禁用业务用户；领域重复禁用保持 DISABLED | `UserApplicationService.disable`、`User.disable`；已禁用时跳过保存，顺序重试不递增数据库版本 |
 | 4 | 用户名格式与显示名称校验 | `CreateUserRequest` 做入口校验；`User` 保证领域不变量，直接调用应用服务也不会绕过规则 |
 | 5 | 用户名唯一性与重复冲突反馈 | `schema.sql` 的 UNIQUE、`JdbcUserRepository.add` |
 | 6 | 用户资料 JDBC 持久化、从数据库重建实体 | `JdbcUserRepository`、`User.restore`；默认 H2 文件数据库 |

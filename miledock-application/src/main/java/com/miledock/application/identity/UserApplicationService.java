@@ -22,8 +22,7 @@ public class UserApplicationService {
     @Transactional
     public UserResult disable(UUID id) {
         User user = load(id);
-        user.disable();
-        repository.save(user);
+        if (user.disable()) repository.save(user);
         return UserResult.from(user);
     }
     private User load(UUID id) {
