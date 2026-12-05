@@ -5,13 +5,27 @@ spring:
   application:
     name: miledock
   datasource:
-    url: ${DB_URL:jdbc:h2:file:./data/miledock}
-    username: ${DB_USERNAME:sa}
-    password: ${DB_PASSWORD:}
-  sql:
-    init:
-      mode: always
-  security:
-    user:
-      name: ${ADMIN_USERNAME:admin}
-      roles: ADMIN
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/miledock}
+    username: ${DB_USERNAME:miledock}
+    password: ${DB_PASSWORD}
+  data:
+    redis:
+      url: ${REDIS_URL:redis://localhost:6379/0}
+  cache:
+    type: redis
+    redis:
+      key-prefix: "miledock:cache:"
+      time-to-live: 5m
+miledock:
+  admin:
+    username: ${ADMIN_USERNAME:admin}
+    password: ${ADMIN_PASSWORD}
+sa-token:
+  token-name: miledock-token
+  is-read-cookie: false
+  is-read-body: false
+  is-read-header: true
+  is-share: false
+  timeout: 3600
+mybatis-plus:
+  mapper-locations: classpath*:/mapper/**/*.xml

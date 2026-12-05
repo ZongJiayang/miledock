@@ -1,0 +1,12 @@
+spring:
+  datasource:
+    url: ${TEST_DB_URL:jdbc:postgresql://localhost:5432/miledock_test}
+    username: ${TEST_DB_USERNAME:miledock}
+    password: ${TEST_DB_PASSWORD:}
+  data:
+    redis:
+      url: ${TEST_REDIS_URL:redis://localhost:6379/15}
+miledock:
+  admin:
+    username: admin
+    password: test-only-password

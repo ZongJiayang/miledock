@@ -1,29 +1,95 @@
 package com.miledock.bootstrap;
 
+import cn.dev33.satoken.stp.StpUtil;
+import java.net.URI;
+import java.net.http.*;
+import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
-import org.springframework.http.*;
-import java.util.Map;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.cache.CacheManager;
+import org.springframework.data.redis.cache.RedisCacheManager;
+import org.springframework.test.context.ActiveProfiles;
+import tools.jackson.databind.ObjectMapper;
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = {"spring.datasource.url=jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1", "spring.security.user.password=test-secret"})
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@ActiveProfiles("test")
 class UserApiTest {
-    @Autowired TestRestTemplate client;
-    @Test void userLifecycleAndSecurity() {
-        assertEquals(HttpStatus.UNAUTHORIZED, client.getForEntity("/api/v1/users/00000000-0000-0000-0000-000000000000", String.class).getStatusCode());
-        var admin = client.withBasicAuth("admin", "test-secret");
-        var body = Map.of("username", "alice", "displayName", "Alice");
-        var created = admin.postForEntity("/api/v1/users", body, Map.class);
-        assertEquals(HttpStatus.CREATED, created.getStatusCode());
-        String path = created.getHeaders().getLocation().toString();
-        assertEquals("ENABLED", created.getBody().get("status"));
-        assertEquals(HttpStatus.CONFLICT, admin.postForEntity("/api/v1/users", body, String.class).getStatusCode());
-        assertEquals(HttpStatus.BAD_REQUEST, admin.postForEntity("/api/v1/users", Map.of("username", "!", "displayName", "Alice"), String.class).getStatusCode());
-        assertEquals("DISABLED", admin.postForEntity(path + "/disable", null, Map.class).getBody().get("status"));
-        assertEquals("DISABLED", admin.getForEntity(path, Map.class).getBody().get("status"));
-        assertEquals(HttpStatus.NOT_FOUND, admin.getForEntity("/api/v1/users/00000000-0000-0000-0000-000000000000", String.class).getStatusCode());
+    @LocalServerPort int port;
+    @Autowired ObjectMapper json;
+    @Autowired CacheManager cacheManager;
+    private final HttpClient client = HttpClient.newHttpClient();
+
+    private HttpResponse<String> request(String method, String path, String token,
+                                         Map<String, String> body) throws Exception {
+        var builder = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path));
+        if (token != null) builder.header("miledock-token", token);
+        if (body != null) builder.header("Content-Type", "application/json");
+        builder.method(method, body == null ? HttpRequest.BodyPublishers.noBody()
+            : HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)));
+        return client.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    @Test void userLifecycleAndSecurity() throws Exception {
+        String users = "/api/v1/users";
+        String absent = users + "/" + UUID.randomUUID();
+        assertEquals(401, request("GET", absent, null, null).statusCode());
+        String login = "/api/v1/auth/login";
+        assertEquals(401, request("POST", login, null,
+            Map.of("username", "admin", "password", "wrong")).statusCode());
+        var session = request("POST", login, null,
+            Map.of("username", "admin", "password", "test-only-password"));
+        assertEquals(200, session.statusCode(), session.body());
+        String token = json.readTree(session.body()).get("token").asString();
+        assertEquals("admin", StpUtil.getLoginIdByToken(token));
+        try {
+            var body = Map.of("username", "u" + UUID.randomUUID().toString().substring(0, 8),
+                              "displayName", "Alice");
+            var created = request("POST", users, token, body);
+            assertEquals(201, created.statusCode(), created.body());
+            assertEquals("ENABLED", json.readTree(created.body()).get("status").asString());
+            String path = created.headers().firstValue("Location").orElseThrow();
+            var duplicate = request("POST", users, token, body);
+            assertEquals(409, duplicate.statusCode());
+            assertEquals("USERNAME_EXISTS", json.readTree(duplicate.body()).get("code").asString());
+            assertEquals(400, request("POST", users, token,
+                Map.of("username", "!", "displayName", "Alice")).statusCode());
+            assertEquals(200, request("POST", path + "/disable", token, null).statusCode());
+            var read = request("GET", path, token, null);
+            assertEquals(200, read.statusCode());
+            assertEquals("DISABLED", json.readTree(read.body()).get("status").asString());
+            assertEquals(404, request("GET", absent, token, null).statusCode());
+        } finally {
+            assertEquals(204, request("POST", "/api/v1/auth/logout", token, null).statusCode());
+        }
+        assertEquals(401, request("GET", absent, token, null).statusCode());
+    }
+
+    @Test void authenticatedNonAdminIsForbidden() throws Exception {
+        String token = StpUtil.createLoginSession("viewer");
+        try {
+            var response = request("GET", "/api/v1/users/" + UUID.randomUUID(), token, null);
+            assertEquals(403, response.statusCode(), response.body());
+            assertEquals("FORBIDDEN", json.readTree(response.body()).get("code").asString());
+        } finally {
+            StpUtil.logoutByTokenValue(token);
+        }
+    }
+
+    @Test void usesRedisForSessionsAndApplicationCache() {
+        assertInstanceOf(cn.dev33.satoken.dao.SaTokenDaoForRedisTemplate.class,
+            cn.dev33.satoken.SaManager.getSaTokenDao());
+        assertInstanceOf(RedisCacheManager.class, cacheManager);
+        var cache = cacheManager.getCache("integration");
+        String key = UUID.randomUUID().toString();
+        try {
+            cache.put(key, "value");
+            assertEquals("value", cache.get(key, String.class));
+        } finally {
+            cache.evict(key);
+        }
     }
 }

@@ -1,45 +1,64 @@
 # MileDock 米乐智能体工作台
 
-Java 24 / Maven / Spring Boot 的 DDD 分层单体底座。
+MileDock 是一个 Java 25 / Spring Boot 4 分层单体。当前提供管理员登录、退出和业务用户资料的创建、查询、禁用。包、文件和复用入口见 [项目指南](PROJECT_GUIDE.md)。
 
-## 启动
+## 本地启动
 
-要求 JDK 24、Maven 3.9+（或使用 Maven Wrapper）。
+准备 JDK 25、Maven 3.9+、PostgreSQL 和 Redis。创建应用数据库与所属账号，并单独创建测试库。下面以本机 PostgreSQL 5432 和 Redis 6379 为例：
 
 ```bash
+export DB_URL=jdbc:postgresql://localhost:5432/miledock
+export DB_USERNAME=miledock
+export DB_PASSWORD='替换为数据库密码'
+export REDIS_URL=redis://localhost:6379/0
+export ADMIN_USERNAME=admin
+export ADMIN_PASSWORD='替换为管理员密码'
+
+export TEST_DB_URL=jdbc:postgresql://localhost:5432/miledock_test
+export TEST_DB_USERNAME="$DB_USERNAME"
+export TEST_DB_PASSWORD="$DB_PASSWORD"
+export TEST_REDIS_URL=redis://localhost:6379/15
+
 ./mvnw clean verify
-export SPRING_SECURITY_USER_PASSWORD='替换为本地开发密码'
-./mvnw -pl miledock-app -am package
 java -jar miledock-app/target/miledock-app-0.1.0-SNAPSHOT.jar
 ```
 
-默认监听 `127.0.0.1:8080`。管理员用户名为 `admin`；未设置密码时 Spring 在启动日志中生成临时密码。
+如果工作区没有 Wrapper，使用 `mvn clean verify`。测试在专用库执行 Flyway 迁移和真实 HTTP 写入。测试 Redis 应使用独立实例或独立逻辑库。默认监听 `127.0.0.1:8080`，可通过 `SERVER_ADDRESS`、`SERVER_PORT` 修改。向本机以外提供服务时使用 HTTPS。
+
+## 调用接口
+
+向 `POST /api/v1/auth/login` 提交 JSON，取响应的 `token`。例如本地开发可以用 jq 生成请求：
 
 ```bash
-curl -u "admin:$SPRING_SECURITY_USER_PASSWORD" -H 'Content-Type: application/json' \
+TOKEN=$(jq -n '{username:env.ADMIN_USERNAME,password:env.ADMIN_PASSWORD}' |
+  curl -fsS -H 'Content-Type: application/json' --data-binary @- \
+    http://127.0.0.1:8080/api/v1/auth/login | jq -er .token)
+curl -i -H "miledock-token: $TOKEN" -H 'Content-Type: application/json' \
   -d '{"username":"alice","displayName":"米乐"}' http://127.0.0.1:8080/api/v1/users
-# 将创建结果的 id 替换到以下 URL
-curl -u "admin:$SPRING_SECURITY_USER_PASSWORD" http://127.0.0.1:8080/api/v1/users/USER_ID
-curl -u "admin:$SPRING_SECURITY_USER_PASSWORD" -X POST http://127.0.0.1:8080/api/v1/users/USER_ID/disable
+# 用创建响应的 Location 替换下面的用户地址
+curl -H "miledock-token: $TOKEN" http://127.0.0.1:8080/api/v1/users/USER_ID
+curl -X POST -H "miledock-token: $TOKEN" http://127.0.0.1:8080/api/v1/users/USER_ID/disable
+curl -X POST -H "miledock-token: $TOKEN" http://127.0.0.1:8080/api/v1/auth/logout
 ```
 
-H2 文件数据保存在启动目录的 `data/`。本例管理的 User 是业务用户资料，与启动用的 Basic 管理员身份独立；禁用业务用户不会改变 Basic 登录。此认证仅供本地开发，正式部署需要 TLS、持久化身份认证、组织和资源级授权。
+管理员凭证由环境配置提供。Redis 保存 Sa-Token 会话，令牌通过请求头传递，有效期一小时。用户管理接口要求 ADMIN 角色。业务 User 与登录身份独立。
 
-## 分层
+## 数据库与升级
 
-- api：请求、响应协议。
-- trigger：HTTP 入口和异常转换，不访问数据库。
-- application：事务、用例编排。
-- domain：用户状态、校验、行为和仓储接口，不依赖 Spring 或数据库。
-- infrastructure：JDBC 仓储、唯一约束与乐观锁。
-- app：启动、配置、安全装配。
-- types：基础异常。
+Flyway 在启动时执行 `db/migration/V1__create_user.sql` 并校验历史。后续表结构变更新增 V2、V3 等脚本。MyBatis-Plus 的主键查询与 Mapper XML 中的唯一键冲突处理、乐观锁更新共用同一个仓储。
 
-用户链路：UserController → UserApplicationService → User → UserRepository → JdbcUserRepository。
-查询结果在 application 转为 UserResult，入口再转换为 UserResponse。数据库映射目前直接在仓储中完成，字段少且仅使用 JDBC，无需额外 PO 和转换器。
+从旧版 H2 切换时，先停写、备份 H2 文件。首次部署使用空 PostgreSQL 库，Flyway 建表后在对外开放服务前导入数据。用 H2 Shell 连入备份副本，执行下面的导出语句：
 
-## 后续领域
+```sql
+CALL CSVWRITE('/absolute/path/users.csv',
+              'SELECT id, username, display_name, status, version FROM md_user');
+```
 
-Agent 草稿与发布版本、Skill 版本、MCP 接入、模型、凭证、Workspace、Runtime（Conversation / Run / Artifact）按前期方案扩展。当前没有实现这些功能，也没有接入 AI SDK。
+在目标库的 psql 中执行以下命令。保留原 UUID 和版本号，并与源库核对总数、各状态数量后再切流。切流前可回到原 H2 副本，避免两个库同时接收写请求。
 
-基础设施及长任务能力随实际用例增加，不预建空接口。数据库正式演进时引入迁移工具替代演示用的幂等 schema.sql。
+```sql
+\copy md_user (id, username, display_name, status, version) FROM '/absolute/path/users.csv' WITH (FORMAT csv, HEADER true)
+SELECT status, count(*) FROM md_user GROUP BY status;
+```
+
+Spring Cache 已配置 Redis 缓存管理器，默认 TTL 为五分钟。用户详情直接读 PostgreSQL，以便禁用状态立即可见。基础设施模块引入 Spring AI ChatClient，模型供应商和调用用例随产品需求配置。
