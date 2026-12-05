@@ -8,26 +8,139 @@ MileDock（米乐智能体工作台）目前是 Java 24、Spring Boot 3.5.16、M
 
 这里的 User 是业务用户资料，没有密码、登录会话或权限字段；Basic 管理员认证由 Spring Security 独立提供。禁用业务用户不会禁用 Basic 管理员身份。
 
-## 2. 目录与分层
+## 2. 完整项目树：每个包与文件的职责
+
+树中 `#` 后是该目录、包或文件的用途；路径按实际目录逐层展开。包含当前全部项目文件，不包含 `.git/`、IDE 文件、构建输出和本地数据。
 
 ```text
-miledock/
-├── AGENTS.md                    开发约束
-├── README.md                    项目介绍与启动示例
-├── PROJECT_GUIDE.md             本文：结构、文件职责、功能复用索引
-├── pom.xml                      父 POM 与模块聚合
-├── .gitignore                   Git 忽略规则
-├── .gitattributes               文本与换行规则
-├── miledock-types/              公共基础异常
-├── miledock-api/                HTTP 请求、响应协议
-├── miledock-domain/             领域对象、业务规则、仓储接口
-├── miledock-application/        用例编排、事务、应用结果
-├── miledock-infrastructure/     JDBC 仓储和建表脚本
-├── miledock-trigger/            HTTP 入口和异常转换
-└── miledock-app/                启动、安全、运行配置、集成测试
+miledock/  # 项目根目录
+├── AGENTS.md  # 层次边界、JDK/Maven、验证和 Git 提交规则。
+├── README.md  # 启动、curl 示例、分层概览及未来领域说明。
+├── PROJECT_GUIDE.md  # 本文；后续开发先查现有能力、复用入口与未实现边界。
+├── .gitignore  # 忽略模块 target/、IDE 文件、data/、.env 等本地产物。
+├── .gitattributes  # 自动文本处理；Windows 脚本 CRLF、mvnw LF。
+├── pom.xml  # 聚合七个模块，设置 Java 24、UTF-8、Spring Boot 父版本；Enforcer 要求 JDK [24,25) 和 Maven 3.9+。
+├── miledock-types/  # 公共基础异常
+│   ├── pom.xml  # 公共类型模块，无直接依赖。
+│   └── src/  # 源码与资源目录
+│       └── main/  # 生产代码与运行资源
+│           └── java/  # Java 源码，按包组织
+│               └── com/  # Java 包命名空间
+│                   └── miledock/  # 项目统一包前缀
+│                       └── types/  # 公共基础类型
+│                           └── exception/  # 跨层使用的业务异常及错误码载体。
+│                               └── BusinessException.java  # 运行时业务异常，携带 code 与消息，供领域、应用、仓储和入口共享。
+├── miledock-api/  # HTTP 请求、响应协议
+│   ├── pom.xml  # 协议模块，引入 Jakarta Validation 注解 API。
+│   └── src/  # 源码与资源目录
+│       └── main/  # 生产代码与运行资源
+│           └── java/  # Java 源码，按包组织
+│               └── com/  # Java 包命名空间
+│                   └── miledock/  # 项目统一包前缀
+│                       └── api/  # 对外协议
+│                           ├── identity/  # 用户创建入参与用户响应，不承担业务编排。
+│                           │   ├── CreateUserRequest.java  # 创建请求 record：用户名必填且为 3–32 位字母、数字或下划线；显示名称非空白且最多 64 个字符。
+│                           │   └── UserResponse.java  # 用户响应 record：id、username、displayName、status；不暴露数据库版本。
+│                           └── response/  # HTTP 错误响应协议。
+│                               └── ErrorResponse.java  # 错误响应 record：code、message。
+├── miledock-domain/  # 领域对象、业务规则、仓储接口
+│   ├── pom.xml  # 领域模块，依赖 types；JUnit 仅用于测试。
+│   └── src/  # 源码与资源目录
+│       ├── main/  # 生产代码与运行资源
+│       │   └── java/  # Java 源码，按包组织
+│       │       └── com/  # Java 包命名空间
+│       │           └── miledock/  # 项目统一包前缀
+│       │               └── domain/  # 领域层
+│       │                   ├── identity/  # 业务用户领域；测试包验证用户行为。
+│       │                   │   ├── model/  # 业务用户实体、状态和不变量。
+│       │                   │   │   ├── User.java  # 用户实体；统一校验字段，create 生成 UUID、ENABLED 状态与版本 0，restore 从存储重建，disable 改为 DISABLED。
+│       │                   │   │   └── UserStatus.java  # 用户状态枚举：ENABLED、DISABLED。
+│       │                   │   └── repository/  # 用户仓储接口，不绑定存储技术。
+│       │                   │       └── UserRepository.java  # 存储契约：按 ID 查询、新增、保存；查无结果返回 Optional。
+│       │                   ├── agent/  # 仅声明智能体草稿、发布版本和能力绑定边界。
+│       │                   │   └── package-info.java  # 仅注释说明 agent 领域边界，无业务实现。
+│       │                   ├── skill/  # 仅声明技能内容、版本和空间安装边界。
+│       │                   │   └── package-info.java  # 仅注释说明 skill 领域边界，无业务实现。
+│       │                   ├── integration/  # 仅声明 MCP 等连接、工具目录和授权范围边界。
+│       │                   │   └── package-info.java  # 仅注释说明 integration 领域边界，无 MCP 连接实现。
+│       │                   ├── model/  # 仅声明模型接入配置和模型选择规则边界；区别于用户实体所在的 identity.model。
+│       │                   │   └── package-info.java  # 仅注释说明模型配置边界，无模型调用实现。
+│       │                   ├── credential/  # 仅声明凭证元数据、使用范围、撤销规则边界；约定不暴露明文密钥。
+│       │                   │   └── package-info.java  # 仅注释说明凭证边界，无密钥存储或撤销实现。
+│       │                   ├── workspace/  # 仅声明工作空间、资源归属和成员范围边界。
+│       │                   │   └── package-info.java  # 仅注释说明工作空间边界，无成员或权限实现。
+│       │                   ├── runtime/  # 仅声明会话、消息、任务、调用、审批和产物生命周期边界。
+│       │                   │   └── package-info.java  # 仅注释说明运行时边界，无会话、任务或产物实现。
+│       │                   └── audit/  # 仅声明业务操作和访问审计边界。
+│       │                       └── package-info.java  # 仅注释说明审计边界，无审计记录实现。
+│       └── test/  # 测试代码目录
+│           └── java/  # Java 源码，按包组织
+│               └── com/  # Java 包命名空间
+│                   └── miledock/  # 项目统一包前缀
+│                       └── domain/  # 领域层
+│                           └── identity/  # 业务用户领域；测试包验证用户行为。
+│                               └── UserTest.java  # 两个单元测试：新用户启用及重复禁用；非法用户名拒绝。
+├── miledock-application/  # 用例编排、事务、应用结果
+│   ├── pom.xml  # 应用模块，依赖 domain、Spring Context 和事务支持。
+│   └── src/  # 源码与资源目录
+│       └── main/  # 生产代码与运行资源
+│           └── java/  # Java 源码，按包组织
+│               └── com/  # Java 包命名空间
+│                   └── miledock/  # 项目统一包前缀
+│                       └── application/  # 应用层
+│                           └── identity/  # 用户创建、查询、禁用用例及应用层结果转换。
+│                               ├── UserApplicationService.java  # create/get/disable 用例；写操作事务、查询只读事务；统一加载用户并报告 USER_NOT_FOUND。
+│                               └── UserResult.java  # 应用层输出 record，通过 from(User) 转换领域对象，避免入口直接使用实体。
+├── miledock-infrastructure/  # JDBC 仓储和建表脚本
+│   ├── pom.xml  # 基础设施模块，依赖 domain 和 JDBC Starter。
+│   └── src/  # 源码与资源目录
+│       └── main/  # 生产代码与运行资源
+│           ├── java/  # Java 源码，按包组织
+│           │   └── com/  # Java 包命名空间
+│           │       └── miledock/  # 项目统一包前缀
+│           │           └── infrastructure/  # 基础设施层
+│           │               └── persistence/  # 数据库持久化适配
+│           │                   └── identity/  # 用户仓储的 JDBC 实现与数据库映射。
+│           │                       └── JdbcUserRepository.java  # 用 JdbcTemplate 查询、插入、保存用户；直接完成行映射；重复键转 USERNAME_EXISTS，更新使用 version 乐观锁，失败报 USER_CONFLICT。
+│           └── resources/  # 运行配置与资源
+│               └── schema.sql  # 幂等创建 md_user 表：UUID 字符串主键、唯一用户名、显示名、状态约束、版本；不是数据库版本迁移系统。
+├── miledock-trigger/  # HTTP 入口和异常转换
+│   ├── pom.xml  # 入口模块，依赖 api、application、Web 和 Validation Starter。
+│   └── src/  # 源码与资源目录
+│       └── main/  # 生产代码与运行资源
+│           └── java/  # Java 源码，按包组织
+│               └── com/  # Java 包命名空间
+│                   └── miledock/  # 项目统一包前缀
+│                       └── trigger/  # 入口协议层
+│                           ├── http/  # HTTP 路由、入参校验、响应组装。
+│                           │   └── UserController.java  # 三个用户 HTTP 接口；调用应用服务，将 UserResult 转 UserResponse，创建返回 201 和 Location。
+│                           └── exception/  # 将业务异常、部分请求异常转换为 HTTP 错误。
+│                               └── GlobalExceptionHandler.java  # 业务码映射到 400/404/409；校验失败、参数类型不匹配、请求体无法读取统一转 INVALID_REQUEST。
+└── miledock-app/  # 启动、安全、运行配置、集成测试
+    ├── pom.xml  # 装配模块，引入 trigger、infrastructure、Security、运行时 H2、测试依赖；Boot 插件构建可执行包。
+    └── src/  # 源码与资源目录
+        ├── main/  # 生产代码与运行资源
+        │   ├── java/  # Java 源码，按包组织
+        │   │   └── com/  # Java 包命名空间
+        │   │       └── miledock/  # 项目统一包前缀
+        │   │           ├── bootstrap/  # 应用启动类；同名测试包承载集成测试。
+        │   │           │   └── MileDockApplication.java  # main 入口，Spring Boot 扫描 com.miledock 下组件。
+        │   │           └── config/  # 安全装配配置。
+        │   │               └── SecurityConfig.java  # 无会话 HTTP Basic，所有请求要求 ADMIN 角色，禁用 CSRF；仅用于本地开发。
+        │   └── resources/  # 运行配置与资源
+        │       └── application.yml  # 监听地址和端口、H2 数据源、每次启动执行 SQL 初始化、Basic 管理员名称与角色配置。
+        └── test/  # 测试代码目录
+            └── java/  # Java 源码，按包组织
+                └── com/  # Java 包命名空间
+                    └── miledock/  # 项目统一包前缀
+                        └── bootstrap/  # 应用启动类；同名测试包承载集成测试。
+                            ├── UserApiTest.java  # 随机端口和内存 H2 集成测试：未认证拒绝、创建、重复用户名、非法参数、禁用、查询及不存在用户。
+                            └── UserRepositoryTest.java  # 内存 H2 仓储集成测试：旧版本保存被拒绝，不能覆盖已禁用状态。
 ```
 
-各模块下 `pom.xml` 定义依赖；`src/main/java` 是生产 Java 源码，`src/main/resources` 是运行资源，`src/test/java` 是测试源码。`com/miledock` 对应 Java 包前缀 `com.miledock`，不是额外业务领域。
+编写本文时，`mvnw`、`mvnw.cmd`、`.mvn/wrapper/maven-wrapper.properties` 已在工作区暂存删除，因此未列入当前目录树。它们在 HEAD 中分别是 Unix Wrapper、Windows Wrapper、Maven 下载配置（Maven 3.9.9）。README 和 AGENTS 仍约定使用 Wrapper；这处工作区差异不代表已完成构建方式迁移。
+
+## 3. 模块依赖与调用链
 
 模块直接依赖（箭头表示“依赖”）：
 
@@ -44,103 +157,7 @@ types → 无直接依赖
 运行调用链：`UserController → UserApplicationService → User / UserRepository → JdbcUserRepository → md_user`。
 返回链：`User → UserResult → UserResponse`。不要让入口直接操作数据库，也不要让领域依赖 Spring、Web、数据库或 AI SDK。
 
-## 3. 每个包的含义
-
-| 包 | 职责及当前状态 |
-| --- | --- |
-| `com.miledock.types.exception` | 跨层使用的业务异常及错误码载体。 |
-| `com.miledock.api.identity` | 用户创建入参与用户响应，不承担业务编排。 |
-| `com.miledock.api.response` | HTTP 错误响应协议。 |
-| `com.miledock.domain.identity.model` | 业务用户实体、状态和不变量。 |
-| `com.miledock.domain.identity.repository` | 用户仓储接口，不绑定存储技术。 |
-| `com.miledock.domain.identity`（测试） | 用户领域行为的单元测试。 |
-| `com.miledock.application.identity` | 用户创建、查询、禁用用例及应用层结果转换。 |
-| `com.miledock.infrastructure.persistence.identity` | 用户仓储的 JDBC 实现与数据库映射。 |
-| `com.miledock.trigger.http` | HTTP 路由、入参校验、响应组装。 |
-| `com.miledock.trigger.exception` | 将业务异常、部分请求异常转换为 HTTP 错误。 |
-| `com.miledock.bootstrap` | 应用启动类；同名测试包承载集成测试。 |
-| `com.miledock.config` | 安全装配配置。 |
-| `com.miledock.domain.agent` | 仅声明智能体草稿、发布版本和能力绑定边界。 |
-| `com.miledock.domain.skill` | 仅声明技能内容、版本和空间安装边界。 |
-| `com.miledock.domain.integration` | 仅声明 MCP 等连接、工具目录和授权范围边界。 |
-| `com.miledock.domain.model` | 仅声明模型接入配置和模型选择规则边界；区别于用户实体所在的 `identity.model`。 |
-| `com.miledock.domain.credential` | 仅声明凭证元数据、使用范围、撤销规则边界；约定不暴露明文密钥。 |
-| `com.miledock.domain.workspace` | 仅声明工作空间、资源归属和成员范围边界。 |
-| `com.miledock.domain.runtime` | 仅声明会话、消息、任务、调用、审批和产物生命周期边界。 |
-| `com.miledock.domain.audit` | 仅声明业务操作和访问审计边界。 |
-
-## 4. 每个文件的职责
-
-下表的路径均相对仓库根目录；列出当前工作区的项目文件，不包含 `.git/`、IDE 文件、构建输出和本地数据。
-
-### 根目录与构建文件
-
-| 文件 | 含义 |
-| --- | --- |
-| `AGENTS.md` | 层次边界、JDK/Maven、验证和 Git 提交规则。 |
-| `README.md` | 启动、curl 示例、分层概览及未来领域说明。 |
-| `PROJECT_GUIDE.md` | 本文；后续开发先查现有能力、复用入口与未实现边界。 |
-| `.gitignore` | 忽略模块 `target/`、IDE 文件、`data/`、`.env` 等本地产物。 |
-| `.gitattributes` | 自动文本处理；Windows 脚本 CRLF、`mvnw` LF。 |
-| `pom.xml` | 聚合七个模块，设置 Java 24、UTF-8、Spring Boot 父版本；Enforcer 要求 JDK `[24,25)` 和 Maven 3.9+。 |
-| `miledock-types/pom.xml` | 公共类型模块，无直接依赖。 |
-| `miledock-api/pom.xml` | 协议模块，引入 Jakarta Validation 注解 API。 |
-| `miledock-domain/pom.xml` | 领域模块，依赖 types；JUnit 仅用于测试。 |
-| `miledock-application/pom.xml` | 应用模块，依赖 domain、Spring Context 和事务支持。 |
-| `miledock-infrastructure/pom.xml` | 基础设施模块，依赖 domain 和 JDBC Starter。 |
-| `miledock-trigger/pom.xml` | 入口模块，依赖 api、application、Web 和 Validation Starter。 |
-| `miledock-app/pom.xml` | 装配模块，引入 trigger、infrastructure、Security、运行时 H2、测试依赖；Boot 插件构建可执行包。 |
-
-编写本文时，`mvnw`、`mvnw.cmd`、`.mvn/wrapper/maven-wrapper.properties` 已在工作区暂存删除，因此未列入当前目录树。它们在 HEAD 中分别是 Unix Wrapper、Windows Wrapper、Maven 下载配置（Maven 3.9.9）。README 和 AGENTS 仍约定使用 Wrapper；这处工作区差异不代表已完成构建方式迁移。
-
-### 协议与公共类型
-
-| 文件 | 含义 |
-| --- | --- |
-| `miledock-types/src/main/java/com/miledock/types/exception/BusinessException.java` | 运行时业务异常，携带 `code` 与消息，供领域、应用、仓储和入口共享。 |
-| `miledock-api/src/main/java/com/miledock/api/identity/CreateUserRequest.java` | 创建请求 record：用户名必填且为 3–32 位字母、数字或下划线；显示名称非空白且最多 64 个字符。 |
-| `miledock-api/src/main/java/com/miledock/api/identity/UserResponse.java` | 用户响应 record：`id`、`username`、`displayName`、`status`；不暴露数据库版本。 |
-| `miledock-api/src/main/java/com/miledock/api/response/ErrorResponse.java` | 错误响应 record：`code`、`message`。 |
-
-### 用户领域与边界声明
-
-| 文件 | 含义 |
-| --- | --- |
-| `miledock-domain/src/main/java/com/miledock/domain/identity/model/User.java` | 用户实体；统一校验字段，`create` 生成 UUID、ENABLED 状态与版本 0，`restore` 从存储重建，`disable` 改为 DISABLED。 |
-| `miledock-domain/src/main/java/com/miledock/domain/identity/model/UserStatus.java` | 用户状态枚举：ENABLED、DISABLED。 |
-| `miledock-domain/src/main/java/com/miledock/domain/identity/repository/UserRepository.java` | 存储契约：按 ID 查询、新增、保存；查无结果返回 Optional。 |
-| `miledock-domain/src/main/java/com/miledock/domain/agent/package-info.java` | 仅注释说明 agent 领域边界，无业务实现。 |
-| `miledock-domain/src/main/java/com/miledock/domain/skill/package-info.java` | 仅注释说明 skill 领域边界，无业务实现。 |
-| `miledock-domain/src/main/java/com/miledock/domain/integration/package-info.java` | 仅注释说明 integration 领域边界，无 MCP 连接实现。 |
-| `miledock-domain/src/main/java/com/miledock/domain/model/package-info.java` | 仅注释说明模型配置边界，无模型调用实现。 |
-| `miledock-domain/src/main/java/com/miledock/domain/credential/package-info.java` | 仅注释说明凭证边界，无密钥存储或撤销实现。 |
-| `miledock-domain/src/main/java/com/miledock/domain/workspace/package-info.java` | 仅注释说明工作空间边界，无成员或权限实现。 |
-| `miledock-domain/src/main/java/com/miledock/domain/runtime/package-info.java` | 仅注释说明运行时边界，无会话、任务或产物实现。 |
-| `miledock-domain/src/main/java/com/miledock/domain/audit/package-info.java` | 仅注释说明审计边界，无审计记录实现。 |
-
-### 用例、存储与入口
-
-| 文件 | 含义 |
-| --- | --- |
-| `miledock-application/src/main/java/com/miledock/application/identity/UserApplicationService.java` | `create/get/disable` 用例；写操作事务、查询只读事务；统一加载用户并报告 USER_NOT_FOUND。 |
-| `miledock-application/src/main/java/com/miledock/application/identity/UserResult.java` | 应用层输出 record，通过 `from(User)` 转换领域对象，避免入口直接使用实体。 |
-| `miledock-infrastructure/src/main/java/com/miledock/infrastructure/persistence/identity/JdbcUserRepository.java` | 用 JdbcTemplate 查询、插入、保存用户；直接完成行映射；重复键转 USERNAME_EXISTS，更新使用 version 乐观锁，失败报 USER_CONFLICT。 |
-| `miledock-infrastructure/src/main/resources/schema.sql` | 幂等创建 `md_user` 表：UUID 字符串主键、唯一用户名、显示名、状态约束、版本；不是数据库版本迁移系统。 |
-| `miledock-trigger/src/main/java/com/miledock/trigger/http/UserController.java` | 三个用户 HTTP 接口；调用应用服务，将 UserResult 转 UserResponse，创建返回 201 和 Location。 |
-| `miledock-trigger/src/main/java/com/miledock/trigger/exception/GlobalExceptionHandler.java` | 业务码映射到 400/404/409；校验失败、参数类型不匹配、请求体无法读取统一转 INVALID_REQUEST。 |
-
-### 启动、配置与测试
-
-| 文件 | 含义 |
-| --- | --- |
-| `miledock-app/src/main/java/com/miledock/bootstrap/MileDockApplication.java` | main 入口，Spring Boot 扫描 `com.miledock` 下组件。 |
-| `miledock-app/src/main/java/com/miledock/config/SecurityConfig.java` | 无会话 HTTP Basic，所有请求要求 ADMIN 角色，禁用 CSRF；仅用于本地开发。 |
-| `miledock-app/src/main/resources/application.yml` | 监听地址和端口、H2 数据源、每次启动执行 SQL 初始化、Basic 管理员名称与角色配置。 |
-| `miledock-domain/src/test/java/com/miledock/domain/identity/UserTest.java` | 两个单元测试：新用户启用及重复禁用；非法用户名拒绝。 |
-| `miledock-app/src/test/java/com/miledock/bootstrap/UserApiTest.java` | 随机端口和内存 H2 集成测试：未认证拒绝、创建、重复用户名、非法参数、禁用、查询及不存在用户。 |
-| `miledock-app/src/test/java/com/miledock/bootstrap/UserRepositoryTest.java` | 内存 H2 仓储集成测试：旧版本保存被拒绝，不能覆盖已禁用状态。 |
-
-## 5. 已有功能清单与复用入口
+## 4. 已有功能清单与复用入口
 
 | 序号 | 已实现能力 | 后续开发应复用的位置 |
 | --- | --- | --- |
@@ -197,7 +214,7 @@ types → 无直接依赖
 | `ADMIN_USERNAME` | `admin`，Basic 管理员名称 |
 | `SPRING_SECURITY_USER_PASSWORD` | Spring Boot 标准环境属性；未指定时由框架生成临时密码 |
 
-## 6. 尚未实现的功能：不要误判为可复用能力
+## 5. 尚未实现的功能：不要误判为可复用能力
 
 - Agent 草稿、发布、版本管理、能力绑定。
 - Skill 内容、版本管理和空间安装。
@@ -213,7 +230,7 @@ types → 无直接依赖
 
 上述领域包是扩展方向，不存在可直接调用的服务或适配器。新需求到来时按实际用例实现，不预建空实现。
 
-## 7. 后续 AI coding 使用顺序
+## 6. 后续 AI coding 使用顺序
 
 1. 先读 `AGENTS.md` 和本文，定位已有能力；涉及用户用例先查 `UserApplicationService`，涉及规则先查 `User`。
 2. 修改 HTTP 契约在 api 和 trigger；编排与事务在 application；业务不变量在 domain；存储和外部接入在 infrastructure；启动与配置在 app。
