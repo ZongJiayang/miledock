@@ -4,13 +4,6 @@ server:
 spring:
   application:
     name: miledock
-  datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/miledock}
-    username: ${DB_USERNAME:miledock}
-    password: ${DB_PASSWORD}
-  data:
-    redis:
-      url: ${REDIS_URL:redis://localhost:6379/0}
   # 业务缓存使用独立前缀和五分钟过期时间，登录态由下方 Sa-Token 配置管理。
   cache:
     type: redis
@@ -31,3 +24,53 @@ sa-token:
   timeout: 3600
 mybatis-plus:
   mapper-locations: classpath*:/mapper/**/*.xml
+
+---
+# 默认环境支持用完整连接地址覆盖；集成测试使用自己的数据源配置。
+spring:
+  config:
+    activate:
+      on-profile: "!local | test"
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/miledock}
+    username: ${DB_USERNAME:miledock}
+    password: ${DB_PASSWORD}
+  data:
+    redis:
+      url: ${REDIS_URL:redis://localhost:6379/0}
+      lettuce:
+        pool:
+          enabled: false
+
+---
+# 显式启用 local 后，从启动目录的 .env 或环境变量读取开发凭证。
+spring:
+  config:
+    activate:
+      on-profile: "local & !test"
+    import: "optional:file:./.env[.properties]"
+  datasource:
+    driver-class-name: org.postgresql.Driver
+    # 宝塔服务器将 PostgreSQL 映射到宿主机的 35432 端口。
+    url: jdbc:postgresql://${PG_HOST:106.54.198.155}:${PG_PORT:35432}/${PG_DB:personal}?stringtype=unspecified
+    username: ${PG_USERNAME:postgres}
+    password: ${PG_PASSWORD}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      idle-timeout: 30000
+      max-lifetime: 1800000
+      connection-timeout: 30000
+  data:
+    redis:
+      host: ${REDIS_HOST:106.54.198.155}
+      port: ${REDIS_PORT:26739}
+      database: ${REDIS_DATABASE:0}
+      password: ${REDIS_PASSWORD}
+      timeout: 3000ms
+      lettuce:
+        pool:
+          enabled: true
+          max-active: 8
+          max-idle: 8
+          min-idle: 0

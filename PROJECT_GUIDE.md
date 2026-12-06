@@ -223,6 +223,8 @@ Spring Cache 使用 RedisCacheManager（默认 TTL 五分钟），Sa-Token 单�
 
 `save` 在数据库递增版本，但不会回写实体的 final version；同一个已保存对象不能直接当作新版本继续保存，需要重新读取。响应不含 version，当前 HTTP API 没有客户端版本协商。
 
+下表列出默认环境变量。使用宝塔开发服务时显式启用 `local`；连接地址、连接池参数和本地凭证的读取方式见 [README 的宝塔开发环境说明](README.md#连接宝塔开发环境)。
+
 | 环境变量 | 默认值与作用 |
 | --- | --- |
 | `SERVER_ADDRESS` | `127.0.0.1`，监听地址 |

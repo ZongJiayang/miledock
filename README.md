@@ -25,6 +25,17 @@ java -jar miledock-app/target/miledock-app-0.1.0-SNAPSHOT.jar
 
 如果工作区没有 Wrapper，使用 `mvn clean verify`。测试在专用库执行 Flyway 迁移和真实 HTTP 写入。测试 Redis 应使用独立实例或独立逻辑库。默认监听 `127.0.0.1:8080`，可通过 `SERVER_ADDRESS`、`SERVER_PORT` 修改。向本机以外提供服务时使用 HTTPS。
 
+### 连接宝塔开发环境
+
+从仓库根目录运行已打包的应用，激活 `local`。PostgreSQL 默认连接 `106.54.198.155:35432/personal`（账号 `postgres`），Redis 默认连接同一主机的 `26739` 端口、逻辑库 0。将 `PG_PASSWORD`、`REDIS_PASSWORD` 写入环境变量或根目录的 `.env`（每行一个 `键=值`）。管理员密码沿用 `ADMIN_PASSWORD`。
+
+```bash
+export ADMIN_PASSWORD='替换为管理员密码'
+java -jar miledock-app/target/miledock-app-0.1.0-SNAPSHOT.jar --spring.profiles.active=local
+```
+
+可用 `PG_HOST`、`PG_PORT`、`PG_DB`、`PG_USERNAME` 和 `REDIS_HOST`、`REDIS_PORT`、`REDIS_DATABASE` 覆盖连接目标。启动会对目标库执行 Flyway 迁移。测试使用独立的 `test` 配置。
+
 ## 调用接口
 
 向 `POST /api/v1/auth/login` 提交 JSON，取响应的 `token`。例如本地开发可以用 jq 生成请求：
