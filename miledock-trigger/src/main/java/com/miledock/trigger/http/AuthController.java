@@ -15,10 +15,19 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
     private final AdminCredentials credentials;
 
+    /**
+     * 为登录入口提供部署时配置的凭证校验服务。
+     * @param credentials 管理员凭证校验服务
+     */
     public AuthController(AdminCredentials credentials) {
         this.credentials = credentials;
     }
 
+    /**
+     * 核验管理员凭证并建立会话，供客户端访问受保护接口。账号或密码错误时返回 401。
+     * @param request 请求体中的管理员登录名和密码
+     * @return HTTP 200，响应体包含后续请求使用的令牌
+     */
     @PostMapping("/login")
     public LoginResponse login(@Valid @RequestBody LoginRequest request) {
         if (!credentials.matches(request.username(), request.password())) {
@@ -29,6 +38,9 @@ public class AuthController {
         return new LoginResponse(StpUtil.getTokenValue());
     }
 
+    /**
+     * 注销请求头 miledock-token 对应的会话，使该令牌失效。接口无需请求体，成功返回 HTTP 204，无响应体。
+     */
     @PostMapping("/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void logout() {

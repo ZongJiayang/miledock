@@ -5,10 +5,15 @@ import com.miledock.types.exception.BusinessException;
 
 /** 业务用户实体，在创建和从存储重建时均校验用户名与显示名称。 */
 public final class User {
+    /** 创建资料时生成的唯一标识，持久化重建时保留原值。 */
     private final UUID id;
+    /** 唯一业务用户名，由 3 至 32 位英文字母、数字或下划线组成。 */
     private final String username;
+    /** 对外展示的名称，不能为空白，长度最多为 64 个 UTF-16 代码单元。 */
     private final String displayName;
+    /** 资料的当前状态，新建时启用，禁用操作将其置为 DISABLED。 */
     private UserStatus status;
+    /** 本次加载的乐观锁版本，新建时为 0，保存时用于检测并发修改。 */
     private final long version;
 
     private User(UUID id, String username, String displayName, UserStatus status, long version) {
