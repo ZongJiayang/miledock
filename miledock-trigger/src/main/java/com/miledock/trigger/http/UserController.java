@@ -1,5 +1,6 @@
 package com.miledock.trigger.http;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.miledock.api.identity.*;
 import com.miledock.application.identity.*;
 import jakarta.validation.Valid;
@@ -23,6 +24,7 @@ public class UserController {
      * @param request 请求体中的唯一用户名与显示名称
      * @return HTTP 201，响应体为新用户资料，Location 响应头指向该用户的查询地址
      */
+    @SaCheckPermission("user:create")
     @PostMapping
     public ResponseEntity<UserResponse> create(@Valid @RequestBody CreateUserRequest request) {
         UserResult result = service.create(request.username(), request.displayName());
@@ -33,6 +35,7 @@ public class UserController {
      * @param id 路径中的业务用户 UUID
      * @return HTTP 200，响应体为查询到的用户资料
      */
+    @SaCheckPermission("user:read")
     @GetMapping("/{id}")
     public UserResponse get(@PathVariable UUID id) { return response(service.get(id)); }
     /**
@@ -40,6 +43,7 @@ public class UserController {
      * @param id 路径中待禁用用户的 UUID
      * @return HTTP 200，响应体为状态已禁用的用户资料
      */
+    @SaCheckPermission("user:disable")
     @PostMapping("/{id}/disable")
     public UserResponse disable(@PathVariable UUID id) { return response(service.disable(id)); }
     /**

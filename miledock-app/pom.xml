@@ -57,6 +57,15 @@
         </dependency>
     </dependencies>
     <build>
+        <!-- 手工部署脚本只复制到测试类路径，生产部署时由运维手动执行该脚本。 -->
+        <testResources>
+            <testResource><directory>src/test/resources</directory></testResource>
+            <testResource>
+                <directory>${project.basedir}/../sql/manual</directory>
+                <includes><include>V2026120601__rbac.sql</include></includes>
+                <targetPath>test-rbac</targetPath>
+            </testResource>
+        </testResources>
         <plugins>
             <plugin>
                 <groupId>org.springframework.boot</groupId>

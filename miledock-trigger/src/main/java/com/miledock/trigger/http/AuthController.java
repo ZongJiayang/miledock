@@ -1,5 +1,6 @@
 package com.miledock.trigger.http;
 
+import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.dev33.satoken.stp.StpUtil;
 import com.miledock.api.auth.LoginRequest;
 import com.miledock.api.auth.LoginResponse;
@@ -41,6 +42,7 @@ public class AuthController {
     /**
      * 注销请求头 miledock-token 对应的会话，使该令牌失效。接口无需请求体，成功返回 HTTP 204，无响应体。
      */
+    @SaCheckLogin
     @PostMapping("/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void logout() {

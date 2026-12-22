@@ -2,6 +2,7 @@ package com.miledock.trigger.exception;
 
 import cn.dev33.satoken.exception.NotLoginException;
 import cn.dev33.satoken.exception.NotRoleException;
+import cn.dev33.satoken.exception.NotPermissionException;
 import com.miledock.api.response.ErrorResponse;
 import com.miledock.types.exception.BusinessException;
 import org.springframework.http.*;
@@ -24,10 +25,10 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * 拒绝已登录但缺少所需角色的请求，无需读取请求体。
+     * 拒绝已登录但缺少所需角色或权限的请求，无需读取请求体。
      * @return HTTP 403，错误码为 FORBIDDEN
      */
-    @ExceptionHandler(NotRoleException.class)
+    @ExceptionHandler({NotRoleException.class, NotPermissionException.class})
     public ResponseEntity<ErrorResponse> forbidden() {
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
             .body(new ErrorResponse("FORBIDDEN", "无权执行此操作"));
@@ -43,8 +44,9 @@ public class GlobalExceptionHandler {
         HttpStatus status = switch (e.code()) {
             case "INVALID_CREDENTIALS", "UNAUTHENTICATED" -> HttpStatus.UNAUTHORIZED;
             case "INVALID_CSRF", "INVALID_ORIGIN" -> HttpStatus.FORBIDDEN;
-            case "USER_NOT_FOUND" -> HttpStatus.NOT_FOUND;
-            case "USERNAME_EXISTS", "USER_CONFLICT" -> HttpStatus.CONFLICT;
+            case "SYSTEM_ROLE_PROTECTED" -> HttpStatus.FORBIDDEN;
+            case "USER_NOT_FOUND", "ROLE_NOT_FOUND" -> HttpStatus.NOT_FOUND;
+            case "ROLE_EXISTS", "USERNAME_EXISTS", "USER_CONFLICT" -> HttpStatus.CONFLICT;
             default -> HttpStatus.BAD_REQUEST;
         };
         return ResponseEntity.status(status).body(new ErrorResponse(e.code(), e.getMessage()));

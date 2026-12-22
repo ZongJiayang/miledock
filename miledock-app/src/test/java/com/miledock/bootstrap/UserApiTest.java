@@ -25,7 +25,7 @@ class UserApiTest {
     private final HttpClient client = HttpClient.newHttpClient();
 
     private HttpResponse<String> request(String method, String path, String token,
-                                         Map<String, String> body) throws Exception {
+                                         Map<String, ?> body) throws Exception {
         var builder = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path));
         if (token != null) builder.header("miledock-token", token);
         if (body != null) builder.header("Content-Type", "application/json");
@@ -78,6 +78,46 @@ class UserApiTest {
             assertEquals("FORBIDDEN", json.readTree(response.body()).get("code").asString());
         } finally {
             StpUtil.logoutByTokenValue(token);
+        }
+    }
+
+    @Test void businessRoleGrantsAndRevocationsApplyToExistingSession() throws Exception {
+        String admin = StpUtil.createLoginSession("admin");
+        String viewerId = "reader_" + UUID.randomUUID();
+        String viewer = StpUtil.createLoginSession(viewerId);
+        String roleCode = "TEST_" + UUID.randomUUID().toString().replace("-", "").toUpperCase();
+        String roles = "/api/v1/roles";
+        String role = roles + "/" + roleCode;
+        String member = role + "/members/" + viewerId;
+        String absent = "/api/v1/users/" + UUID.randomUUID();
+        var readOnly = Map.of("permissions", java.util.List.of("user:read"));
+        try {
+            var list = request("GET", roles, admin, null);
+            assertEquals(200, list.statusCode(), list.body());
+            assertTrue(list.body().contains("SYSTEM"));
+            assertTrue(list.body().contains("BUSINESS"));
+            assertEquals(201, request("POST", roles, admin, Map.of("code", roleCode, "name", "审核员")).statusCode());
+            assertEquals(409, request("POST", roles, admin, Map.of("code", roleCode, "name", "重复")).statusCode());
+            assertEquals(204, request("PUT", role + "/permissions", admin, readOnly).statusCode());
+            assertEquals(204, request("PUT", member, admin, null).statusCode());
+            // 同一令牌读不存在的用户得到业务 404，证明已通过 user:read 检查。
+            assertEquals(404, request("GET", absent, viewer, null).statusCode());
+            assertEquals(403, request("POST", absent + "/disable", viewer, null).statusCode());
+            assertEquals(403, request("GET", roles, viewer, null).statusCode());
+            assertEquals(400, request("PUT", role + "/permissions", admin,
+                Map.of("permissions", java.util.List.of("rbac:manage"))).statusCode());
+            assertEquals(404, request("GET", absent, viewer, null).statusCode());
+            assertEquals(403, request("PUT", roles + "/ADMIN/members/" + viewerId, admin, null).statusCode());
+            assertEquals(403, request("PUT", roles + "/ADMIN/state", admin, Map.of("enabled", false)).statusCode());
+            assertEquals(204, request("PUT", role + "/state", admin, Map.of("enabled", false)).statusCode());
+            assertEquals(403, request("GET", absent, viewer, null).statusCode());
+            assertEquals(204, request("PUT", role + "/state", admin, Map.of("enabled", true)).statusCode());
+            assertEquals(404, request("GET", absent, viewer, null).statusCode());
+            assertEquals(204, request("DELETE", member, admin, null).statusCode());
+            assertEquals(403, request("GET", absent, viewer, null).statusCode());
+        } finally {
+            StpUtil.logoutByTokenValue(viewer);
+            StpUtil.logoutByTokenValue(admin);
         }
     }
 
