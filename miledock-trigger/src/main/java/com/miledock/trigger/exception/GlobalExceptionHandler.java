@@ -41,7 +41,8 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ErrorResponse> business(BusinessException e) {
         HttpStatus status = switch (e.code()) {
-            case "INVALID_CREDENTIALS" -> HttpStatus.UNAUTHORIZED;
+            case "INVALID_CREDENTIALS", "UNAUTHENTICATED" -> HttpStatus.UNAUTHORIZED;
+            case "INVALID_CSRF", "INVALID_ORIGIN" -> HttpStatus.FORBIDDEN;
             case "USER_NOT_FOUND" -> HttpStatus.NOT_FOUND;
             case "USERNAME_EXISTS", "USER_CONFLICT" -> HttpStatus.CONFLICT;
             default -> HttpStatus.BAD_REQUEST;

@@ -15,6 +15,9 @@ public class WebConfig implements WebMvcConfigurer, StpInterface {
     public void addInterceptors(InterceptorRegistry registry) {
         // 登录用于取得首个令牌，错误分派也需放行，以保留原始错误响应。
         registry.addInterceptor(new SaInterceptor(handler -> StpUtil.checkRole("ADMIN")))
+            // 按具体入口分流，平台 Cookie 仅由账户服务验证，其余路由继续执行后台策略。
+            .excludePathPatterns("/platform/v1/accounts", "/platform/v1/sessions",
+                "/platform/v1/sessions/current", "/platform/v1/me")
             .addPathPatterns("/**").excludePathPatterns("/api/v1/auth/login", "/error");
     }
 

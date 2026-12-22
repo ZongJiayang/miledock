@@ -1,16 +1,28 @@
 # MileDock 项目结构与功能复用指南
 
-> 面向后续 AI coding 和维护者。依据 2026-12-06 的工作区源码整理；新增或修改能力时同步维护本文。开发约束以 `AGENTS.md` 为准，启动示例见 `README.md`。
+> 面向后续 AI coding 和维护者。新增或修改能力时同步维护本文。开发约束以 `AGENTS.md` 为准，启动示例见 `README.md`。
 
 ## 1. 项目当前是什么
 
-MileDock（米乐智能体工作台）目前是 Java 25、Spring Boot 4.1.3、Maven 多模块的 DDD 分层单体底座。**已实现的业务闭环是用户资料管理：创建、查询、禁用。** 智能体相关包目前仅声明领域边界，不能据此认定已有 AI 功能。
+MileDock 是 Java 25、Spring Boot 4.1.3、Maven 多模块的分层单体。轻应用平台已提供注册、登录、退出和个人资料读写，后台另有业务用户资料创建、查询与禁用。智能体相关包目前仅声明领域边界。
 
-这里的 User 是业务用户资料，没有密码、登录会话或权限字段；管理员通过 Sa-Token 登录，Redis 保存会话，业务用户状态独立于管理员身份。
+平台账号 Account、业务用户资料 User 和后台管理员是三个独立概念。平台登录不产生后台角色，同名的 User 也不自动关联平台账号。
 
-## 2. 完整项目树：每个包与文件的职责
+### 轻应用平台账号复用入口
 
-树中 `#` 后是该目录、包或文件的用途；路径按实际目录逐层展开。包含当前全部项目文件，不包含 `.git/`、IDE 文件、构建输出和本地数据。
+| 层次 | 新增文件与职责 |
+|---|---|
+| api、trigger | `account/AccountApi` 定义协议，`http/AccountController` 处理同源检查、Cookie、CSRF 和资料响应。路径与示例见 [平台账号接口](README.md#平台账号接口) |
+| application | `account/AccountService` 编排注册事务、口令校验、独立会话与本人资料操作。后续平台功能从已验证会话取得账号 ID |
+| domain | `account/Account` 维护资料约束与会话版本规则。`AccountRepository`、`AccountPasswords`、`AccountSessions` 定义存储和外部能力 |
+| infrastructure | `account/Argon2AccountPasswords` 处理口令，`account/RedisAccountSessions` 以令牌摘要定位八小时会话。`persistence/account/AccountMapper` 与同名 XML 读写 PostgreSQL |
+| app | `WebConfig` 按明确路径分流平台和后台鉴权。`AccountApiTest` 覆盖真实 HTTP、账号与凭证事务、会话隔离和越权防护 |
+
+`V2026122201__platform_accounts.sql` 创建 `md_account` 和 `md_account_identity`。注册时登录名规范为小写，凭证唯一冲突会回滚整个事务。更新显示名时按本人 ID、状态和会话版本限定写入。停用账号时应同时递增 session_version，确保重新启用后旧会话仍不可使用。
+
+## 2. 原有模块与业务资料目录
+
+平台账号文件见第 1 节。下方列出原有目录与资料管理链路，树中 `#` 后是对应职责。
 
 ```text
 miledock/  # 项目根目录
@@ -188,11 +200,11 @@ types → 无直接依赖
 | 10 | Sa-Token 管理员登录、退出与 ADMIN 角色检查 | `WebConfig`、`AuthController`、`application.yml`，与业务 User 独立 |
 | 11 | 请求/应用结果/领域对象分离及转换 | `CreateUserRequest`、`UserResult.from`、控制器的响应转换 |
 | 12 | 启动装配、配置覆盖、Flyway 结构迁移和可执行 JAR | `MileDockApplication`、`application.yml`、`V1__create_user.sql`、app POM |
-| 13 | 领域、HTTP 全链路、仓储并发回归测试 | 上述三个测试文件；扩展对应测试，不另建重复测试基础设施 |
+| 13 | 领域、HTTP 全链路、仓储并发回归测试 | 平台账户测试见第 1 节，业务资料测试见目录树 |
 
 Spring Cache 使用 RedisCacheManager（默认 TTL 五分钟），Sa-Token 单独管理一小时登录态。Spring AI ChatClient 可供基础设施适配器复用，当前没有模型调用接口。
 
-### HTTP 契约
+### 后台 HTTP 契约
 
 登录接口公开，其余业务接口使用请求头 `miledock-token`，要求 ADMIN 角色。
 
@@ -219,7 +231,7 @@ Spring Cache 使用 RedisCacheManager（默认 TTL 五分钟），Sa-Token 单�
 
 ### 存储与配置
 
-唯一业务表 `md_user`：`id VARCHAR(36)` 主键，`username VARCHAR(32)` 非空且唯一，`display_name VARCHAR(64)` 非空，`status VARCHAR(16)` 仅允许 ENABLED/DISABLED，`version BIGINT` 非空默认 0。
+业务资料表 `md_user`：`id VARCHAR(36)` 主键，`username VARCHAR(32)` 非空且唯一，`display_name VARCHAR(64)` 非空，`status VARCHAR(16)` 仅允许 ENABLED/DISABLED，`version BIGINT` 非空默认 0。
 
 `save` 在数据库递增版本，但不会回写实体的 final version；同一个已保存对象不能直接当作新版本继续保存，需要重新读取。响应不含 version，当前 HTTP API 没有客户端版本协商。
 
@@ -246,7 +258,7 @@ Spring Cache 使用 RedisCacheManager（默认 TTL 五分钟），Sa-Token 单�
 - Workspace、多租户、成员管理、组织与资源级授权。
 - Conversation、消息、Run、任务执行、调用记录、审批、Artifact。
 - 业务审计记录、审计查询。
-- 用户注册登录、业务账号密码管理、完整 RBAC，以及业务用户状态与登录身份联动。
+- 平台账号密码找回、第三方应用授权与 openId。业务用户状态与平台账号、后台管理员仍相互独立。
 - 前端页面、用户列表/分页/搜索/编辑/删除/重新启用。
 - 队列、异步长任务调度与文件/对象存储。
 

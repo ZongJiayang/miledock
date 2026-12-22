@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.miledock.infrastructure.persistence.account.AccountMapper">
+    <insert id="insertAccount">
+        INSERT INTO md_account (id, display_name)
+        VALUES (CAST(#{id} AS uuid), #{displayName})
+    </insert>
+    <!-- 并发同名注册时依靠唯一约束，由用例识别零行写入并回滚账号。 -->
+    <insert id="insertPassword">
+        INSERT INTO md_account_identity (account_id, provider, issuer, subject, password_hash)
+        VALUES (CAST(#{accountId} AS uuid), 'PASSWORD', 'miledock', #{username}, #{passwordHash})
+        ON CONFLICT (provider, issuer, subject) DO NOTHING
+    </insert>
+    <select id="findCredential" resultType="com.miledock.domain.account.AccountRepository$Credential">
+        SELECT account_id::text AS account_id, password_hash
+        FROM md_account_identity
+        WHERE provider = 'PASSWORD' AND issuer = 'miledock' AND subject = #{username}
+    </select>
+    <select id="findById" resultType="com.miledock.domain.account.Account">
+        SELECT a.id::text AS id, i.subject AS username, a.display_name, a.status, a.session_version
+        FROM md_account a JOIN md_account_identity i ON i.account_id = a.id
+        WHERE a.id = CAST(#{accountId} AS uuid) AND i.provider = 'PASSWORD' AND i.issuer = 'miledock'
+    </select>
+    <!-- 在更新语句中再次核对版本和状态，防止校验后恰好被停用。 -->
+    <update id="updateDisplayName">
+        UPDATE md_account SET display_name = #{displayName}, updated_at = now()
+        WHERE id = CAST(#{id} AS uuid) AND status = 'ACTIVE' AND session_version = #{sessionVersion}
+    </update>
+</mapper>
