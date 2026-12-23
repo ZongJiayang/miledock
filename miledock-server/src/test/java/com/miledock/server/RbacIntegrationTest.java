@@ -2,6 +2,10 @@ package com.miledock.server;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.miledock.module.system.service.permission.PermissionResourceScanner;
+import com.miledock.module.user.api.role.RoleCodes;
+import com.miledock.module.user.constant.permission.UserPermissions;
+
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,6 +26,7 @@ import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /** 真实 HTTP、独立数据库与 Redis 集成验收，每次使用全新 schema。 */
@@ -40,6 +45,7 @@ class RbacIntegrationTest {
             PROFILE = "/client-api/user/profile/";
     private final JdbcTemplate db;
     private final StringRedisTemplate redis;
+    private final PermissionResourceScanner permissionScanner;
     private final JsonMapper json = JsonMapper.builder().build();
     private final HttpClient client = HttpClient.newHttpClient();
     private String root, token;
@@ -47,9 +53,13 @@ class RbacIntegrationTest {
     @LocalServerPort int port;
 
     @Autowired
-    RbacIntegrationTest(JdbcTemplate db, StringRedisTemplate redis) {
+    RbacIntegrationTest(
+            JdbcTemplate db,
+            StringRedisTemplate redis,
+            PermissionResourceScanner permissionScanner) {
         this.db = db;
         this.redis = redis;
+        this.permissionScanner = permissionScanner;
     }
 
     @DynamicPropertySource
@@ -74,6 +84,9 @@ class RbacIntegrationTest {
         props.add("spring.datasource.username", () -> user);
         props.add("spring.datasource.password", () -> pass);
         props.add("spring.data.redis.host", () -> "127.0.0.1");
+        props.add(
+                "spring.data.redis.password",
+                () -> System.getenv().getOrDefault("TEST_REDIS_PASSWORD", ""));
         props.add(
                 "spring.data.redis.port",
                 () -> Integer.parseInt(System.getenv().getOrDefault("TEST_REDIS_PORT", "56382")));
@@ -156,6 +169,7 @@ class RbacIntegrationTest {
         assertEquals(3, db.queryForObject("select count(*) from sys_role", Integer.class));
         assertEquals(28, db.queryForObject("select count(*) from sys_menu", Integer.class));
         root = login(ADMIN);
+        call(401, "GET", SYS + "user/page", null, null);
         assertTrue(get(SYS + "user/page", root).path("total").asLong() > 0);
         assertEquals(6, get(AUTH + "get-menu-tree", root).get(0).path("children").size());
     }
@@ -232,6 +246,10 @@ class RbacIntegrationTest {
         assign(auditor, logs);
         get(SYS + "user/page", token);
         get(SYS + "login-log/page", token);
+        status("menu", query, "DISABLED");
+        call(403, "GET", SYS + "user/page", token, null);
+        status("menu", query, "ENABLED");
+        get(SYS + "user/page", token);
         assign(reader);
         call(403, "GET", SYS + "user/page", token, null);
         get(SYS + "login-log/page", token);
@@ -252,6 +270,29 @@ class RbacIntegrationTest {
     @Order(5)
     void protectAdminAndPreventPrivilegeEscalation() throws Exception {
         long rootId = get(AUTH + "get-user-info", root).path("id").asLong();
+        long superRole =
+                db.queryForObject(
+                        "select id from sys_role where code=?", Long.class, RoleCodes.SUPER_ADMIN);
+        call(
+                409,
+                "POST",
+                SYS + "role/create",
+                root,
+                Map.of(
+                        "name",
+                        "保留编码",
+                        "code",
+                        RoleCodes.SUPER_ADMIN,
+                        "sort",
+                        0,
+                        "status",
+                        "ENABLED"));
+        call(
+                400,
+                "POST",
+                SYS + "permission/assign-role-menu",
+                root,
+                Map.of("roleId", superRole, "menuIds", List.of()));
         call(
                 400,
                 "PUT",
@@ -276,7 +317,7 @@ class RbacIntegrationTest {
                 "POST",
                 SYS + "permission/assign-user-role",
                 token,
-                Map.of("userId", uid, "roleIds", List.of(1)));
+                Map.of("userId", uid, "roleIds", List.of(superRole)));
     }
 
     @Test
@@ -432,5 +473,103 @@ class RbacIntegrationTest {
             assertEquals(group.equals("admin") ? 28 : 10, spec.path("paths").size());
             assertTrue(spec.path("components").path("securitySchemes").has("miledock-token"));
         }
+    }
+
+    @Test
+    @Order(12)
+    void scansActualRoutesAndSeededDatabaseWithoutChangingGrants() throws Exception {
+        var grants = db.queryForList("select role_id, menu_id from sys_role_menu order by id");
+        var bindings = db.queryForList("select user_id, role_id from sys_user_role order by id");
+        var clean = permissionScanner.scan();
+        assertEquals(38, clean.routes().size());
+        assertEquals(
+                28, clean.routes().stream().filter(PermissionResourceScanner.Route::admin).count());
+        assertEquals(14, clean.routes().stream().filter(route -> !route.roles().isEmpty()).count());
+        assertEquals(
+                3,
+                clean.routes().stream()
+                        .filter(PermissionResourceScanner.Route::publicRoute)
+                        .count());
+        assertEquals(21, clean.codePermissions().size());
+        assertEquals(clean.codePermissions(), clean.databasePermissions());
+        assertAll(
+                () -> assertTrue(clean.missingResources().isEmpty()),
+                () -> assertTrue(clean.duplicateResources().isEmpty()),
+                () -> assertTrue(clean.unreferencedResources().isEmpty()),
+                () -> assertTrue(clean.invalidCodes().isEmpty()),
+                () -> assertTrue(clean.unusedConstants().isEmpty()),
+                () -> assertTrue(clean.missingConstants().isEmpty()),
+                () -> assertTrue(clean.missingAuthorization().isEmpty()),
+                () -> assertTrue(clean.ambiguousPublic().isEmpty()),
+                () -> assertTrue(clean.ambiguousAuthorization().isEmpty()));
+
+        long id =
+                db.queryForObject(
+                        "select id from sys_menu where permission=?",
+                        Long.class,
+                        UserPermissions.QUERY);
+        String unused = "system:legacy:query";
+        try {
+            db.update("update sys_menu set permission=? where id=?", unused, id);
+            var drift = permissionScanner.scan();
+            assertEquals(Set.of(UserPermissions.QUERY), drift.missingResources());
+            assertEquals(Set.of(unused), drift.unreferencedResources());
+            assertEquals(
+                    grants,
+                    db.queryForList("select role_id, menu_id from sys_role_menu order by id"));
+            assertEquals(
+                    bindings,
+                    db.queryForList("select user_id, role_id from sys_user_role order by id"));
+        } finally {
+            db.update("update sys_menu set permission=? where id=?", UserPermissions.QUERY, id);
+        }
+    }
+
+    @Test
+    @Order(13)
+    void persistsAutomaticAuditsWithoutCredentialsAndKeepsFailedWrites() throws Exception {
+        long start =
+                db.queryForObject("select coalesce(max(id),0) from sys_operation_log", Long.class);
+        String password = UUID.randomUUID().toString();
+        long id =
+                post(
+                                "user/create",
+                                Map.of(
+                                        "username",
+                                        "audit" + RUN,
+                                        "password",
+                                        password,
+                                        "nickname",
+                                        "审计"))
+                        .asLong();
+        get(SYS + "user/get?id=" + id, root);
+        call(
+                400,
+                "POST",
+                SYS + "user/create",
+                root,
+                Map.of("username", "audit" + RUN, "password", password, "nickname", "审计"));
+        call(200, "PUT", SYS + "user/update-status", root, Map.of("id", id, "status", "DISABLED"));
+        call(200, "DELETE", SYS + "user/delete?id=" + id, root, null);
+        var rows =
+                db.queryForList(
+                        "select module, action, method, success, request_info, trace_id"
+                                + " from sys_operation_log where id>? order by id",
+                        start);
+        assertEquals(4, rows.size());
+        assertEquals(
+                List.of("POST", "POST", "PUT", "DELETE"),
+                rows.stream().map(row -> row.get("method")).toList());
+        assertEquals(
+                List.of(true, false, true, true),
+                rows.stream().map(row -> row.get("success")).toList());
+        assertEquals("用户管理", rows.getFirst().get("module"));
+        assertEquals("新增用户", rows.getFirst().get("action"));
+        assertEquals(
+                "DELETE /admin-api/system/user/delete id=" + id,
+                rows.getLast().get("request_info"));
+        assertFalse(rows.toString().contains(password));
+        assertFalse(rows.toString().contains(root));
+        assertTrue(rows.stream().allMatch(row -> row.get("trace_id") != null));
     }
 }

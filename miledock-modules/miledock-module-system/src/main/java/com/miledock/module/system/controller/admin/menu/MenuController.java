@@ -1,17 +1,20 @@
 package com.miledock.module.system.controller.admin.menu;
 
+import static com.miledock.framework.common.result.CommonResult.success;
+
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.annotation.SaCheckRole;
 
 import com.miledock.framework.common.result.CommonResult;
-import com.miledock.framework.log.annotation.OperationLog;
 import com.miledock.module.system.api.permission.dto.MenuNodeDTO;
+import com.miledock.module.system.constant.permission.MenuPermissions;
 import com.miledock.module.system.controller.admin.menu.vo.MenuRespVO;
 import com.miledock.module.system.controller.admin.menu.vo.MenuSaveReqVO;
 import com.miledock.module.system.controller.admin.menu.vo.MenuStatusReqVO;
 import com.miledock.module.system.service.menu.MenuService;
+import com.miledock.module.user.api.role.RoleCodes;
 
-import io.swagger.v3.oas.annotations.*;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 import jakarta.validation.Valid;
@@ -29,60 +32,54 @@ import java.util.List;
 @Tag(name = "菜单管理")
 @RequiredArgsConstructor
 public class MenuController {
-    private final MenuService service;
+    private final MenuService menuService;
 
     @GetMapping("/get")
-    @Operation(summary = "查询详情")
-    @SaCheckPermission("system:menu:query")
-    public CommonResult<MenuRespVO> get(
-            @Parameter(description = "记录编号") @RequestParam @Positive long id) {
-        return CommonResult.success(service.get(id));
+    @Operation(summary = "查询菜单详情")
+    @SaCheckPermission(MenuPermissions.QUERY)
+    public CommonResult<MenuRespVO> get(@RequestParam @Positive long id) {
+        return success(menuService.get(id));
     }
 
     @PostMapping("/create")
-    @Operation(summary = "新增")
-    @SaCheckPermission("system:menu:create")
-    @SaCheckRole("super_admin")
-    @OperationLog(module = "菜单管理", action = "新增")
+    @Operation(summary = "新增菜单")
+    @SaCheckPermission(MenuPermissions.CREATE)
+    @SaCheckRole(RoleCodes.SUPER_ADMIN)
     public CommonResult<Long> create(@RequestBody @Valid MenuSaveReqVO req) {
-        return CommonResult.success(service.create(req));
+        return success(menuService.create(req));
     }
 
     @PutMapping("/update")
-    @Operation(summary = "编辑")
-    @SaCheckPermission("system:menu:update")
-    @SaCheckRole("super_admin")
-    @OperationLog(module = "菜单管理", action = "编辑")
+    @Operation(summary = "修改菜单")
+    @SaCheckPermission(MenuPermissions.UPDATE)
+    @SaCheckRole(RoleCodes.SUPER_ADMIN)
     public CommonResult<Boolean> update(@RequestBody @Valid MenuSaveReqVO req) {
-        service.update(req);
-        return CommonResult.success(true);
+        menuService.update(req);
+        return success(true);
     }
 
     @DeleteMapping("/delete")
-    @Operation(summary = "删除")
-    @SaCheckPermission("system:menu:delete")
-    @SaCheckRole("super_admin")
-    @OperationLog(module = "菜单管理", action = "删除")
-    public CommonResult<Boolean> delete(
-            @Parameter(description = "记录编号") @RequestParam @Positive long id) {
-        service.delete(id);
-        return CommonResult.success(true);
+    @Operation(summary = "删除菜单")
+    @SaCheckPermission(MenuPermissions.DELETE)
+    @SaCheckRole(RoleCodes.SUPER_ADMIN)
+    public CommonResult<Boolean> delete(@RequestParam @Positive long id) {
+        menuService.delete(id);
+        return success(true);
     }
 
     @PutMapping("/update-status")
-    @Operation(summary = "变更状态")
-    @SaCheckPermission("system:menu:update-status")
-    @SaCheckRole("super_admin")
-    @OperationLog(module = "菜单管理", action = "变更状态")
+    @Operation(summary = "修改菜单状态")
+    @SaCheckPermission(MenuPermissions.UPDATE_STATUS)
+    @SaCheckRole(RoleCodes.SUPER_ADMIN)
     public CommonResult<Boolean> status(@RequestBody @Valid MenuStatusReqVO req) {
-        service.status(req);
-        return CommonResult.success(true);
+        menuService.status(req);
+        return success(true);
     }
 
     @GetMapping("/tree")
     @Operation(summary = "完整菜单树")
-    @SaCheckPermission("system:menu:query")
+    @SaCheckPermission(MenuPermissions.QUERY)
     public CommonResult<List<MenuNodeDTO>> tree() {
-        return CommonResult.success(service.tree());
+        return success(menuService.tree());
     }
 }

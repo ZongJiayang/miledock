@@ -1,6 +1,7 @@
 package com.miledock.module.system.controller.admin.menu.vo;
 
 import com.miledock.framework.common.enums.CommonStatusEnum;
+import com.miledock.framework.satoken.config.PermissionCode;
 import com.miledock.module.system.enums.MenuType;
 
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -19,9 +20,7 @@ public record MenuSaveReqVO(
         @Schema(description = "父节点（零为根）") @NotNull @PositiveOrZero Long parentId,
         @Schema(description = "名称") @NotBlank @Size(max = 64) String name,
         @Schema(description = "目录菜单或按钮") @NotNull MenuType type,
-        @Schema(description = "权限标识")
-                @Pattern(regexp = "[a-z][a-z0-9-]*:[a-z][a-z0-9-]*:[a-z][a-z0-9-]*")
-                @Size(max = 128)
+        @Schema(description = "权限标识") @Pattern(regexp = PermissionCode.FORMAT) @Size(max = 128)
                 String permission,
         @Schema(description = "路由") @Size(max = 256) String path,
         @Schema(description = "组件") @Size(max = 256) String component,

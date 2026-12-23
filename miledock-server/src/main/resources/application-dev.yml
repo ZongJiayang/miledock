@@ -35,3 +35,7 @@ springdoc:
     enabled: true
 knife4j:
   enable: true
+
+miledock:
+  permission-check:
+    enabled: true

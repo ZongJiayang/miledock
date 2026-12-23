@@ -1,5 +1,7 @@
 package com.miledock.module.user.controller.client.profile;
 
+import static com.miledock.framework.common.result.CommonResult.success;
+
 import cn.dev33.satoken.annotation.SaCheckLogin;
 
 import com.miledock.framework.common.result.CommonResult;
@@ -9,7 +11,7 @@ import com.miledock.module.user.controller.client.profile.vo.ProfileRespVO;
 import com.miledock.module.user.controller.client.profile.vo.ProfileUpdateReqVO;
 import com.miledock.module.user.service.user.UserService;
 
-import io.swagger.v3.oas.annotations.*;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 import jakarta.validation.Valid;
@@ -24,30 +26,30 @@ import org.springframework.web.bind.annotation.*;
 @Tag(name = "个人中心")
 @RequiredArgsConstructor
 public class ProfileController {
-    private final UserService service;
+    private final UserService userService;
 
     @GetMapping("/get")
     @Operation(summary = "本人资料")
     @SaCheckLogin
     public CommonResult<ProfileRespVO> profile() {
-        return CommonResult.success(service.profile());
+        return success(userService.profile());
     }
 
     @PutMapping("/update")
     @Operation(summary = "修改资料")
     @SaCheckLogin
-    @OperationLog(module = "个人中心", action = "修改资料")
+    @OperationLog
     public CommonResult<Boolean> edit(@RequestBody @Valid ProfileUpdateReqVO req) {
-        service.edit(req);
-        return CommonResult.success(true);
+        userService.edit(req);
+        return success(true);
     }
 
     @PutMapping("/update-password")
     @Operation(summary = "修改密码")
     @SaCheckLogin
-    @OperationLog(module = "个人中心", action = "修改密码")
+    @OperationLog
     public CommonResult<Boolean> password(@RequestBody @Valid PasswordUpdateReqVO req) {
-        service.password(req);
-        return CommonResult.success(true);
+        userService.password(req);
+        return success(true);
     }
 }

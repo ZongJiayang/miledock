@@ -35,8 +35,15 @@ public class OperationLogService implements OperationHandler {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void save(OperationRecord record) {
         var row = convert.entity(record);
-        row.setContent(record.module() + record.action());
-        row.setRequestInfo(record.method() + " " + record.path());
+        String content = record.module() + record.action();
+        if (record.responseCode() != null) {
+            String suffix = " [" + record.responseCode() + "]";
+            int limit = 128 - suffix.length();
+            if (content.codePointCount(0, content.length()) > limit)
+                content = content.substring(0, content.offsetByCodePoints(0, limit));
+            content += suffix;
+        }
+        row.setContent(content);
         mapper.insert(row);
     }
 }

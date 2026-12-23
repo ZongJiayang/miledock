@@ -13,6 +13,10 @@ import java.util.List;
 public interface PermissionService {
     PermissionDTO info(long uid);
 
+    List<String> effectiveRoles(long uid);
+
+    List<String> effectivePermissions(long uid);
+
     List<MenuNodeDTO> tree(long uid);
 
     void bindDefault(long uid);

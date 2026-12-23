@@ -19,6 +19,7 @@ import com.miledock.module.system.dal.mapper.RoleMapper;
 import com.miledock.module.system.dal.mapper.RoleMenuMapper;
 import com.miledock.module.system.dal.mapper.UserRoleMapper;
 import com.miledock.module.system.enums.RoleType;
+import com.miledock.module.user.api.role.RoleCodes;
 
 import lombok.RequiredArgsConstructor;
 
@@ -91,6 +92,7 @@ public class RoleServiceImpl implements RoleService {
         roles.lock();
         var obj = convert.entity(req);
         if (req.id() == null) {
+            require(!isBuiltInCode(req.code()), HTTP_409);
             obj.setType(RoleType.CUSTOM.name());
             roles.insert(obj);
         } else {
@@ -100,9 +102,16 @@ public class RoleServiceImpl implements RoleService {
                         old.getCode().equals(req.code())
                                 && req.status() == CommonStatusEnum.ENABLED,
                         PROTECTED);
+            else require(!isBuiltInCode(req.code()), HTTP_409);
             roles.updateById(obj);
         }
         return obj.getId();
+    }
+
+    private static boolean isBuiltInCode(String code) {
+        return RoleCodes.SUPER_ADMIN.equals(code)
+                || RoleCodes.ADMIN.equals(code)
+                || RoleCodes.USER.equals(code);
     }
 
     @Transactional

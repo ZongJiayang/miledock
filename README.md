@@ -96,7 +96,7 @@ docker compose -f deploy/docker-compose.yml --profile app up -d --build server
 
 ## 集成测试
 
-普通 `mvn clean verify` 运行密码单测。真实集成测试需启用 integration 开关，连接本机独立的 miledock_test 和测试 Redis。不要将端口映射到开发服务。Compose 读取 deploy/.env，Maven 进程另须设置同值的 TEST_DB_PASSWORD。
+普通 `mvn clean verify` 运行密码、操作审计和权限扫描测试。真实集成测试需启用 integration 开关，连接本机独立的 miledock_test 和测试 Redis。不要将端口映射到开发服务。Compose 读取 deploy/.env，Maven 进程另须设置同值的 TEST_DB_PASSWORD。
 
 ```sh
 docker compose -f deploy/docker-compose.yml --profile test up -d test-pg test-redis

@@ -17,7 +17,8 @@ public class SaConfig implements WebMvcConfigurer {
     }
 
     public void addInterceptors(InterceptorRegistry registry) {
-        registry.addInterceptor(new SaInterceptor(handler -> StpUtil.checkLogin()))
+        registry.addInterceptor(
+                        new SaInterceptor(handler -> StpUtil.checkLogin()).isAnnotation(false))
                 .addPathPatterns("/admin-api/**", "/client-api/**", "/open-api/**")
                 .excludePathPatterns(permit);
         registry.addInterceptor(new SaInterceptor());

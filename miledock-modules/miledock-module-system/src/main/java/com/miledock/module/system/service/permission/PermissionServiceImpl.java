@@ -6,6 +6,7 @@ import static com.miledock.module.system.enums.ErrorCodeConstants.*;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.miledock.framework.common.enums.CommonStatusEnum;
+import com.miledock.framework.satoken.config.PermissionCode;
 import com.miledock.framework.satoken.context.LoginContext;
 import com.miledock.module.system.api.permission.dto.MenuNodeDTO;
 import com.miledock.module.system.api.permission.dto.PermissionDTO;
@@ -19,7 +20,9 @@ import com.miledock.module.system.dal.mapper.MenuMapper;
 import com.miledock.module.system.dal.mapper.RoleMapper;
 import com.miledock.module.system.dal.mapper.RoleMenuMapper;
 import com.miledock.module.system.dal.mapper.UserRoleMapper;
+import com.miledock.module.system.enums.RoleType;
 import com.miledock.module.system.service.menu.MenuService;
+import com.miledock.module.user.api.role.RoleCodes;
 import com.miledock.module.user.api.user.UserApi;
 import com.miledock.module.user.api.user.UserChanging;
 import com.miledock.module.user.api.user.dto.UserCreateReqDTO;
@@ -33,13 +36,15 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.HashSet;
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /** 授权管理实现。 */
 @Service
 @RequiredArgsConstructor
 public class PermissionServiceImpl implements PermissionService {
+    private static final Pattern ROLE_CODE = Pattern.compile("[a-z][a-z0-9_]*");
+
     private final RoleMapper roles;
     private final MenuMapper menus;
     private final UserRoleMapper userRoles;
@@ -72,13 +77,36 @@ public class PermissionServiceImpl implements PermissionService {
     public PermissionDTO info(long uid) {
         if (users.getUser(uid).status() != CommonStatusEnum.ENABLED)
             return new PermissionDTO(List.of(), List.of());
-        return new PermissionDTO(
-                roles.forUser(uid).stream().map(RoleDO::getCode).toList(),
-                menus.granted(uid).stream()
-                        .map(MenuDO::getPermission)
-                        .filter(Objects::nonNull)
-                        .distinct()
-                        .toList());
+        return new PermissionDTO(roleCodes(uid), permissionCodes(uid));
+    }
+
+    @Override
+    public List<String> effectiveRoles(long uid) {
+        return users.countEnabled(List.of(uid)) == 0 ? List.of() : roleCodes(uid);
+    }
+
+    @Override
+    public List<String> effectivePermissions(long uid) {
+        return users.countEnabled(List.of(uid)) == 0 ? List.of() : permissionCodes(uid);
+    }
+
+    private List<String> roleCodes(long uid) {
+        return roles.forUser(uid).stream()
+                .filter(
+                        role ->
+                                !RoleCodes.SUPER_ADMIN.equals(role.getCode())
+                                        || RoleType.BUILTIN.name().equals(role.getType()))
+                .map(RoleDO::getCode)
+                .filter(code -> ROLE_CODE.matcher(code).matches())
+                .toList();
+    }
+
+    private List<String> permissionCodes(long uid) {
+        return menus.granted(uid).stream()
+                .map(MenuDO::getPermission)
+                .filter(PermissionCode::isValid)
+                .distinct()
+                .toList();
     }
 
     @Override
@@ -116,7 +144,8 @@ public class PermissionServiceImpl implements PermissionService {
         var role =
                 roles.selectOne(
                         Wrappers.<RoleDO>lambdaQuery()
-                                .eq(RoleDO::getCode, "user")
+                                .eq(RoleDO::getCode, RoleCodes.USER)
+                                .eq(RoleDO::getType, RoleType.BUILTIN.name())
                                 .eq(RoleDO::getStatus, CommonStatusEnum.ENABLED));
         require(role != null, INVALID_GRANT);
         bind(uid, Set.of(role.getId()));
