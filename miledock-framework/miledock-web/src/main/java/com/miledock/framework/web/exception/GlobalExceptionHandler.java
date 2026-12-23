@@ -18,7 +18,10 @@ import org.springframework.validation.BindException;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.annotation.*;
 
+import java.sql.SQLException;
 import java.util.Arrays;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /** 统一异常响应，堆栈不含原始参数。 */
 @RestControllerAdvice
@@ -54,10 +57,34 @@ public class GlobalExceptionHandler {
             };
         }
         if (ex instanceof DuplicateKeyException) return fail(HTTP_409);
+        String newline = System.lineSeparator();
+        // 仅记录异常类型和标准 SQLState，避免异常消息泄露连接信息或请求参数。
+        String causes = Stream.iterate(ex.getCause(), cause -> cause != null, Throwable::getCause)
+                .limit(8)
+                .map(GlobalExceptionHandler::describeCause)
+                .collect(Collectors.joining(newline));
+        String stackTrace = Arrays.stream(ex.getStackTrace())
+                .limit(20)
+                .map(frame -> "\tat " + frame)
+                .collect(Collectors.joining(newline));
         log.error(
-                "请求异常 {} {}",
+                "请求异常{}{}{}{}{}",
+                newline,
                 ex.getClass().getName(),
-                Arrays.toString(Arrays.stream(ex.getStackTrace()).limit(20).toArray()));
+                newline,
+                stackTrace,
+                causes.isEmpty() ? "" : newline + causes);
         return fail(HTTP_500);
+    }
+
+    private static String describeCause(Throwable cause) {
+        String type = "Caused by: " + cause.getClass().getName();
+        if (cause instanceof SQLException sql) {
+            String state = sql.getSQLState();
+            if (state != null && state.matches("[A-Z0-9]{5}")) {
+                return type + " (SQLState " + state + ")";
+            }
+        }
+        return type;
     }
 }

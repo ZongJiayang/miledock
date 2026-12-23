@@ -2,9 +2,9 @@ spring:
   datasource:
     driver-class-name: org.postgresql.Driver
     # 数据库在当前宝塔服务器上，且宿主机端口为 35432
-    url: jdbc:postgresql://${PG_HOST:106.54.198.155}:${PG_PORT:35432}/${PG_DB:miledock}?stringtype=unspecified
-    username: postgres
-    password: ${PG_PASSWORD:}
+    url: jdbc:postgresql://0.0.0.0:5432/miledock?stringtype=unspecified
+    username: 0000
+    password: 0000
     hikari:
       maximum-pool-size: 10
       minimum-idle: 2
@@ -14,13 +14,13 @@ spring:
   data:
     redis:
       # 地址
-      host: 106.54.198.155
+      host: 0.0.0.0
       # 端口，默认为6379
-      port: 26739
+      port: 0000
       # 数据库索引
       database: 0
       # 密码
-      password: ${REDIS_PASSWORD:}
+      password: 0000
       timeout: 3000ms
       lettuce:
         pool:
