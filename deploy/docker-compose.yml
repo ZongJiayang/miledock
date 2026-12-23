@@ -1,0 +1,64 @@
+name: miledock
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: miledock
+      POSTGRES_USER: miledock
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+    ports: ["127.0.0.1:5432:5432"]
+    volumes:
+      - db:/var/lib/postgresql/data
+      - ../sql:/sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "miledock"]
+      interval: 5s
+      retries: 15
+  redis:
+    image: redis:7.4
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
+    command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
+    ports: ["127.0.0.1:6379:6379"]
+    volumes: ["cache:/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep PONG"]
+      interval: 5s
+      retries: 15
+  server:
+    profiles: ["app"]
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    ports: ["8080:8080"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/miledock
+      DB_USER: miledock
+      DB_PASSWORD: ${DB_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      MILEDOCK_BOOTSTRAP_USERNAME: ${MILEDOCK_BOOTSTRAP_USERNAME:-root}
+      MILEDOCK_BOOTSTRAP_PASSWORD: ${MILEDOCK_BOOTSTRAP_PASSWORD:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+  test-pg:
+    profiles: ["test"]
+    image: postgres:16
+    environment:
+      POSTGRES_DB: miledock_test
+      POSTGRES_PASSWORD: ${TEST_DB_PASSWORD:-}
+    ports: ["127.0.0.1:55472:5432"]
+    tmpfs: [/var/lib/postgresql/data]
+  test-redis:
+    profiles: ["test"]
+    image: redis:7.4
+    ports: ["127.0.0.1:56382:6379"]
+    tmpfs: [/data]
+volumes:
+  db:
+  cache:

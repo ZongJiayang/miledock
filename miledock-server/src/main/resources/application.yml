@@ -1,0 +1,59 @@
+server:
+  port: ${SERVER_PORT:8080}
+  error:
+    include-message: never
+    include-stacktrace: never
+spring:
+  application:
+    name: miledock
+  profiles:
+    default: dev
+  sql:
+    init:
+      mode: never
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD}
+      timeout: 3s
+  jackson:
+    time-zone: UTC
+    deserialization:
+      fail-on-unknown-properties: true
+    datatype:
+      datetime:
+        write-dates-as-timestamps: false
+mybatis-plus:
+  mapper-locations: classpath*:/mapper/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+    local-cache-scope: statement
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+sa-token:
+  token-name: miledock-token
+  timeout: ${SESSION_TIMEOUT:86400}
+  is-share: false
+  is-read-cookie: false
+  is-read-body: false
+  token-style: random-64
+  is-log: false
+  is-print: false
+miledock:
+  permit: /client-api/auth/register,/client-api/auth/login,/client-api/auth/get-login-status
+  origins: ${CORS_ORIGINS:}
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+knife4j:
+  enable: false

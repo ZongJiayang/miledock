@@ -1,0 +1,37 @@
+spring:
+  datasource:
+    driver-class-name: org.postgresql.Driver
+    # 数据库在当前宝塔服务器上，且宿主机端口为 35432
+    url: jdbc:postgresql://${PG_HOST:106.54.198.155}:${PG_PORT:35432}/${PG_DB:miledock}?stringtype=unspecified
+    username: postgres
+    password: ${PG_PASSWORD:}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      idle-timeout: 30000
+      max-lifetime: 1800000
+      connection-timeout: 30000
+  data:
+    redis:
+      # 地址
+      host: 106.54.198.155
+      # 端口，默认为6379
+      port: 26739
+      # 数据库索引
+      database: 0
+      # 密码
+      password: ${REDIS_PASSWORD:}
+      timeout: 3000ms
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 8
+          min-idle: 0
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+knife4j:
+  enable: true

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.miledock.module.user.dal.mapper.UserMapper">
+    <sql id="joined">
+        SELECT u.id,u.code,u.nickname,u.avatar,u.status,u.remark,u.create_time,u.last_login_time,
+               a.identifier AS username,p.gender,p.birthday,p.introduction,p.website
+        FROM sys_user u
+        JOIN sys_account a ON a.user_id=u.id AND a.account_type='USERNAME' AND NOT a.deleted
+        LEFT JOIN sys_user_profile p ON p.user_id=u.id AND NOT p.deleted
+        WHERE NOT u.deleted
+    </sql>
+    <select id="search" resultType="com.miledock.module.user.controller.admin.user.vo.UserRespVO">
+        <include refid="joined"/>
+        <if test="q.username != null">AND a.identifier ILIKE concat('%',#{q.username},'%')</if>
+        <if test="q.nickname != null">AND u.nickname ILIKE concat('%',#{q.nickname},'%')</if>
+        <if test="q.status != null">AND u.status=#{q.status}</if>
+        <if test="q.start != null">AND u.create_time &gt;= #{q.start}</if>
+        <if test="q.end != null">AND u.create_time &lt; #{q.end}</if>
+        ORDER BY u.id DESC
+    </select>
+    <select id="details" resultType="com.miledock.module.user.controller.admin.user.vo.UserRespVO">
+        <include refid="joined"/> AND u.id=#{id}
+    </select>
+</mapper>
