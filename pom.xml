@@ -1,149 +1,97 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<project xmlns="http://maven.apache.org/POM/4.0.0"
-         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
-
-    <!-- ========================================================= -->
-    <!-- 一、Maven 项目模型版本                                      -->
-    <!-- ========================================================= -->
-    <!-- 统一管理七个模块的依赖版本，并在构建时校验 Java 与 Maven 版本。 -->
     <modelVersion>4.0.0</modelVersion>
-
-    <!-- ========================================================= -->
-    <!-- 二、父工程配置                                              -->
-    <!-- 继承 Spring Boot 官方父工程，统一管理依赖版本及构建配置       -->
-    <!-- ========================================================= -->
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
         <version>4.1.3</version>
-        <!-- 不从本地相对路径查找父 POM，直接从 Maven 仓库解析 -->
         <relativePath/>
     </parent>
-
-    <!-- ========================================================= -->
-    <!-- 三、项目基本信息                                            -->
-    <!-- ========================================================= -->
-    <!-- 项目组织标识 -->
     <groupId>com.miledock</groupId>
-
-    <!-- 项目唯一标识 -->
     <artifactId>miledock</artifactId>
-
-    <!-- 项目版本：SNAPSHOT 表示当前处于开发迭代阶段 -->
     <version>0.1.0-SNAPSHOT</version>
-
-    <!-- pom 表示当前工程是聚合父工程，不直接打包成可运行程序 -->
-    <packaging>pom</packaging>
-
-    <!-- 项目名称 -->
     <name>MileDock 米乐智能体工作台</name>
 
-    <!-- ========================================================= -->
-    <!-- 四、全局属性配置                                            -->
-    <!-- 统一管理 Java 编译版本及项目编码                            -->
-    <!-- ========================================================= -->
     <properties>
-
-        <!-- Java 开发及运行版本 -->
         <java.version>25</java.version>
-
-        <!-- Maven 编译器使用的 Java 目标版本 -->
-        <maven.compiler.release>25</maven.compiler.release>
-
-        <!-- 项目统一使用 UTF-8 编码，避免中文乱码 -->
-        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-
-        <sa-token.version>1.45.0</sa-token.version>
+        <mybatis-plus.version>3.5.19</mybatis-plus.version>
     </properties>
 
-    <!-- ========================================================= -->
-    <!-- 五、Maven 多模块聚合配置                                    -->
-    <!-- 按照分层架构拆分模块，各模块职责保持独立                     -->
-    <!-- ========================================================= -->
-    <dependencyManagement>
-        <dependencies>
-            <dependency>
-                <groupId>org.springframework.ai</groupId>
-                <artifactId>spring-ai-bom</artifactId>
-                <version>2.0.2</version>
-                <type>pom</type>
-                <scope>import</scope>
-            </dependency>
-        </dependencies>
-    </dependencyManagement>
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.baomidou</groupId>
+            <artifactId>mybatis-plus-spring-boot4-starter</artifactId>
+            <version>${mybatis-plus.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.baomidou</groupId>
+            <artifactId>mybatis-plus-jsqlparser</artifactId>
+            <version>${mybatis-plus.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-flyway</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-postgresql</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.tngtech.archunit</groupId>
+            <artifactId>archunit</artifactId>
+            <version>1.4.1</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
 
-    <modules>
-
-        <!-- 类型定义模块：统一定义枚举、常量、基础类型等公共类型 -->
-        <module>miledock-types</module>
-
-        <!-- API 接口模块：定义模块间调用契约、接口及数据传输对象 -->
-        <module>miledock-api</module>
-
-        <!-- 领域模块：承载核心业务领域模型及领域规则 -->
-        <module>miledock-domain</module>
-
-        <!-- 应用模块：负责业务用例编排、应用服务及事务协调 -->
-        <module>miledock-application</module>
-
-        <!-- 基础设施模块：实现数据库、缓存、消息、外部服务等技术适配 -->
-        <module>miledock-infrastructure</module>
-
-        <!-- 触发器模块：处理定时任务、消息事件、Webhook 等外部触发入口 -->
-        <module>miledock-trigger</module>
-
-        <!-- 应用启动模块：负责 Spring Boot 启动、配置装配及模块集成 -->
-        <module>miledock-app</module>
-
-    </modules>
-
-    <!-- ========================================================= -->
-    <!-- 六、构建配置                                                -->
-    <!-- 统一管理整个项目的构建插件                                  -->
-    <!-- ========================================================= -->
     <build>
         <plugins>
-
-            <!-- 6.1 Maven Enforcer 插件                            -->
-            <!-- 强制校验开发环境，避免不同开发人员使用不同版本      -->
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-enforcer-plugin</artifactId>
                 <version>3.5.0</version>
-
                 <executions>
                     <execution>
-
-                        <!-- 当前执行规则的唯一标识 -->
                         <id>java-maven</id>
-
-                        <!-- 在构建过程中执行环境约束检查 -->
-                        <goals>
-                            <goal>enforce</goal>
-                        </goals>
-
+                        <goals><goal>enforce</goal></goals>
                         <configuration>
                             <rules>
-
-                                <!-- Java 版本限制：24 <= JDK < 25 -->
-                                <requireJavaVersion>
-                                    <version>[25,26)</version>
-                                </requireJavaVersion>
-
-                                <!-- Maven 版本限制：Maven >= 3.9 -->
-                                <requireMavenVersion>
-                                    <version>[3.9,)</version>
-                                </requireMavenVersion>
-
+                                <requireJavaVersion><version>[25,26)</version></requireJavaVersion>
+                                <requireMavenVersion><version>[3.9,)</version></requireMavenVersion>
                             </rules>
                         </configuration>
-
                     </execution>
                 </executions>
             </plugin>
-
         </plugins>
     </build>
-
 </project>

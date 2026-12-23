@@ -1,0 +1,9 @@
+spring:
+  application:
+    name: miledock
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/miledock}
+    username: ${DB_USERNAME:miledock}
+    password: ${DB_PASSWORD:}
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}

@@ -1,0 +1,7 @@
+CREATE TABLE md_user (
+    id VARCHAR(36) PRIMARY KEY,
+    username VARCHAR(32) NOT NULL UNIQUE,
+    display_name VARCHAR(64) NOT NULL,
+    status VARCHAR(16) NOT NULL CHECK (status IN ('ENABLED', 'DISABLED')),
+    version BIGINT NOT NULL DEFAULT 0
+);
