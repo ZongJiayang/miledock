@@ -17,6 +17,7 @@ import jakarta.servlet.ServletException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.aop.aspectj.annotation.AspectJProxyFactory;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.*;
@@ -31,7 +32,7 @@ class OperationAuditTest {
 
     @BeforeEach
     void setup() {
-        var factory = new AspectJProxyFactory(new AuditController());
+        AspectJProxyFactory factory = new AspectJProxyFactory(new AuditController());
         factory.setProxyTargetClass(true);
         factory.addAspect(new OperationAspect(() -> 19L, records::add));
         AuditController controller = factory.getProxy();
@@ -40,7 +41,7 @@ class OperationAuditTest {
 
     @Test
     void adminWritesAreLoggedOnceWithDocumentation() throws Exception {
-        var post =
+        MockHttpServletResponse post =
                 mvc.perform(
                                 post("/admin-api/audit")
                                         .contentType("text/plain")
@@ -59,7 +60,7 @@ class OperationAuditTest {
         assertEquals(
                 List.of("POST", "PUT", "DELETE", "PATCH"),
                 records.stream().map(OperationRecord::method).toList());
-        var first = records.getFirst();
+        OperationRecord first = records.getFirst();
         assertAll(
                 () -> assertEquals("测试审计", first.module()),
                 () -> assertEquals("创建记录", first.action()),
@@ -78,7 +79,7 @@ class OperationAuditTest {
         mvc.perform(get("/admin-api/audit/export").param("token", "secret query"));
         mvc.perform(post("/admin-api/audit/quiet"));
         assertEquals(1, records.size());
-        var record = records.getFirst();
+        OperationRecord record = records.getFirst();
         assertEquals("单独审计", record.module());
         assertEquals("导出摘要", record.action());
         assertNull(record.requestInfo());
@@ -97,7 +98,7 @@ class OperationAuditTest {
 
     @Test
     void auditWriteFailureDoesNotFailTheBusinessRequest() throws Exception {
-        var factory = new AspectJProxyFactory(new AuditController());
+        AspectJProxyFactory factory = new AspectJProxyFactory(new AuditController());
         factory.addAspect(
                 new OperationAspect(
                         () -> 19L,
@@ -105,7 +106,7 @@ class OperationAuditTest {
                             throw new IllegalStateException();
                         }));
         AuditController controller = factory.getProxy();
-        var failedStoreMvc = MockMvcBuilders.standaloneSetup(controller).build();
+        MockMvc failedStoreMvc = MockMvcBuilders.standaloneSetup(controller).build();
         assertEquals(
                 200,
                 failedStoreMvc

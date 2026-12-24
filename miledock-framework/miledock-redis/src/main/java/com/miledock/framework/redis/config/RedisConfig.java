@@ -12,7 +12,7 @@ import tools.jackson.databind.JsonNode;
 public class RedisConfig {
     @Bean
     RedisTemplate<String, JsonNode> redisTemplate(RedisConnectionFactory factory) {
-        var template = new RedisTemplate<String, JsonNode>();
+        RedisTemplate<String, JsonNode> template = new RedisTemplate<>();
         template.setConnectionFactory(factory);
         template.setDefaultSerializer(new JacksonJsonRedisSerializer<>(JsonNode.class));
         template.setKeySerializer(RedisSerializer.string());

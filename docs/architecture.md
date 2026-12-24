@@ -33,7 +33,7 @@ flowchart TD
 | log | MVC 操作自动审计、显式覆盖注解与存储接口 |
 | user | 身份、凭据、个人资料和账号状态 |
 | system | 菜单、角色、授权关系、StpInterface、权限资源检查和操作日志 |
-| auth | 注册、认证、会话、初始管理员入口和登录日志 |
+| auth | 注册、认证、应用登记、应用范围校验、会话、初始管理员入口和登录日志 |
 
 ## 开发一个业务模块
 
@@ -46,6 +46,8 @@ flowchart TD
 ## 鉴权与审计链路
 
 业务路由拦截器建立登录约束，独立的 Sa-Token 注解拦截器执行类和方法的声明。System 的 StpInterface 通过 UserApi 验证有效身份，再使用自身 Mapper 读取角色或菜单授权。Redis 保存会话和登录限流计数。开发环境的权限扫描读取 MVC 映射和 `sys_menu`，结果用于校验配置。
+
+Auth 的应用范围检查位于登录和方法鉴权之间。`system` 是内置应用，令牌按服务端绑定的路由隔离。 [Auth 模块架构](auth-architecture.md)
 
 日志切面在 MVC 完成鉴权和参数绑定后包围 Controller 调用，从 OpenAPI 注解取得审计名称。系统模块通过 OperationHandler 接收摘要并独立提交日志事务。业务错误响应与 Controller 异常均计为失败。
 

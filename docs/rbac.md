@@ -30,6 +30,8 @@ sequenceDiagram
 
 每个用户名每窗口最多尝试 5 次，成功清零。使用 miledock-token 请求头，默认 86400 秒，SESSION_TIMEOUT 可覆盖。关闭 Cookie 和请求体取令牌，允许多个独立会话。退出当前登录调用 logout。停用、删除、本人修改密码和管理员重置密码时 kickout 全部终端。凭据更新与签发会话通过同一用户行锁排序。Redis 与 PostgreSQL 无分布式事务，异常回滚时已踢下线的用户可能需要重新登录。
 
+登录可传入 `appCode`，省略时登录内置 `system`。后台路由先校验登录和 Token 所属应用，再执行当前角色及按钮权限。应用登记、启停与旧会话切换见 [Auth 模块架构](auth-architecture.md)。
+
 ## 权限计算
 
 ```mermaid
@@ -101,11 +103,16 @@ flowchart LR
 | GET | `/admin-api/system/permission/get-user-menu-tree` | 查询用户菜单 | userId | system:permission:query |
 | GET | `/admin-api/system/login-log/page` | 查询登录日志 | PageParam | system:login-log:query |
 | GET | `/admin-api/system/operation-log/page` | 查询操作日志 | PageParam | system:operation-log:query |
+| GET | `/admin-api/auth/app/page` | 查询应用列表 | PageParam | auth:app:query |
+| GET | `/admin-api/auth/app/get` | 查询应用详情 | id | auth:app:query |
+| POST | `/admin-api/auth/app/create` | 注册应用 | AppCreateReqVO | auth:app:create + super_admin |
+| PUT | `/admin-api/auth/app/update` | 修改应用资料 | AppUpdateReqVO | auth:app:update + super_admin |
+| PUT | `/admin-api/auth/app/update-status` | 启停应用 | AppStatusReqVO | auth:app:update-status + super_admin |
 | GET | `/client-api/user/profile/get` | 本人资料 | — | 登录 |
 | PUT | `/client-api/user/profile/update` | 修改资料 | ProfileUpdateReqVO | 登录 |
 | PUT | `/client-api/user/profile/update-password` | 修改密码 | PasswordUpdateReqVO | 登录 |
 | POST | `/client-api/auth/register` | 注册 | RegisterReqVO | 公开 |
-| POST | `/client-api/auth/login` | 登录 | LoginReqVO | 公开 |
+| POST | `/client-api/auth/login` | 登录 | LoginReqVO（appCode 可选） | 公开 |
 | POST | `/client-api/auth/logout` | 退出 | — | 登录 |
 | GET | `/client-api/auth/get-login-status` | 登录状态 | — | 公开 |
 | GET | `/client-api/auth/get-user-info` | 当前用户 | — | 登录 |

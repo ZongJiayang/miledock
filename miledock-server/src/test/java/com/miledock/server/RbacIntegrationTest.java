@@ -2,6 +2,10 @@ package com.miledock.server;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import cn.dev33.satoken.annotation.SaCheckLogin;
+
+import com.miledock.framework.common.result.CommonResult;
+import com.miledock.module.auth.framework.AuthAppRoute;
 import com.miledock.module.system.service.permission.PermissionResourceScanner;
 import com.miledock.module.user.api.role.RoleCodes;
 import com.miledock.module.user.constant.permission.UserPermissions;
@@ -10,10 +14,16 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestComponent;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -21,7 +31,9 @@ import tools.jackson.databind.json.JsonMapper;
 import java.net.URI;
 import java.net.http.*;
 import java.nio.file.*;
+import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.Statement;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
@@ -32,6 +44,7 @@ import java.util.UUID;
 /** 真实 HTTP、独立数据库与 Redis 集成验收，每次使用全新 schema。 */
 @EnabledIfSystemProperty(named = "integration", matches = "true")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@Import(RbacIntegrationTest.FixtureAppConfiguration.class)
 @ActiveProfiles("test")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -41,6 +54,7 @@ class RbacIntegrationTest {
     private static final String NAME = "member" + RUN;
     private static final String ADMIN = "root" + RUN;
     private static final String AUTH = "/client-api/auth/",
+            APPS = "/admin-api/auth/app/",
             SYS = "/admin-api/system/",
             PROFILE = "/client-api/user/profile/";
     private final JdbcTemplate db;
@@ -71,8 +85,8 @@ class RbacIntegrationTest {
                         + "/miledock_test";
         String user = System.getenv().getOrDefault("TEST_DB_USER", "postgres");
         String pass = System.getenv().getOrDefault("TEST_DB_PASSWORD", "");
-        try (var connection = DriverManager.getConnection(url, user, pass);
-                var sql = connection.createStatement()) {
+        try (Connection connection = DriverManager.getConnection(url, user, pass);
+                Statement sql = connection.createStatement()) {
             sql.execute("CREATE SCHEMA " + schema);
             connection.setSchema(schema);
             for (int i = 0; i < 2; i++) {
@@ -97,12 +111,12 @@ class RbacIntegrationTest {
 
     private JsonNode call(int expected, String method, String path, String auth, Object data)
             throws Exception {
-        var req =
+        HttpRequest.Builder req =
                 HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
                         .timeout(Duration.ofSeconds(15))
                         .header("Content-Type", "application/json");
         if (auth != null) req.header("miledock-token", auth);
-        var res =
+        HttpResponse<String> res =
                 client.send(
                         req.method(
                                         method,
@@ -115,7 +129,7 @@ class RbacIntegrationTest {
         assertEquals(
                 expected, res.statusCode(), path + " " + res.headers().firstValue("X-Trace-Id"));
         assertTrue(res.headers().firstValue("X-Trace-Id").isPresent());
-        var body = json.readTree(res.body());
+        JsonNode body = json.readTree(res.body());
         if (expected == 200) assertEquals(0, body.path("code").asInt());
         return body.path("data");
     }
@@ -137,6 +151,15 @@ class RbacIntegrationTest {
                         Map.of("username", name, "password", PASSWORD))
                 .path("token")
                 .asString();
+    }
+
+    private JsonNode loginApp(int expected, String name, String appCode) throws Exception {
+        return call(
+                expected,
+                "POST",
+                AUTH + "login",
+                null,
+                Map.of("username", name, "password", PASSWORD, "appCode", appCode));
     }
 
     private void assign(long role, Long... ids) throws Exception {
@@ -167,17 +190,26 @@ class RbacIntegrationTest {
     @Order(1)
     void repeatableSeedAndBootstrap() throws Exception {
         assertEquals(3, db.queryForObject("select count(*) from sys_role", Integer.class));
-        assertEquals(28, db.queryForObject("select count(*) from sys_menu", Integer.class));
+        assertEquals(33, db.queryForObject("select count(*) from sys_menu", Integer.class));
+        assertEquals(1, db.queryForObject("select count(*) from auth_app", Integer.class));
+        assertEquals(
+                1,
+                db.queryForObject(
+                        "select count(*) from auth_app where app_key='system'"
+                                + " and status='ENABLED' and not deleted",
+                        Integer.class));
         root = login(ADMIN);
         call(401, "GET", SYS + "user/page", null, null);
         assertTrue(get(SYS + "user/page", root).path("total").asLong() > 0);
-        assertEquals(6, get(AUTH + "get-menu-tree", root).get(0).path("children").size());
+        JsonNode systemMenu = get(AUTH + "get-menu-tree", root).get(0);
+        assertEquals("/system", systemMenu.path("path").asString());
+        assertEquals(7, systemMenu.path("children").size());
     }
 
     @Test
     @Order(2)
     void registerAndRejectDuplicates() throws Exception {
-        var req = Map.of("username", NAME, "password", PASSWORD, "nickname", "成员");
+        Map<String, String> req = Map.of("username", NAME, "password", PASSWORD, "nickname", "成员");
         uid = call(200, "POST", AUTH + "register", null, req).asLong();
         call(400, "POST", AUTH + "register", null, req);
         call(
@@ -357,7 +389,7 @@ class RbacIntegrationTest {
     }
 
     private Map<String, Object> menu(long parent, String type) {
-        var data = new HashMap<String, Object>();
+        Map<String, Object> data = new HashMap<>();
         data.put("parentId", parent);
         data.put("name", "新建节点");
         data.put("sort", 42);
@@ -373,11 +405,11 @@ class RbacIntegrationTest {
     void treeValidationAndCleanup() throws Exception {
         long parent = post("menu/create", menu(0, "DIRECTORY")).asLong();
         long child = post("menu/create", menu(parent, "MENU")).asLong();
-        var button = menu(child, "BUTTON");
+        Map<String, Object> button = menu(child, "BUTTON");
         button.put("permission", "system:example:query");
         long node = post("menu/create", button).asLong();
         assign(reader, node);
-        var cycle = menu(child, "DIRECTORY");
+        Map<String, Object> cycle = menu(child, "DIRECTORY");
         cycle.put("id", parent);
         call(400, "PUT", SYS + "menu/update", root, cycle);
         cycle.put("parentId", parent);
@@ -462,15 +494,19 @@ class RbacIntegrationTest {
     @Order(11)
     void openApiGroups() throws Exception {
         for (String group : List.of("admin", "client")) {
-            var request =
+            HttpRequest request =
                     HttpRequest.newBuilder(
                                     URI.create(
                                             "http://127.0.0.1:" + port + "/v3/api-docs/" + group))
                             .build();
-            var response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response =
+                    client.send(request, HttpResponse.BodyHandlers.ofString());
             assertEquals(200, response.statusCode());
-            var spec = json.readTree(response.body());
-            assertEquals(group.equals("admin") ? 28 : 10, spec.path("paths").size());
+            JsonNode spec = json.readTree(response.body());
+            assertEquals(group.equals("admin") ? 33 : 11, spec.path("paths").size());
+            if (group.equals("admin")) {
+                assertTrue(spec.path("paths").path(APPS + "create").has("post"));
+            }
             assertTrue(spec.path("components").path("securitySchemes").has("miledock-token"));
         }
     }
@@ -478,19 +514,34 @@ class RbacIntegrationTest {
     @Test
     @Order(12)
     void scansActualRoutesAndSeededDatabaseWithoutChangingGrants() throws Exception {
-        var grants = db.queryForList("select role_id, menu_id from sys_role_menu order by id");
-        var bindings = db.queryForList("select user_id, role_id from sys_user_role order by id");
-        var clean = permissionScanner.scan();
-        assertEquals(38, clean.routes().size());
+        List<Map<String, Object>> grants =
+                db.queryForList("select role_id, menu_id from sys_role_menu order by id");
+        List<Map<String, Object>> bindings =
+                db.queryForList("select user_id, role_id from sys_user_role order by id");
+        PermissionResourceScanner.Report clean = permissionScanner.scan();
+        assertEquals(44, clean.routes().size());
         assertEquals(
-                28, clean.routes().stream().filter(PermissionResourceScanner.Route::admin).count());
-        assertEquals(14, clean.routes().stream().filter(route -> !route.roles().isEmpty()).count());
+                33, clean.routes().stream().filter(PermissionResourceScanner.Route::admin).count());
+        assertEquals(
+                3,
+                clean.routes().stream()
+                        .filter(route -> route.path().startsWith(APPS))
+                        .filter(route -> route.roles().contains(RoleCodes.SUPER_ADMIN))
+                        .count());
         assertEquals(
                 3,
                 clean.routes().stream()
                         .filter(PermissionResourceScanner.Route::publicRoute)
                         .count());
-        assertEquals(21, clean.codePermissions().size());
+        assertEquals(25, clean.codePermissions().size());
+        assertTrue(
+                clean.codePermissions()
+                        .containsAll(
+                                Set.of(
+                                        "auth:app:query",
+                                        "auth:app:create",
+                                        "auth:app:update",
+                                        "auth:app:update-status")));
         assertEquals(clean.codePermissions(), clean.databasePermissions());
         assertAll(
                 () -> assertTrue(clean.missingResources().isEmpty()),
@@ -511,7 +562,7 @@ class RbacIntegrationTest {
         String unused = "system:legacy:query";
         try {
             db.update("update sys_menu set permission=? where id=?", unused, id);
-            var drift = permissionScanner.scan();
+            PermissionResourceScanner.Report drift = permissionScanner.scan();
             assertEquals(Set.of(UserPermissions.QUERY), drift.missingResources());
             assertEquals(Set.of(unused), drift.unreferencedResources());
             assertEquals(
@@ -551,7 +602,7 @@ class RbacIntegrationTest {
                 Map.of("username", "audit" + RUN, "password", password, "nickname", "审计"));
         call(200, "PUT", SYS + "user/update-status", root, Map.of("id", id, "status", "DISABLED"));
         call(200, "DELETE", SYS + "user/delete?id=" + id, root, null);
-        var rows =
+        List<Map<String, Object>> rows =
                 db.queryForList(
                         "select module, action, method, success, request_info, trace_id"
                                 + " from sys_operation_log where id>? order by id",
@@ -571,5 +622,123 @@ class RbacIntegrationTest {
         assertFalse(rows.toString().contains(password));
         assertFalse(rows.toString().contains(root));
         assertTrue(rows.stream().allMatch(row -> row.get("trace_id") != null));
+    }
+
+    @Test
+    @Order(14)
+    void registersAppsAndProtectsTheBuiltInSystemApp() throws Exception {
+        String name = "appuser" + RUN;
+        long regularId =
+                call(
+                                200,
+                                "POST",
+                                AUTH + "register",
+                                null,
+                                Map.of("username", name, "password", PASSWORD, "nickname", "应用测试"))
+                        .asLong();
+        String regularToken = login(name);
+        Map<String, String> registration =
+                Map.of("appCode", "catalog-only", "name", "待接入", "description", "仅登记");
+        call(401, "POST", APPS + "create", null, registration);
+        call(403, "POST", APPS + "create", regularToken, registration);
+
+        long appOperator = createRole("app_operator");
+        long createButton =
+                db.queryForObject(
+                        "select id from sys_menu where permission='auth:app:create'", Long.class);
+        assign(appOperator, createButton);
+        post(
+                "permission/assign-user-role",
+                Map.of("userId", regularId, "roleIds", List.of(appOperator)));
+        call(403, "POST", APPS + "create", regularToken, registration);
+
+        long id = call(200, "POST", APPS + "create", root, registration).asLong();
+        assertTrue(id > 0);
+        call(409, "POST", APPS + "create", root, registration);
+        JsonNode app = get(APPS + "get?id=" + id, root);
+        assertEquals("catalog-only", app.path("appCode").asString());
+        assertEquals("待接入", app.path("name").asString());
+        assertEquals("仅登记", app.path("description").asString());
+        assertEquals("DISABLED", app.path("status").asString());
+
+        call(
+                200,
+                "PUT",
+                APPS + "update",
+                root,
+                Map.of("id", id, "name", "仍待接入", "description", "更新说明"));
+        assertEquals("更新说明", get(APPS + "get?id=" + id, root).path("description").asString());
+        call(400, "PUT", APPS + "update-status", root, Map.of("id", id, "status", "ENABLED"));
+        loginApp(403, name, "catalog-only");
+        loginApp(403, name, "unknown-app");
+
+        long system =
+                db.queryForObject("select id from auth_app where app_key='system'", Long.class);
+        call(400, "PUT", APPS + "update-status", root, Map.of("id", system, "status", "DISABLED"));
+        get(SYS + "user/page", root);
+        assertEquals("ENABLED", get(APPS + "get?id=" + system, root).path("status").asString());
+    }
+
+    @Test
+    @Order(15)
+    void isolatesAppSessionsAndKeepsRevocationAfterReenable() throws Exception {
+        String endpoint = "/client-api/fixture/check";
+        long fixture =
+                call(
+                                200,
+                                "POST",
+                                APPS + "create",
+                                root,
+                                Map.of("appCode", "fixture", "name", "接入测试应用"))
+                        .asLong();
+        loginApp(403, ADMIN, "fixture");
+        Map<String, Object> enabled = Map.of("id", fixture, "status", "ENABLED");
+        call(200, "PUT", APPS + "update-status", root, enabled);
+        JsonNode session = loginApp(200, ADMIN, "fixture");
+        String fixtureToken = session.path("token").asString();
+        assertFalse(fixtureToken.isBlank());
+        assertNotEquals(root, fixtureToken);
+        assertTrue(session.path("expiresIn").asLong() > 0);
+        assertTrue(get(endpoint, fixtureToken).asBoolean());
+
+        call(401, "GET", endpoint, null, null);
+        call(403, "GET", endpoint, root, null);
+        call(403, "GET", SYS + "user/page", fixtureToken, null);
+        call(403, "GET", APPS + "page", fixtureToken, null);
+        call(403, "GET", AUTH + "get-permission-info", fixtureToken, null);
+        call(403, "GET", AUTH + "get-menu-tree", fixtureToken, null);
+
+        call(200, "PUT", APPS + "update-status", root, Map.of("id", fixture, "status", "DISABLED"));
+        call(403, "GET", endpoint, fixtureToken, null);
+        loginApp(403, ADMIN, "fixture");
+        call(200, "PUT", APPS + "update-status", root, enabled);
+        call(403, "GET", endpoint, fixtureToken, null);
+        assertTrue(
+                get(endpoint, loginApp(200, ADMIN, "fixture").path("token").asString())
+                        .asBoolean());
+        get(SYS + "user/page", root);
+    }
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class FixtureAppConfiguration {
+        @Bean
+        AuthAppRoute fixtureAppRoute() {
+            return new AuthAppRoute("fixture", List.of("/client-api/fixture/**"));
+        }
+
+        @Bean
+        FixtureController fixtureController() {
+            return new FixtureController();
+        }
+    }
+
+    @TestComponent
+    @RestController
+    static class FixtureController {
+        @GetMapping("/client-api/fixture/check")
+        //@SaCheckLogin
+        public CommonResult<Boolean> check() {
+            return CommonResult.success(true);
+        }
     }
 }

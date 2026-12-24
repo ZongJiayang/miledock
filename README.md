@@ -25,7 +25,7 @@ pom.xml                       父 POM、聚合、依赖和构建插件
 miledock-framework/           common web mybatis redis satoken knife4j log
 miledock-modules/             user system auth
 miledock-server/              应用入口、配置、测试
-sql/                          schema.sql 和 data.sql
+sql/                          schema.sql、data.sql 和 Auth 应用升级脚本
 deploy/                       Compose、Dockerfile、.env.example
 docs/                         架构、数据字典、开发约定和接口权限表
 ```
@@ -50,6 +50,12 @@ docker compose -f deploy/docker-compose.yml exec -T postgres psql -U miledock -d
 ```
 
 使用已有 PostgreSQL 时请先创建独立的 miledock 库和用户，执行 `psql -h localhost -U miledock -d miledock -v ON_ERROR_STOP=1 -f sql/schema.sql -f sql/data.sql`。使用独立 Redis 时确保网络可达且设置访问密码。应用不会自动运行 SQL。脚本重复执行不会产生重复种子数据，但会补回已移除的内置授权。线上有定制权限时先审查 data.sql。
+
+已有 MileDock 基础库时，可以单独手工执行以下 Auth 安装及升级脚本。脚本创建或升级 `auth_app`、补齐登录日志表、登记内置应用 `system`，并为内置超级管理员补充应用管理权限。已执行 JHR 的 `auth_app` 表结构时也使用同一个脚本。
+
+```sh
+psql -h localhost -U miledock -d miledock -v ON_ERROR_STOP=1 -f sql/upgrade-auth-app.sql
+```
 
 ### 2. 配置管理员和服务
 
@@ -88,10 +94,10 @@ docker compose -f deploy/docker-compose.yml --profile app up -d --build server
 
 ### 3. 登录调试
 
-访问 [Knife4j](http://localhost:8080/doc.html)，选择 client 分组，调用 POST /client-api/auth/login，JSON 字段为 username 和 password。复制返回的 data.token，在全局参数或授权框设置请求头 `miledock-token`，值直接填令牌，不加 Bearer。切换 admin 后检查该组同一请求头。调用 GET /client-api/auth/get-user-info 和 GET /admin-api/system/user/page 测试授权。退出调用 POST /client-api/auth/logout。生产关闭文档与静态资源。
+访问 [Knife4j](http://localhost:8080/doc.html)，选择 client 分组，调用 POST /client-api/auth/login，JSON 字段为 username 和 password，可选 appCode，省略时使用内置应用 system。复制返回的 data.token，在全局参数或授权框设置请求头 `miledock-token`，值直接填令牌，不加 Bearer。切换 admin 后检查该组同一请求头。调用 GET /client-api/auth/get-user-info 和 GET /admin-api/system/user/page 测试授权。超级管理员可在该分组的应用管理接口登记后续应用。退出调用 POST /client-api/auth/logout。生产关闭文档与静态资源。
 
 - [管理端 OpenAPI](http://localhost:8080/v3/api-docs/admin) 与 [用户端 OpenAPI](http://localhost:8080/v3/api-docs/client)
-- [全部 38 个接口、参数对象和权限](docs/rbac.md#接口清单)
+- [系统管理接口和权限](docs/rbac.md#接口清单) · [Auth 应用管理接口](docs/auth-architecture.md#管理接口)
 - [架构与扩展](docs/architecture.md) · [数据字典](docs/database.md) · [开发约定](docs/development.md)
 
 ## 集成测试

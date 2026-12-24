@@ -23,7 +23,7 @@ public class TraceFilter extends OncePerRequestFilter {
         String id = UUID.randomUUID().toString();
         res.setHeader("X-Trace-Id", id);
         long start = System.nanoTime();
-        try (var ignored = MDC.putCloseable("traceId", id)) {
+        try (MDC.MDCCloseable ignored = MDC.putCloseable("traceId", id)) {
             chain.doFilter(req, res);
             log.info(
                     "{} {} {} {}ms",

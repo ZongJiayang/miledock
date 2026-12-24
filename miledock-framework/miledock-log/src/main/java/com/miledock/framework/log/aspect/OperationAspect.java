@@ -9,6 +9,8 @@ import com.miledock.framework.log.model.OperationRecord;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
+import jakarta.servlet.http.HttpServletRequest;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -29,6 +31,7 @@ import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerMapping;
 
 import java.lang.reflect.Method;
+import java.lang.reflect.Parameter;
 import java.time.OffsetDateTime;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
@@ -57,13 +60,13 @@ public class OperationAspect {
                                 .getAttribute(HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE)
                         instanceof HandlerMethod mapped)) return point.proceed();
 
-        var request = attributes.getRequest();
-        var method = mapped.getMethod();
+        HttpServletRequest request = attributes.getRequest();
+        Method method = mapped.getMethod();
         if (!method.equals(
                 AopUtils.getMostSpecificMethod(
                         ((MethodSignature) point.getSignature()).getMethod(),
                         point.getTarget().getClass()))) return point.proceed();
-        var operation = mapped.getMethodAnnotation(OperationLog.class);
+        OperationLog operation = mapped.getMethodAnnotation(OperationLog.class);
         String verb = request.getMethod();
         String path =
                 String.valueOf(
@@ -85,9 +88,9 @@ public class OperationAspect {
             return result;
         } finally {
             try {
-                var tag =
+                Tag tag =
                         AnnotatedElementUtils.findMergedAnnotation(mapped.getBeanType(), Tag.class);
-                var doc = mapped.getMethodAnnotation(Operation.class);
+                Operation doc = mapped.getMethodAnnotation(Operation.class);
                 String module =
                         tag == null || tag.name().isBlank()
                                 ? mapped.getBeanType().getSimpleName()
@@ -151,10 +154,10 @@ public class OperationAspect {
 
     /** 仅取白名单内已绑定的数字编号，始终跳过请求体、凭据和任意查询文本。 */
     private static String requestSummary(Method method, Object[] args, String verb, String path) {
-        var summary = new StringBuilder(verb).append(" ").append(path);
-        var parameters = method.getParameters();
+        StringBuilder summary = new StringBuilder(verb).append(" ").append(path);
+        Parameter[] parameters = method.getParameters();
         for (int i = 0; i < parameters.length; i++) {
-            var binding = parameters[i].getAnnotation(RequestParam.class);
+            RequestParam binding = parameters[i].getAnnotation(RequestParam.class);
             if (binding == null || !(args[i] instanceof Long id) || id <= 0) continue;
             String name = binding.name();
             if (!StringUtils.hasText(name)) name = binding.value();

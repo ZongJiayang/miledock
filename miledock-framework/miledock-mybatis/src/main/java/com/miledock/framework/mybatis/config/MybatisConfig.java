@@ -19,8 +19,8 @@ import java.time.OffsetDateTime;
 public class MybatisConfig {
     @Bean
     MybatisPlusInterceptor pagination() {
-        var interceptor = new MybatisPlusInterceptor();
-        var page = new PaginationInnerInterceptor(DbType.POSTGRE_SQL);
+        MybatisPlusInterceptor interceptor = new MybatisPlusInterceptor();
+        PaginationInnerInterceptor page = new PaginationInnerInterceptor(DbType.POSTGRE_SQL);
         page.setMaxLimit(100L);
         interceptor.addInnerInterceptor(page);
         return interceptor;

@@ -2,7 +2,7 @@ package com.miledock.server;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.miledock.module.user.framework.PasswordHasher;
+import com.miledock.framework.satoken.PasswordHasher;
 
 import org.junit.jupiter.api.Test;
 

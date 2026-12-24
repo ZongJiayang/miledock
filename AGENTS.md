@@ -1,12 +1,59 @@
 # MileDock 开发规则
 
-- 保持 Java 25、Spring Boot 4.1.x、Maven 多模块单体、MVC 三层架构。只允许 server 打可执行包。版本由根 POM 管理，升级先核实 Maven Central 和官方兼容性。禁止擅自更换技术栈。
-- framework 下 common、web、mybatis、redis、satoken、knife4j、log 不依赖业务。modules 的依赖方向为 auth → system → user，auth 可调用 user。禁止跨模块访问表、DO、Mapper、内部 Service。以 Api → ApiImpl → Service 和 DTO 通信。禁止循环依赖。
-- 业务包 com.miledock.module.模块，下设 controller.admin/client.功能.vo、service.功能、dal.dataobject/mapper/redis、api.功能.dto、convert.功能、enums。按需建包。Controller 做校验、授权、调用 Service。Service 与实现同包，管理事务。简单 CRUD 用 MyBatis-Plus，复杂 SQL 在 resources/mapper 下参数化，禁止拼接输入和 N+1。
-- 使用 PostgreSQL 16+、HikariCP、Spring Data Redis + Lettuce、Sa-Token、Jackson 3、Jakarta Validation、Lombok、MapStruct、SLF4J + Logback。禁用 Hutool、Spring Security、Flyway、Liquibase、Fastjson、Springfox、Smart-Doc、微服务组件、消息队列、Elasticsearch、XXL-Job 和 Kubernetes。不引入 DDD、Repository、CQRS 或事件溯源。
-- 手工维护 sql/schema.sql 和 data.sql。小写下划线、bigint identity、timestamptz、中文表字段注释、无物理外键、逻辑删除配合部分唯一索引。关系可物理删除。禁止启动时迁移、重建和明文密码。
-- UTF-8、中文 JavaDoc 和 DO 字段注释、构造器注入。类名大驼峰，方法属性小驼峰，常量大写下划线。按 ReqVO、RespVO、DTO、DO、Mapper、Service、ServiceImpl、Convert 命名。
-- Controller 使用原生 MVC、OpenAPI 和 Sa-Token 注解，统一 CommonResult。简单参数保留校验，语义复杂时加 @Parameter。管理端每个方法声明 @SaCheckPermission，高风险操作同时声明 @SaCheckRole，用户端受保护接口使用 @SaCheckLogin。个人资源从上下文获取身份。
-- 权限标识由所属模块的 `constant.permission` 包管理，格式为 `模块:资源:操作`。内置角色使用 `user.api.role.RoleCodes`。新增管理接口同步维护按钮 SQL 和鉴权测试。开发环境默认检查 MVC 权限声明、常量和数据库资源。授权变更直接由 PostgreSQL 生效，Redis 用于会话及限流。
-- 管理端 POST、PUT、PATCH、DELETE 默认审计。使用 @OperationLog 显式覆盖，文档名称来自 @Tag 和 @Operation。审计只记录受控摘要，禁止日志输出密码、Token 和敏感配置。
-- 根目录执行 `mvn clean verify`。独立 PostgreSQL 和 Redis 准备好后执行 `mvn clean verify -Dintegration=true`。不得清空开发数据。环境及启动见 README，详细规则见 docs/architecture.md、development.md、database.md、rbac.md。
+## 一、开发原则
+
+- 代码以正确性、可读性、可维护性为优先，保持简单、直接。
+- 遵循现有技术栈、架构、包结构及代码风格。
+- 优先复用已有组件和业务能力，避免重复建设。
+- 禁止过度设计、过度封装及无意义的抽象。
+- 不擅自引入新依赖、新架构层，不进行与当前需求无关的重构。
+
+## 二、架构规范
+
+- 保持 MVC 三层架构，Controller 负责接口，Service 负责业务及事务，Mapper 负责数据访问。
+- framework 不依赖业务模块，不包含具体业务逻辑。
+- 模块依赖方向为 auth → system → user，auth 可直接调用 user，禁止循环依赖。
+- Service 接口与实现类放在同一业务功能包下，按需创建类和目录。
+
+## 三、Java 编码规范
+
+- 使用 UTF-8 编码，类、方法及变量命名应具有明确的业务含义。
+- 所有 Java 代码禁止使用 `var`，必须显式声明局部变量类型。
+- 使用构造器注入，优先采用 `@RequiredArgsConstructor` 和 `final` 字段。
+- 遵循 ReqVO、RespVO、DTO、DO、Mapper、Service、ServiceImpl、Convert、Api、ApiImpl 等命名规范。
+- 业务状态及类型使用枚举，禁止含义不明确的魔法值。
+- 避免复杂链式调用、多层嵌套及无意义的方法拆分。
+- Stream 与普通循环以可读性为准，不强制使用函数式编程。
+- 对象转换优先使用 MapStruct，简单转换允许直接赋值。
+- 复用已有业务异常、错误码及公共组件。
+
+## 四、中文注释规范
+
+- 统一使用简体中文注释。
+- 类、Service 接口方法及跨模块 Api 方法添加中文 JavaDoc，说明职责及业务用途。
+- DO、DTO、VO 字段添加中文注释或接口文档说明。
+- 在复杂业务流程、特殊判断、状态流转、事务、并发及权限控制等关键位置添加必要的中文注释。
+- 复杂业务流程可使用分步骤注释，提高代码可读性。
+- 注释重点说明业务含义、实现原因及注意事项，不逐行解释代码。
+- 简单代码无需添加注释，接口与实现类不重复编写相同注释。
+- 修改业务逻辑时同步更新相关注释。
+
+## 五、接口与权限规范
+
+- 使用现有 MVC、OpenAPI、Sa-Token 及 CommonResult 体系。
+- 管理端接口使用 `@SaCheckPermission`，高风险操作同时使用 `@SaCheckRole`，用户端受保护接口使用 `@SaCheckLogin`。
+- 权限标识由所属模块的 `constant.permission` 包管理，格式为 `模块:资源:操作`。
+- 内置角色使用 `user.api.role.RoleCodes`。
+- 新增管理接口同步维护权限资源及按钮配置。
+- 当前用户身份从登录上下文获取，不信任客户端传入的身份及权限信息。
+- 管理端写操作默认审计，使用 `@OperationLog` 按需覆盖。
+- 禁止泄露密码、Token、密钥等敏感信息。
+
+## 六、AI 开发约束
+
+- 开发前先理解现有代码及业务逻辑，优先参考已有实现。
+- 不凭空假设类、方法、字段及接口。
+- 不擅自修改已有架构、接口及业务规则。
+- 不使用临时硬编码、空实现或伪造数据掩盖未完成的功能。
+- 不擅自关闭权限校验及安全机制，不覆盖用户未提交的代码。
+- 发现设计冲突或重大问题时，先说明问题，再确定处理方案。

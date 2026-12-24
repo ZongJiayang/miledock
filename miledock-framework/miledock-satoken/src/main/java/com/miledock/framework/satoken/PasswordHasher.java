@@ -1,8 +1,10 @@
-package com.miledock.module.user.framework;
+package com.miledock.framework.satoken;
 
 import org.springframework.stereotype.Component;
 
-import java.security.*;
+import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.UUID;
 
@@ -28,7 +30,7 @@ public class PasswordHasher {
     }
 
     public boolean matches(String raw, String stored) {
-        var parts = (stored == null ? dummy : stored).split("\\$");
+        String[] parts = (stored == null ? dummy : stored).split("\\$");
         boolean same =
                 MessageDigest.isEqual(
                         derive(
@@ -44,7 +46,7 @@ public class PasswordHasher {
     }
 
     private byte[] derive(String password, byte[] salt, int iterations) {
-        var spec = new PBEKeySpec(password.toCharArray(), salt, iterations, 256);
+        PBEKeySpec spec = new PBEKeySpec(password.toCharArray(), salt, iterations, 256);
         try {
             return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
                     .generateSecret(spec)
