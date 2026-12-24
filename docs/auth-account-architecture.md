@@ -1,6 +1,6 @@
 # Auth 统一账号体系设计
 
-> 状态：第一阶段设计，当前仅交付表结构与迁移方案，尚未切换现有登录、注册和会话代码。
+> 实现状态见 [Auth 模块架构](auth-architecture.md#当前实现)。本页保留早期规划及存量迁移方案。首期建表以 [Auth 建表脚本](../sql/miledock_auth_schema.sql) 为准，登录标识通过 `auth_account_identity_subject` 显式授权给业务身份。
 >
 > 依据 `JHR-Auth-Revised14.md` 的统一账号、业务身份独立、登录不开户、关闭保留关联、最后关联解除后永久注销等约束，结合 MileDock 当前模块化单体和 PostgreSQL 规范落地。
 
