@@ -39,6 +39,11 @@ public class LoginAttemptDAO {
                 && (identifier == null || belowLimit(prefix + "target:" + identifier.toLowerCase(Locale.ROOT), 3));
     }
 
+    /** 限制同一来源的续签请求，独立于登录和验证码额度。 */
+    public boolean reserveRefresh(String sourceAddress) {
+        return belowLimit(KEY_PREFIX + "refresh:" + sourceAddress, SOURCE_LIMIT);
+    }
+
     private boolean belowLimit(String key, int limit) {
         Long count = redis.execute(ATTEMPT, List.of(key), Integer.toString(WINDOW_SECONDS));
         return count != null && count <= limit;

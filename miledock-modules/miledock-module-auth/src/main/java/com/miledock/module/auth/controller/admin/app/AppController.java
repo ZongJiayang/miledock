@@ -17,6 +17,8 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 /** 应用登记管理接口。 */
 @RestController
 @RequestMapping("/admin-api/auth/app")
@@ -62,6 +64,22 @@ public class AppController {
     @SaCheckPermission(AppPermissions.UPDATE_STATUS)
     public CommonResult<Boolean> updateStatus(@RequestBody @Valid AppStatusReqVO request) {
         apps.updateStatus(request);
+        return success(true);
+    }
+
+    @GetMapping("/login-policies")
+    @Operation(summary = "查询应用登录策略")
+    @SaCheckPermission(AppPermissions.QUERY)
+    public CommonResult<List<AppLoginPolicyRespVO>> listLoginPolicies(@RequestParam long appId) {
+        return success(apps.listLoginPolicies(appId));
+    }
+
+    @PutMapping("/login-policy")
+    @Operation(summary = "保存应用登录策略")
+    @SaCheckRole(RoleCodes.SUPER_ADMIN)
+    @SaCheckPermission(AppPermissions.UPDATE_LOGIN_POLICY)
+    public CommonResult<Boolean> saveLoginPolicy(@RequestBody @Valid AppLoginPolicyReqVO request) {
+        apps.saveLoginPolicy(request);
         return success(true);
     }
 }

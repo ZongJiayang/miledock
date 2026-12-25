@@ -48,8 +48,8 @@ public final class ThirdPartyLoginStrategy extends AbstractLoginStrategy {
 
     @Override
     protected void validate(LoginReqVO request) {
-        if (request.challengeId() == null || request.state() == null
-                || request.authorizationCode() == null || request.authorizationCode().isBlank()) {
+        if (request.getChallengeId() == null || request.getState() == null
+                || request.getAuthorizationCode() == null || request.getAuthorizationCode().isBlank()) {
             throw exception(HTTP_400);
         }
     }
@@ -59,11 +59,11 @@ public final class ThirdPartyLoginStrategy extends AbstractLoginStrategy {
         identities.requireAllowed(policy, LoginIdentityType.OPEN_ID);
         String identityScope = provider.identityScope();
         // 独立挑战标识应留在发起授权的客户端会话中，不经过第三方回调。
-        String verifier = challenges.consumeAuthorization(scope(app, policy), request.challengeId(), request.state());
+        String verifier = challenges.consumeAuthorization(scope(app, policy), request.getChallengeId(), request.getState());
         if (verifier == null) {
             return null;
         }
-        String subject = provider.verifyCode(request.authorizationCode(), request.state(), verifier);
+        String subject = provider.verifyCode(request.getAuthorizationCode(), request.getState(), verifier);
         return identities.resolve(policy, LoginIdentityType.OPEN_ID, identityScope, subject);
     }
 

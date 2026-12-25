@@ -7,6 +7,7 @@ import com.miledock.module.auth.controller.client.auth.vo.LoginChallengeReqVO;
 import com.miledock.module.auth.controller.client.auth.vo.LoginChallengeRespVO;
 import com.miledock.module.auth.controller.client.auth.vo.LoginReqVO;
 import com.miledock.module.auth.controller.client.auth.vo.LoginRespVO;
+import com.miledock.module.auth.controller.client.auth.vo.RefreshTokenReqVO;
 import com.miledock.module.auth.service.auth.LoginService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -41,6 +42,14 @@ public class ClientAuthController {
     public ResponseEntity<CommonResult<LoginRespVO>> login(
             @RequestBody @Valid LoginReqVO request, HttpServletRequest servletRequest) {
         LoginRespVO session = login.login(request, servletRequest.getRemoteAddr());
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(success(session));
+    }
+
+    @PostMapping("/refresh")
+    @Operation(summary = "续签登录令牌")
+    public ResponseEntity<CommonResult<LoginRespVO>> refresh(
+            @RequestBody @Valid RefreshTokenReqVO request, HttpServletRequest servletRequest) {
+        LoginRespVO session = login.refresh(request, servletRequest.getRemoteAddr());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(success(session));
     }
 

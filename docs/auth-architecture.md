@@ -15,8 +15,9 @@
 
 | 方法和路径 | 请求 | 返回 |
 |---|---|---|
-| `POST /client-api/auth/login` | JSON 传策略所需的字段。可选 `appCode` 和 `policyCode` 默认取 `system` 和 `password`。 | `token` 和 `expiresIn`，有效期单位为秒。 |
+| `POST /client-api/auth/login` | JSON 传策略所需的字段。可选 `appCode` 和 `policyCode` 默认取 `system` 和 `password`。 | `token`、`expiresIn`、`refreshToken` 和 `refreshExpiresIn`，有效期单位为秒。 |
 | `POST /client-api/auth/login/challenge` | JSON 传 `policyCode` 和可选 `appCode`。验证码还需要 `identityType` 和 `identifier`。 | 五分钟有效的 `challengeId`。第三方登录另返回 `state` 和 `authorizationUrl`。 |
+| `POST /client-api/auth/refresh` | JSON 传 `refreshToken` 和登录使用的 `appCode`，省略编码时使用 `system`。 | 新访问令牌和一次性刷新令牌及各自有效期，响应结构与登录一致。 |
 | `POST /open-api/auth/verify-token` | 请求头 `miledock-token` 传待验的访问令牌，`miledock-service-token` 传网关凭据。JSON 传由网关路由确定的 `appCode`。 | 目标应用、账号主键、账号身份关联主键及业务身份的来源、范围、类型和主键。 |
 
 执行建表脚本后，内置 `system` 应用拥有以下策略。登录服务读取应用配置并选择策略，统一模板依次校验必填参数、验证凭据、匹配已有身份并签发令牌。同一标识匹配多个有效身份时拒绝登录。关闭身份、更新密码、冻结账号或停用应用都会使相关令牌失效。
@@ -38,6 +39,8 @@
 验证码投递服务接收带 Bearer 凭据的 HTTPS POST，请求体为 `type`、`recipient`、`code`、`expiresIn`，接受请求后返回 2xx。验证码摘要密钥应独立生成且不少于 32 字符。兔迹授权地址模板使用提供方要求的参数名，模板值至少包含 `{state}`、`{redirectUri}`，客户端标识可用 `{clientId}`。
 
 网关的服务凭据通过环境变量 `MILEDOCK_AUTH_VERIFY_SERVICE_TOKEN` 配置，由 Auth 与网关共享并通过 HTTPS 传输。空配置时拒绝验票请求。验票核对访问令牌、应用、策略、账号和身份状态，读取 Redis 会话而不续期。当前访问令牌是 Sa-Token 的不透明令牌。
+
+刷新令牌与登录应用、策略和身份版本绑定，访问令牌过期后仍可以在刷新窗口内续签。每次续签消费旧刷新令牌，客户端应同时替换两个令牌。刷新窗口从初次登录开始计算，轮换时保留截止时间。缩短策略的刷新有效期后，后续续签也会按新上限校验。
 
 账号解除时通过状态更新释放标识、停用凭据并清空哈希。自定义业务 SQL 位于 Auth 模块的 `resources/mapper/auth`。
 
@@ -90,6 +93,12 @@ Auth 使用 `auth_app` 表，应用登记与用户账号复用同一个 PostgreS
 | `POST /admin-api/auth/app/create` | 注册应用 | `auth:app:create` |
 | `PUT /admin-api/auth/app/update` | 修改名称和说明 | `auth:app:update` |
 | `PUT /admin-api/auth/app/update-status` | 启用或停用已登记应用 | `auth:app:update-status` |
+| `GET /admin-api/auth/app/login-policies?appId={id}` | 查询应用登录策略 | `auth:app:query` |
+| `PUT /admin-api/auth/app/login-policy` | 按应用内策略编码新增或修改登录策略 | `auth:app:update-login-policy` |
+
+按策略选择认证方式和登录标识。`PASSWORD` 使用 `USERNAME`，`OTP` 可选 `EMAIL`、`PHONE` 或两者，`LARK` 和 `TUJI` 使用 `OPEN_ID`。策略中的 `subjectSource`、`subjectScope` 和 `subjectType` 必须匹配应用接入时登记的身份范围。渠道凭据仍由环境变量提供。
+
+`accessTokenTtl` 和 `refreshTokenTtl` 均使用正整数秒。签发的访问令牌同时受全局 `SESSION_TIMEOUT` 上限约束。停用策略或修改认证方式、登录标识、业务身份范围时会停用旧策略记录，使该策略下既有的挑战和令牌失效。内置 `system` 应用保留默认密码策略供管理员登录。
 
 ## 登录与应用隔离
 
@@ -125,4 +134,4 @@ sequenceDiagram
 2. 为现有登录增加 `appCode` 解析和令牌级应用信息，接入 MVC 应用范围校验。
 3. 用独立 PostgreSQL 和 Redis 验证默认登录、重复应用编码、应用管理权限、应用范围、停用与恢复、旧会话切换以及现有 RBAC。
 
-首期只建设账号登录与应用登记所需能力。业务身份关联、多渠道认证、应用成员关系、跨系统验票、刷新令牌和 SSO 按后续接入需求单独规划。
+应用成员关系和 SSO 按后续接入需求单独规划。

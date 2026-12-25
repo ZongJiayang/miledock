@@ -6,4 +6,5 @@ public interface AppPermissions {
     String CREATE = "auth:app:create";
     String UPDATE = "auth:app:update";
     String UPDATE_STATUS = "auth:app:update-status";
+    String UPDATE_LOGIN_POLICY = "auth:app:update-login-policy";
 }

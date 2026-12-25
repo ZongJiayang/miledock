@@ -1,14 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.miledock.module.auth.dal.mapper.LoginPolicyMapper">
+    <sql id="configurablePolicy">
+        p.callback_url IS NULL AND NOT p.callback_on_refresh
+        AND p.admission_config = '{}'::jsonb AND p.security_config = '{}'::jsonb
+        AND p.auth_type IN ('PASSWORD', 'OTP', 'LARK', 'TUJI')
+    </sql>
     <sql id="availablePolicy">
         FROM auth_login_policy p JOIN auth_app a ON a.id = p.app_id
         WHERE a.id = #{appId} AND a.status = 'ENABLED' AND p.status = 'ENABLED'
           AND NOT a.deleted AND NOT p.deleted
           AND a.subject_config @> jsonb_build_array(jsonb_build_object(
               'source', p.subject_source, 'scope', p.subject_scope, 'type', p.subject_type))
-          AND p.callback_url IS NULL
-          AND p.admission_config = '{}'::jsonb AND p.security_config = '{}'::jsonb
+          AND <include refid="configurablePolicy"/>
           AND CASE p.auth_type
                 WHEN 'PASSWORD' THEN p.identity_types @> '["USERNAME"]'::jsonb
                 WHEN 'OTP' THEN (p.identity_types @> '["EMAIL"]'::jsonb OR p.identity_types @> '["PHONE"]'::jsonb)
@@ -17,11 +21,56 @@
                 ELSE false
               END
     </sql>
+    <sql id="sessionPolicyColumns">
+        p.id, p.auth_type, p.subject_source, p.subject_scope, p.subject_type, p.access_token_ttl, p.refresh_token_ttl
+    </sql>
     <select id="findEnabled" resultType="com.miledock.module.auth.dal.dataobject.LoginPolicyDO">
-        SELECT p.id, p.auth_type, p.subject_source, p.subject_scope, p.subject_type, p.access_token_ttl
+        SELECT <include refid="sessionPolicyColumns"/>
         <include refid="availablePolicy"/>
           AND p.code = #{code}
     </select>
+    <select id="findEnabledById" resultType="com.miledock.module.auth.dal.dataobject.LoginPolicyDO">
+        SELECT <include refid="sessionPolicyColumns"/>
+        <include refid="availablePolicy"/>
+          AND p.id = #{id}
+    </select>
+    <select id="listConfigurable" resultType="com.miledock.module.auth.dal.dataobject.AppLoginPolicyDO">
+        SELECT p.code, p.name, p.auth_type, p.subject_source, p.subject_scope, p.subject_type,
+            array_to_string(ARRAY(SELECT jsonb_array_elements_text(p.identity_types)), ',') AS identity_types,
+            p.access_token_ttl, p.refresh_token_ttl, p.status
+        FROM auth_login_policy p
+        WHERE p.app_id = #{appId} AND NOT p.deleted AND <include refid="configurablePolicy"/>
+        ORDER BY p.code
+    </select>
+    <sql id="requestedIdentityTypes">
+        to_jsonb(string_to_array(#{policy.identityTypes}, ','))
+    </sql>
+    <update id="retireChangedConfig">
+        UPDATE auth_login_policy p SET deleted = true, status = 'DISABLED',
+            updater = #{actor}, update_time = now()
+        WHERE p.app_id = #{appId} AND p.code = #{policy.code} AND NOT p.deleted
+          AND <include refid="configurablePolicy"/>
+          AND (p.status != #{policy.status} OR p.auth_type != #{policy.authType}
+            OR p.subject_source != #{policy.subjectSource} OR p.subject_scope != #{policy.subjectScope}
+            OR p.subject_type != #{policy.subjectType}
+            OR NOT (p.identity_types @> <include refid="requestedIdentityTypes"/>
+                AND <include refid="requestedIdentityTypes"/> @> p.identity_types))
+    </update>
+    <insert id="saveConfig">
+        INSERT INTO auth_login_policy AS p (app_id, code, name, auth_type, subject_source, subject_scope,
+            subject_type, identity_types, access_token_ttl, refresh_token_ttl, status, creator, updater)
+        SELECT a.id, #{policy.code}, #{policy.name}, #{policy.authType}, #{policy.subjectSource},
+            #{policy.subjectScope}, #{policy.subjectType}, <include refid="requestedIdentityTypes"/>,
+            #{policy.accessTokenTtl}, #{policy.refreshTokenTtl}, #{policy.status}, #{actor}, #{actor}
+        FROM auth_app a WHERE a.id = #{appId} AND NOT a.deleted
+          AND a.subject_config @> jsonb_build_array(jsonb_build_object(
+              'source', CAST(#{policy.subjectSource} AS text), 'scope', CAST(#{policy.subjectScope} AS text),
+              'type', CAST(#{policy.subjectType} AS text)))
+        ON CONFLICT (app_id, code) WHERE NOT deleted DO UPDATE
+            SET name = EXCLUDED.name, access_token_ttl = EXCLUDED.access_token_ttl,
+                refresh_token_ttl = EXCLUDED.refresh_token_ttl, updater = EXCLUDED.updater, update_time = now()
+            WHERE <include refid="configurablePolicy"/>
+    </insert>
     <select id="isEnabled" resultType="boolean">
         SELECT EXISTS (
             SELECT 1 <include refid="availablePolicy"/>

@@ -12,18 +12,28 @@ import com.miledock.framework.common.page.PageResult;
 import com.miledock.module.auth.api.app.dto.AppScopeDTO;
 import com.miledock.module.auth.controller.admin.app.vo.*;
 import com.miledock.module.auth.dal.dataobject.AppDO;
+import com.miledock.module.auth.dal.dataobject.AppLoginPolicyDO;
 import com.miledock.module.auth.dal.mapper.AppMapper;
+import com.miledock.module.auth.dal.mapper.LoginPolicyMapper;
+import com.miledock.module.auth.enums.LoginAuthType;
+import com.miledock.module.auth.enums.LoginIdentityType;
 import com.miledock.module.auth.framework.AuthAppRoutes;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Arrays;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+
 /** 管理应用登记与运行时应用状态。 */
 @Service
 @RequiredArgsConstructor
 public class AppServiceImpl implements AppService {
     private final AppMapper apps;
+    private final LoginPolicyMapper policies;
     private final AuthAppRoutes routes;
     private final CurrentUser currentUser;
 
@@ -42,9 +52,9 @@ public class AppServiceImpl implements AppService {
     @Override
     public long create(AppCreateReqVO request) {
         AppDO app = new AppDO();
-        app.setAppKey(request.appCode());
-        app.setName(request.name().strip());
-        app.setDescription(request.description());
+        app.setAppKey(request.getAppCode());
+        app.setName(request.getName().strip());
+        app.setDescription(request.getDescription());
         app.setStatus(CommonStatusEnum.DISABLED);
         apps.insert(app);
         return app.getId();
@@ -52,7 +62,7 @@ public class AppServiceImpl implements AppService {
 
     @Override
     public void update(AppUpdateReqVO request) {
-        int changed = apps.updateDetails(request.id(), request.name().strip(), request.description(), currentUser.id());
+        int changed = apps.updateDetails(request.getId(), request.getName().strip(), request.getDescription(), currentUser.id());
         if (changed == 0) {
             throw exception(HTTP_404);
         }
@@ -61,15 +71,59 @@ public class AppServiceImpl implements AppService {
     @Override
     @Transactional
     public void updateStatus(AppStatusReqVO request) {
-        AppDO app = requireApp(apps.lockById(request.id()));
-        if (request.status() == CommonStatusEnum.DISABLED && SYSTEM.equals(app.getAppKey())) {
+        AppDO app = requireApp(apps.lockById(request.getId()));
+        if (request.getStatus() == CommonStatusEnum.DISABLED && SYSTEM.equals(app.getAppKey())) {
             throw exception(HTTP_400);
         }
-        if (request.status() == CommonStatusEnum.ENABLED && !routes.isBound(app.getAppKey())) {
+        if (request.getStatus() == CommonStatusEnum.ENABLED && !routes.isBound(app.getAppKey())) {
             throw exception(HTTP_400);
         }
-        if (request.status() != app.getStatus()) {
-            apps.updateStatus(app.getId(), request.status(), currentUser.id());
+        if (request.getStatus() != app.getStatus()) {
+            apps.updateStatus(app.getId(), request.getStatus(), currentUser.id());
+        }
+    }
+
+    @Override
+    public List<AppLoginPolicyRespVO> listLoginPolicies(long appId) {
+        requireApp(apps.selectById(appId));
+        return policies.listConfigurable(appId).stream().map(policy -> {
+            List<LoginIdentityType> identityTypes = Arrays.stream(policy.identityTypes().split(","))
+                    .filter(type -> !type.isEmpty()).map(LoginIdentityType::valueOf).toList();
+            return new AppLoginPolicyRespVO(policy.code(), policy.name(), policy.authType(), policy.subjectSource(),
+                    policy.subjectScope(), policy.subjectType(), identityTypes, policy.accessTokenTtl(),
+                    policy.refreshTokenTtl(), policy.status());
+        }).toList();
+    }
+
+    @Override
+    @Transactional
+    public void saveLoginPolicy(AppLoginPolicyReqVO request) {
+        AppDO app = requireApp(apps.lockById(request.appId()));
+        Set<LoginIdentityType> identityTypes = request.identityTypes();
+        boolean valid = switch (request.authType()) {
+            case PASSWORD -> identityTypes.equals(Set.of(LoginIdentityType.USERNAME));
+            case OTP -> identityTypes.stream().allMatch(LoginIdentityType::supportsCode);
+            case LARK, TUJI -> identityTypes.equals(Set.of(LoginIdentityType.OPEN_ID));
+        };
+        if (!valid) {
+            throw exception(HTTP_400);
+        }
+        // 后台依赖内置应用的默认密码入口，保留现有平台身份绑定。
+        if (SYSTEM.equals(app.getAppKey()) && "password".equals(request.code())
+                && (request.status() != CommonStatusEnum.ENABLED || request.authType() != LoginAuthType.PASSWORD
+                    || !"USER".equals(request.subjectSource()) || !"DEFAULT".equals(request.subjectScope())
+                    || !"PLATFORM_USER".equals(request.subjectType()))) {
+            throw exception(HTTP_400);
+        }
+        String types = identityTypes.stream().sorted().map(Enum::name).collect(Collectors.joining(","));
+        AppLoginPolicyDO policy = new AppLoginPolicyDO(request.code(), request.name().strip(), request.authType(),
+                request.subjectSource(), request.subjectScope(), request.subjectType(), types,
+                request.accessTokenTtl(), request.refreshTokenTtl(), request.status());
+        Long actor = currentUser.id();
+        // 身份范围、渠道或状态变化时换用新策略主键，旧挑战和会话不会随策略重启而恢复。
+        policies.retireChangedConfig(app.getId(), policy, actor);
+        if (policies.saveConfig(app.getId(), policy, actor) == 0) {
+            throw exception(HTTP_400);
         }
     }
 

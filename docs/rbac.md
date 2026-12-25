@@ -108,11 +108,14 @@ flowchart LR
 | POST | `/admin-api/auth/app/create` | 注册应用 | AppCreateReqVO | auth:app:create + super_admin |
 | PUT | `/admin-api/auth/app/update` | 修改应用资料 | AppUpdateReqVO | auth:app:update + super_admin |
 | PUT | `/admin-api/auth/app/update-status` | 启停应用 | AppStatusReqVO | auth:app:update-status + super_admin |
+| GET | `/admin-api/auth/app/login-policies` | 查询应用登录策略 | appId | auth:app:query |
+| PUT | `/admin-api/auth/app/login-policy` | 配置应用登录策略 | AppLoginPolicyReqVO | auth:app:update-login-policy + super_admin |
 | GET | `/client-api/user/profile/get` | 本人资料 | — | 登录 |
 | PUT | `/client-api/user/profile/update` | 修改资料 | ProfileUpdateReqVO | 登录 |
 | PUT | `/client-api/user/profile/update-password` | 修改密码 | PasswordUpdateReqVO | 登录 |
 | POST | `/client-api/auth/register` | 注册 | RegisterReqVO | 公开 |
 | POST | `/client-api/auth/login` | 登录 | LoginReqVO（appCode 可选） | 公开 |
+| POST | `/client-api/auth/refresh` | 续签 | RefreshTokenReqVO（appCode 可选） | 刷新令牌 |
 | POST | `/client-api/auth/logout` | 退出 | — | 登录 |
 | GET | `/client-api/auth/get-login-status` | 登录状态 | — | 公开 |
 | GET | `/client-api/auth/get-user-info` | 当前用户 | — | 登录 |

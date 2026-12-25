@@ -28,7 +28,7 @@ public class PasswordLoginStrategy extends AbstractLoginStrategy {
 
     @Override
     protected void validate(LoginReqVO request) {
-        if (request.username() == null || request.password() == null || request.password().isBlank()) {
+        if (request.getUsername() == null || request.getPassword() == null || request.getPassword().isBlank()) {
             throw exception(HTTP_400);
         }
     }
@@ -36,6 +36,6 @@ public class PasswordLoginStrategy extends AbstractLoginStrategy {
     @Override
     protected AuthenticatedSubject authenticate(AppScopeDTO app, LoginPolicyDO policy, LoginReqVO request) {
         return passwords.authenticateForLogin(policy.subjectSource(), policy.subjectScope(),
-                policy.subjectType(), request.username(), request.password());
+                policy.subjectType(), request.getUsername(), request.getPassword());
     }
 }

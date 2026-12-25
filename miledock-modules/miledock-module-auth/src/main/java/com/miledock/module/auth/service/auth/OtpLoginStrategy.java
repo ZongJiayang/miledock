@@ -58,8 +58,8 @@ public class OtpLoginStrategy extends AbstractLoginStrategy {
 
     @Override
     public LoginChallengeRespVO prepare(AppScopeDTO app, LoginPolicyDO policy, LoginChallengeReqVO request) {
-        LoginIdentityType type = request.identityType();
-        String identifier = recipient(type, request.identifier());
+        LoginIdentityType type = request.getIdentityType();
+        String identifier = recipient(type, request.getIdentifier());
         identities.requireAllowed(policy, type);
         LoginChannelProperties.Otp config = requireConfiguration();
         URI delivery = LoginChannelHttp.httpsUri(config.getDeliveryUrl());
@@ -88,23 +88,23 @@ public class OtpLoginStrategy extends AbstractLoginStrategy {
 
     @Override
     protected void validate(LoginReqVO request) {
-        recipient(request.identityType(), request.identifier());
-        if (request.challengeId() == null || request.verificationCode() == null || request.username() != null) {
+        recipient(request.getIdentityType(), request.getIdentifier());
+        if (request.getChallengeId() == null || request.getVerificationCode() == null || request.getUsername() != null) {
             throw exception(HTTP_400);
         }
     }
 
     @Override
     protected AuthenticatedSubject authenticate(AppScopeDTO app, LoginPolicyDO policy, LoginReqVO request) {
-        LoginIdentityType type = request.identityType();
+        LoginIdentityType type = request.getIdentityType();
         identities.requireAllowed(policy, type);
-        String identifier = type.normalize(request.identifier());
+        String identifier = type.normalize(request.getIdentifier());
         AuthenticatedSubject subject = identities.resolve(policy, type, GLOBAL, identifier);
         if (subject == null) {
             return null;
         }
-        String digest = digest(requireConfiguration(), request.challengeId(), type, identifier, request.verificationCode());
-        if (!challenges.consumeCode(scope(app, policy, subject), request.challengeId(), digest)) {
+        String digest = digest(requireConfiguration(), request.getChallengeId(), type, identifier, request.getVerificationCode());
+        if (!challenges.consumeCode(scope(app, policy, subject), request.getChallengeId(), digest)) {
             return null;
         }
         return subject;

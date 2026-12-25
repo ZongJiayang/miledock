@@ -17,6 +17,7 @@ import com.miledock.module.auth.dal.dataobject.LoginPolicyDO;
 import com.miledock.module.auth.dal.dataobject.SessionSubjectDO;
 import com.miledock.module.auth.dal.mapper.AccountMapper;
 import com.miledock.module.auth.dal.mapper.LoginPolicyMapper;
+import com.miledock.module.auth.dal.redis.RefreshTokenDAO;
 import com.miledock.module.auth.service.account.AuthenticatedSubject;
 import com.miledock.module.auth.service.app.AppService;
 
@@ -40,15 +41,17 @@ public class AppSessionService {
     private final AccountApi accounts;
     private final AccountMapper accountMapper;
     private final LoginPolicyMapper policies;
+    private final RefreshTokenDAO refreshTokens;
     private final Instant cutover;
 
     public AppSessionService(AppService apps, AccountApi accounts,
-                             AccountMapper accountMapper, LoginPolicyMapper policies,
+                             AccountMapper accountMapper, LoginPolicyMapper policies, RefreshTokenDAO refreshTokens,
                              @Value("${miledock.auth.legacy-system-issued-before:}") String cutover) {
         this.apps = apps;
         this.accounts = accounts;
         this.accountMapper = accountMapper;
         this.policies = policies;
+        this.refreshTokens = refreshTokens;
         this.cutover = cutover.isBlank() ? null : Instant.parse(cutover);
     }
 
@@ -73,13 +76,55 @@ public class AppSessionService {
                 || !policies.isEnabled(app.id(), policy.id(), policy.authType(), subject)) {
             throw exception(HTTP_403);
         }
+        long now = Instant.now().getEpochSecond();
+        RefreshTokenDAO.State state = new RefreshTokenDAO.State(app.sessionVersion(), policy.id(),
+                association.accountId(), association.accountSubjectId(), association.accountSessionVersion(),
+                association.subjectSessionVersion(), now, now + policy.refreshTokenTtl());
+        return issuePair(app, policy, subject, state, policy.refreshTokenTtl());
+    }
+
+    /** 轮换刷新令牌并重新核对应用、策略及身份权限，保留首次登录确定的续签截止时间。 */
+    public LoginRespVO refresh(String appCode, String refreshToken) {
+        AppScopeDTO app = apps.getEnabledScope(appCode);
+        if (app == null) {
+            throw exception(HTTP_401);
+        }
+        RefreshTokenDAO.State state = refreshTokens.consume(app.id(), refreshToken);
+        if (state == null || state.appVersion() != app.sessionVersion()) {
+            throw exception(HTTP_401);
+        }
+        LoginPolicyDO policy = policies.findEnabledById(app.id(), state.policyId());
+        SessionSubjectDO subject = accountMapper.findSessionSubject(state.accountSubjectId(),
+                state.accountVersion(), state.subjectVersion());
+        if (policy == null || subject == null || state.accountId() != subject.accountId()
+                || !policy.subjectSource().equals(subject.subjectSource())
+                || !policy.subjectScope().equals(subject.subjectScope())
+                || !policy.subjectType().equals(subject.subjectType())) {
+            throw exception(HTTP_401);
+        }
+        long expiresAt = Math.min(state.expiresAt(), state.issuedAt() + policy.refreshTokenTtl());
+        long remaining = expiresAt - Instant.now().getEpochSecond();
+        if (remaining <= 0) {
+            throw exception(HTTP_401);
+        }
+        RefreshTokenDAO.State next = new RefreshTokenDAO.State(state.appVersion(), state.policyId(),
+                state.accountId(), state.accountSubjectId(), state.accountVersion(), state.subjectVersion(),
+                state.issuedAt(), expiresAt);
+        return issuePair(app, policy, subject, next, remaining);
+    }
+
+    private LoginRespVO issuePair(AppScopeDTO app, LoginPolicyDO policy, SessionSubjectDO subject,
+                                  RefreshTokenDAO.State state, long refreshExpiresIn) {
+        long userId = principal(subject);
         StpLogic logic = StpUtil.getStpLogic();
         long globalTimeout = logic.getConfigOrGlobal().getTimeout();
         long timeout = globalTimeout > 0 ? Math.min(globalTimeout, policy.accessTokenTtl()) : policy.accessTokenTtl();
-        String token = logic.createLoginSession(principal(subject), subjectParameters(app, association)
+        String refreshToken = refreshTokens.issue(app.id(), state, refreshExpiresIn);
+        String token = logic.createLoginSession(userId,
+                subjectParameters(app, state.accountSubjectId(), state.accountVersion(), state.subjectVersion())
                 .setTimeout(timeout).setTerminalExtra(POLICY_ID, policy.id())
                 .setTerminalExtra(AUTH_TYPE, policy.authType()));
-        return new LoginRespVO(token, logic.getTokenTimeout(token));
+        return new LoginRespVO(token, logic.getTokenTimeout(token), refreshToken, refreshExpiresIn);
     }
 
     /** 读取请求中的访问令牌并返回有效身份，验票不更新会话有效期。 */
@@ -103,10 +148,15 @@ public class AppSessionService {
     }
 
     private SaLoginParameter subjectParameters(AppScopeDTO app, AccountSubjectDTO subject) {
+        return subjectParameters(app, subject.accountSubjectId(), subject.accountSessionVersion(),
+                subject.subjectSessionVersion());
+    }
+
+    private SaLoginParameter subjectParameters(AppScopeDTO app, long subjectId, long accountVersion, long subjectVersion) {
         return appParameters(app)
-                .setTerminalExtra(SUBJECT_ID, subject.accountSubjectId())
-                .setTerminalExtra(SUBJECT_VERSION, subject.subjectSessionVersion())
-                .setTerminalExtra(ACCOUNT_VERSION, subject.accountSessionVersion());
+                .setTerminalExtra(SUBJECT_ID, subjectId)
+                .setTerminalExtra(SUBJECT_VERSION, subjectVersion)
+                .setTerminalExtra(ACCOUNT_VERSION, accountVersion);
     }
 
     /** 检查当前令牌能否访问服务端指定应用。 */
