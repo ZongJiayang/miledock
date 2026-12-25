@@ -29,7 +29,7 @@ flowchart TD
 | mybatis | BaseDO、BaseMapperX、PostgreSQL 分页与操作人填充 |
 | redis | 字符串键、固定 JSON 树值和 Lettuce 连接 |
 | satoken | Redis 会话、登录上下文、路径拦截、注解鉴权 |
-| knife4j | OpenAPI 分组及令牌请求头 |
+| knife4j | OpenAPI 文档及令牌请求头 |
 | log | MVC 操作自动审计、显式覆盖注解与存储接口 |
 | user | 身份、凭据、个人资料和账号状态 |
 | system | 菜单、角色、授权关系、StpInterface、权限资源检查和操作日志 |

@@ -94,9 +94,9 @@ docker compose -f deploy/docker-compose.yml --profile app up -d --build server
 
 ### 3. 登录调试
 
-访问 [Knife4j](http://localhost:8080/doc.html)，选择 client 分组，调用 POST /client-api/auth/login，JSON 字段为 username 和 password，可选 appCode，省略时使用内置应用 system。复制返回的 data.token，在全局参数或授权框设置请求头 `miledock-token`，值直接填令牌，不加 Bearer。切换 admin 后检查该组同一请求头。调用 GET /client-api/auth/get-user-info 和 GET /admin-api/system/user/page 测试授权。超级管理员可在该分组的应用管理接口登记后续应用。退出调用 POST /client-api/auth/logout。生产关闭文档与静态资源。
+访问 [Knife4j](http://localhost:8080/doc.html)，在默认文档中调用 POST /client-api/auth/login，JSON 字段为 username 和 password，可选 appCode，省略时使用内置应用 system。复制返回的 data.token，在全局参数或授权框设置请求头 `miledock-token`，值直接填令牌，不加 Bearer。调用 GET /client-api/auth/get-user-info 和 GET /admin-api/system/user/page 测试授权。超级管理员可通过应用管理接口登记后续应用。退出调用 POST /client-api/auth/logout。生产关闭文档与静态资源。
 
-- [管理端 OpenAPI](http://localhost:8080/v3/api-docs/admin) 与 [用户端 OpenAPI](http://localhost:8080/v3/api-docs/client)
+- [OpenAPI JSON](http://localhost:8080/v3/api-docs)
 - [系统管理接口和权限](docs/rbac.md#接口清单) · [Auth 应用管理接口](docs/auth-architecture.md#管理接口)
 - [架构与扩展](docs/architecture.md) · [数据字典](docs/database.md) · [开发约定](docs/development.md)
 
