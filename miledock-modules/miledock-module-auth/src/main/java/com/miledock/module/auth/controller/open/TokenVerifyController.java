@@ -35,6 +35,6 @@ public class TokenVerifyController {
             @RequestHeader(value = SERVICE_TOKEN_HEADER, required = false) String serviceToken,
             @RequestBody @Valid TokenVerifyReqVO request) {
         access.check(serviceToken);
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(success(sessions.verify(request.appCode())));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(success(sessions.verify(request.getAppCode())));
     }
 }
