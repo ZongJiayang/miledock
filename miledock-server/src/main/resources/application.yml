@@ -48,8 +48,25 @@ sa-token:
   is-log: false
   is-print: false
 miledock:
-  permit: /client-api/auth/register,/client-api/auth/login,/client-api/auth/get-login-status
+  permit: /client-api/auth/register,/client-api/auth/login,/client-api/auth/login/challenge,/client-api/auth/get-login-status,/open-api/auth/verify-token
   origins: ${CORS_ORIGINS:}
+  auth:
+    verify-service-token: ${MILEDOCK_AUTH_VERIFY_SERVICE_TOKEN:}
+    channels:
+      otp:
+        delivery-url: ${MILEDOCK_AUTH_OTP_DELIVERY_URL:}
+        delivery-token: ${MILEDOCK_AUTH_OTP_DELIVERY_TOKEN:}
+        digest-key: ${MILEDOCK_AUTH_OTP_DIGEST_KEY:}
+      lark:
+        client-id: ${MILEDOCK_AUTH_LARK_CLIENT_ID:}
+        client-secret: ${MILEDOCK_AUTH_LARK_CLIENT_SECRET:}
+        redirect-uri: ${MILEDOCK_AUTH_LARK_REDIRECT_URI:}
+      tuji:
+        client-id: ${MILEDOCK_AUTH_TUJI_CLIENT_ID:}
+        client-secret: ${MILEDOCK_AUTH_TUJI_CLIENT_SECRET:}
+        redirect-uri: ${MILEDOCK_AUTH_TUJI_REDIRECT_URI:}
+        authorization-url: ${MILEDOCK_AUTH_TUJI_AUTHORIZATION_URL:}
+        token-url: ${MILEDOCK_AUTH_TUJI_TOKEN_URL:}
 springdoc:
   api-docs:
     enabled: false

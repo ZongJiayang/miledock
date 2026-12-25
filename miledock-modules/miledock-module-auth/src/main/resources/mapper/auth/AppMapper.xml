@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.miledock.module.auth.dal.mapper.AppMapper">
+    <select id="lockById" resultType="com.miledock.module.auth.dal.dataobject.AppDO">
+        SELECT * FROM auth_app WHERE id = #{id} AND NOT deleted FOR UPDATE
+    </select>
+
+    <update id="updateDetails">
+        UPDATE auth_app SET name = #{name}, description = #{description},
+            updater = #{actor}, update_time = now()
+        WHERE id = #{id} AND NOT deleted
+    </update>
+
+    <update id="updateStatus">
+        UPDATE auth_app SET status = #{status}, updater = #{actor}, update_time = now(),
+            session_version = session_version + CASE WHEN #{status} = 'DISABLED' THEN 1 ELSE 0 END
+        WHERE id = #{id} AND NOT deleted
+    </update>
+</mapper>

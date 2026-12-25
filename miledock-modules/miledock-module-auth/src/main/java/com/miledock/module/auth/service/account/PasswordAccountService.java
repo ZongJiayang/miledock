@@ -13,4 +13,7 @@ public interface PasswordAccountService {
 
     /** 验证指定业务身份、用户名和密码，失败统一返回空。 */
     AccountSubjectDTO authenticate(SubjectKeyDTO key, String username, String password);
+
+    /** 按服务端策略范围验密，业务身份必须能唯一确定。 */
+    AuthenticatedSubject authenticateForLogin(String source, String scope, String type, String username, String password);
 }

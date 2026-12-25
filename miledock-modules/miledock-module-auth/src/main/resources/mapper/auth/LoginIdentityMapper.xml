@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.miledock.module.auth.dal.mapper.LoginIdentityMapper">
+    <insert id="insert">
+        INSERT INTO auth_account_identity
+            (account_id, identity_type, identity_scope, identifier, verified, verified_time, creator, updater)
+        VALUES (#{accountId}, #{type}, #{scope}, #{identifier}, true, now(), #{actor}, #{actor})
+        ON CONFLICT (identity_type, identity_scope, identifier) WHERE NOT deleted DO NOTHING
+    </insert>
+
+    <select id="findOwned" resultType="long">
+        SELECT id FROM auth_account_identity
+        WHERE account_id = #{accountId} AND identity_type = #{type} AND identity_scope = #{scope}
+          AND identifier = #{identifier} AND verified AND NOT deleted
+    </select>
+
+    <insert id="grant">
+        INSERT INTO auth_account_identity_subject (identity_id, account_subject_id, creator, updater)
+        VALUES (#{identityId}, #{subjectId}, #{actor}, #{actor})
+        ON CONFLICT (identity_id, account_subject_id) WHERE NOT deleted DO NOTHING
+    </insert>
+
+    <select id="policyAllows" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM auth_login_policy
+            WHERE id = #{id} AND status = 'ENABLED' AND NOT deleted
+              AND identity_types @> jsonb_build_array(CAST(#{type} AS text)))
+    </select>
+
+    <select id="findSubjects" resultType="com.miledock.module.auth.dal.dataobject.LoginIdentitySubjectDO">
+        SELECT a.id AS account_id, s.id AS account_subject_id, a.session_version AS account_version,
+               s.session_version AS subject_version, s.subject_id AS business_subject_id
+        FROM auth_account_identity i
+        JOIN auth_account a ON a.id = i.account_id
+        JOIN auth_account_identity_subject link ON link.identity_id = i.id AND NOT link.deleted
+        JOIN auth_account_subject s ON s.id = link.account_subject_id AND s.account_id = i.account_id
+        WHERE i.identity_type = #{type} AND i.identity_scope = #{scope} AND i.identifier = #{identifier}
+          AND i.verified AND NOT i.deleted AND NOT a.deleted AND NOT s.deleted
+          AND s.subject_source = #{policy.subjectSource} AND s.subject_scope = #{policy.subjectScope}
+          AND s.subject_type = #{policy.subjectType} AND s.status = 'ACTIVE'
+          AND a.status = 'ACTIVE' AND a.security_status = 'NORMAL'
+          AND (a.locked_until IS NULL OR a.locked_until &lt;= now())
+        ORDER BY s.id
+        LIMIT 2
+    </select>
+</mapper>

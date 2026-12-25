@@ -9,9 +9,39 @@
 - 应用管理提供分页、详情、登记、修改名称和说明以及启停接口。新应用登记后默认为停用。服务端声明 `AuthAppRoute` 后才能启用。停用递增应用会话版本，重新启用后需要重新签发令牌。
 - `AppSessionService` 为已验证的业务主体签发应用范围会话，并在受保护请求上核对服务端路由、应用状态和会话版本。Auth 托管身份还校验账号与身份版本。
 
-当前分支缺少原平台登录和注册入口、System 权限提供器以及审计实现。应用管理接口保留超级管理员及按钮权限校验。HTTP 登录、授权和审计联调依赖这些平台能力接回。应用身份范围与认证策略的表结构已预留，认证渠道执行和存量账号迁移属于后续接入工作。
+应用管理接口保留超级管理员及按钮权限校验，完整的管理端授权及审计仍依赖 System 权限提供器和审计实现。注册及存量账号迁移由平台接入流程负责。
 
-使用独立测试库时可运行 `mvn -pl miledock-server -am test -Dauth.integration=true`。默认使用本地测试数据库 `miledock_test` 的 55472 端口，可通过 `AUTH_TEST_DB_URL`、`TEST_DB_USER` 和 `TEST_DB_PASSWORD` 覆盖。测试使用独立 schema。
+### 登录与验票接口
+
+| 方法和路径 | 请求 | 返回 |
+|---|---|---|
+| `POST /client-api/auth/login` | JSON 传策略所需的字段。可选 `appCode` 和 `policyCode` 默认取 `system` 和 `password`。 | `token` 和 `expiresIn`，有效期单位为秒。 |
+| `POST /client-api/auth/login/challenge` | JSON 传 `policyCode` 和可选 `appCode`。验证码还需要 `identityType` 和 `identifier`。 | 五分钟有效的 `challengeId`。第三方登录另返回 `state` 和 `authorizationUrl`。 |
+| `POST /open-api/auth/verify-token` | 请求头 `miledock-token` 传待验的访问令牌，`miledock-service-token` 传网关凭据。JSON 传由网关路由确定的 `appCode`。 | 目标应用、账号主键、账号身份关联主键及业务身份的来源、范围、类型和主键。 |
+
+执行建表脚本后，内置 `system` 应用拥有以下策略。登录服务读取应用配置并选择策略，统一模板依次校验必填参数、验证凭据、匹配已有身份并签发令牌。同一标识匹配多个有效身份时拒绝登录。关闭身份、更新密码、冻结账号或停用应用都会使相关令牌失效。
+
+| 策略编码 | 登录请求字段 | 渠道准备 |
+|---|---|---|
+| `password` | `username`、`password` | 由可信业务流程绑定用户名并设置密码。 |
+| `otp` | `identityType`、`identifier`、`challengeId`、`verificationCode` | 调用挑战接口发送到已核验的邮箱或带国际区号的手机号。验证码成功后立即失效，连续错误五次作废。 |
+| `lark`、`tuji` | `challengeId`、`state`、`authorizationCode` | 调用挑战接口，在当前浏览器会话保存 `challengeId`，然后跳转 `authorizationUrl`。回调中核对本地保存的 `state`，并把回调 `code` 作为 `authorizationCode` 提交。 |
+
+第三方挑战标识仅由发起授权的一方保存，授权回调只使用服务端登记的地址。飞书通过 PKCE 换取用户令牌后读取 `open_id`。兔迹按既有换票契约读取 `outerUser.userId`。可信业务流程使用 `LoginIdentityService.grantVerified` 为验证码绑定 `GLOBAL` 命名空间中的 `EMAIL` 或 `PHONE`，为第三方绑定 `LARK:<clientId>` 或 `TUJI:<clientId>` 命名空间中的 `OPEN_ID`。持有验证码或授权码的请求无法创建账号或绑定标识。 [飞书 OAuth 授权流程](https://open.feishu.cn/document/uAjLw4CM/uYjL24iN/mobile-app)
+
+| 渠道 | 服务端环境变量 |
+|---|---|
+| 验证码 | `MILEDOCK_AUTH_OTP_DELIVERY_URL`、`MILEDOCK_AUTH_OTP_DELIVERY_TOKEN`、`MILEDOCK_AUTH_OTP_DIGEST_KEY` |
+| 飞书 | `MILEDOCK_AUTH_LARK_CLIENT_ID`、`MILEDOCK_AUTH_LARK_CLIENT_SECRET`、`MILEDOCK_AUTH_LARK_REDIRECT_URI` |
+| 兔迹 | `MILEDOCK_AUTH_TUJI_CLIENT_ID`、`MILEDOCK_AUTH_TUJI_CLIENT_SECRET`、`MILEDOCK_AUTH_TUJI_REDIRECT_URI`、`MILEDOCK_AUTH_TUJI_AUTHORIZATION_URL`、`MILEDOCK_AUTH_TUJI_TOKEN_URL` |
+
+验证码投递服务接收带 Bearer 凭据的 HTTPS POST，请求体为 `type`、`recipient`、`code`、`expiresIn`，接受请求后返回 2xx。验证码摘要密钥应独立生成且不少于 32 字符。兔迹授权地址模板使用提供方要求的参数名，模板值至少包含 `{state}`、`{redirectUri}`，客户端标识可用 `{clientId}`。
+
+网关的服务凭据通过环境变量 `MILEDOCK_AUTH_VERIFY_SERVICE_TOKEN` 配置，由 Auth 与网关共享并通过 HTTPS 传输。空配置时拒绝验票请求。验票核对访问令牌、应用、策略、账号和身份状态，读取 Redis 会话而不续期。当前访问令牌是 Sa-Token 的不透明令牌。
+
+账号解除时通过状态更新释放标识、停用凭据并清空哈希。自定义业务 SQL 位于 Auth 模块的 `resources/mapper/auth`。
+
+使用独立测试库时可运行 `mvn -pl miledock-server -am test -Dauth.integration=true`。默认使用本地 PostgreSQL 的 `miledock_test` 数据库和 55472 端口，以及 Redis 的 56382 端口。可通过 `AUTH_TEST_DB_URL`、`TEST_DB_USER`、`TEST_DB_PASSWORD` 和 `TEST_REDIS_PORT` 覆盖。Redis 需支持 `SET KEEPTTL` 和 `GETDEL`。集成测试替换供应商 HTTP 响应。
 
 ## 平台接入目标
 

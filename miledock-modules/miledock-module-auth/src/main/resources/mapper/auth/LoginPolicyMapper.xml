@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.miledock.module.auth.dal.mapper.LoginPolicyMapper">
+    <sql id="availablePolicy">
+        FROM auth_login_policy p JOIN auth_app a ON a.id = p.app_id
+        WHERE a.id = #{appId} AND a.status = 'ENABLED' AND p.status = 'ENABLED'
+          AND NOT a.deleted AND NOT p.deleted
+          AND a.subject_config @> jsonb_build_array(jsonb_build_object(
+              'source', p.subject_source, 'scope', p.subject_scope, 'type', p.subject_type))
+          AND p.callback_url IS NULL
+          AND p.admission_config = '{}'::jsonb AND p.security_config = '{}'::jsonb
+          AND CASE p.auth_type
+                WHEN 'PASSWORD' THEN p.identity_types @> '["USERNAME"]'::jsonb
+                WHEN 'OTP' THEN (p.identity_types @> '["EMAIL"]'::jsonb OR p.identity_types @> '["PHONE"]'::jsonb)
+                WHEN 'LARK' THEN p.identity_types @> '["OPEN_ID"]'::jsonb
+                WHEN 'TUJI' THEN p.identity_types @> '["OPEN_ID"]'::jsonb
+                ELSE false
+              END
+    </sql>
+    <select id="findEnabled" resultType="com.miledock.module.auth.dal.dataobject.LoginPolicyDO">
+        SELECT p.id, p.auth_type, p.subject_source, p.subject_scope, p.subject_type, p.access_token_ttl
+        <include refid="availablePolicy"/>
+          AND p.code = #{code}
+    </select>
+    <select id="isEnabled" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1 <include refid="availablePolicy"/>
+              AND p.id = #{id} AND p.auth_type = #{authType} AND p.subject_source = #{subject.subjectSource}
+              AND p.subject_scope = #{subject.subjectScope} AND p.subject_type = #{subject.subjectType}
+        )
+    </select>
+</mapper>

@@ -72,16 +72,16 @@ public class AccountServiceImpl implements AccountService {
         accounts.lockAccount(accountId);
         Long actor = currentUser.id();
         accounts.updateSubjectStatus(subject.id(), SubjectStatus.UNBOUND, actor);
-        accounts.deleteSubjectIdentityLinks(subject.id());
+        accounts.releaseSubjectIdentityLinks(subject.id(), actor);
         if (accounts.hasCurrentSubjects(accountId)) {
-            accounts.deleteUnusedIdentities(accountId);
-            accounts.deleteUnusedPassword(accountId);
+            accounts.releaseUnusedIdentities(accountId, actor);
+            accounts.eraseUnusedPassword(accountId, actor);
             return;
         }
         accounts.cancelAccount(accountId, actor);
-        accounts.deleteAccountIdentityLinks(accountId);
-        accounts.deleteAccountIdentities(accountId);
-        accounts.deleteCredentials(accountId);
+        accounts.releaseAccountIdentityLinks(accountId, actor);
+        accounts.releaseAccountIdentities(accountId, actor);
+        accounts.eraseCredentials(accountId, actor);
     }
 
     @Override

@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.miledock.module.auth.dal.mapper.AccountMapper">
+    <select id="lockSubjectKey" resultType="int">
+        SELECT 1 FROM pg_advisory_xact_lock(
+            hashtextextended(jsonb_build_array('miledock-auth-subject',
+                CAST(#{source} AS text), CAST(#{scope} AS text),
+                CAST(#{type} AS text), CAST(#{subjectId} AS text))::text, 0))
+    </select>
+
+    <select id="lockAccount" resultType="com.miledock.module.auth.dal.dataobject.AccountDO">
+        SELECT id, status, session_version FROM auth_account WHERE id = #{id} AND NOT deleted FOR UPDATE
+    </select>
+
+    <select id="insertAccount" resultType="long" affectData="true" flushCache="true">
+        INSERT INTO auth_account (creator, updater) VALUES (#{actor}, #{actor}) RETURNING id
+    </select>
+
+    <select id="findCurrent" resultType="com.miledock.module.auth.dal.dataobject.AccountSubjectDO">
+        SELECT s.id, s.account_id, s.status, s.session_version
+        FROM auth_account_subject s
+        WHERE s.subject_source = #{source} AND s.subject_scope = #{scope}
+          AND s.subject_type = #{type} AND s.subject_id = #{subjectId}
+          AND s.status IN ('ACTIVE', 'DISABLED') AND NOT s.deleted
+    </select>
+
+    <select id="insertSubject" resultType="long" affectData="true" flushCache="true">
+        INSERT INTO auth_account_subject
+            (account_id, subject_source, subject_scope, subject_type, subject_id, creator, updater)
+        VALUES (#{accountId}, #{key.source}, #{key.scope}, #{key.type}, #{key.subjectId}, #{actor}, #{actor})
+        RETURNING id
+    </select>
+
+    <update id="updateSubjectStatus">
+        UPDATE auth_account_subject
+        SET status = #{status}, status_time = now(), session_version = session_version + 1,
+            updater = #{actor}, update_time = now()
+        WHERE id = #{id}
+    </update>
+
+    <select id="hasCurrentSubjects" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM auth_account_subject
+            WHERE account_id = #{id} AND status IN ('ACTIVE', 'DISABLED') AND NOT deleted)
+    </select>
+
+    <select id="findSubject" resultType="com.miledock.module.auth.api.account.dto.AccountSubjectDTO">
+        SELECT a.id AS account_id, s.id AS account_subject_id, s.status,
+               a.session_version AS account_session_version, s.session_version AS subject_session_version
+        FROM auth_account_subject s JOIN auth_account a ON a.id = s.account_id
+        WHERE s.subject_source = #{source} AND s.subject_scope = #{scope}
+          AND s.subject_type = #{type} AND s.subject_id = #{subjectId}
+          AND s.status IN ('ACTIVE', 'DISABLED') AND NOT s.deleted AND NOT a.deleted
+    </select>
+
+    <sql id="activeSessionSubject">
+        FROM auth_account_subject s JOIN auth_account a ON a.id = s.account_id
+        WHERE s.id = #{subjectId} AND s.status = 'ACTIVE'
+          AND a.status = 'ACTIVE' AND a.security_status = 'NORMAL'
+          AND (a.locked_until IS NULL OR a.locked_until &lt;= now())
+          AND a.session_version = #{accountVersion} AND s.session_version = #{subjectVersion}
+          AND NOT s.deleted AND NOT a.deleted
+    </sql>
+
+    <select id="allowsSession" resultType="boolean">
+        SELECT EXISTS (SELECT 1 <include refid="activeSessionSubject"/>)
+    </select>
+
+    <update id="cancelAccount">
+        UPDATE auth_account
+        SET status = 'CANCELLED', cancelled_time = now(), session_version = session_version + 1,
+            updater = #{actor}, update_time = now()
+        WHERE id = #{id}
+    </update>
+
+    <update id="updateSecurity">
+        UPDATE auth_account
+        SET security_status = #{status}, locked_until = #{lockedUntil},
+            session_version = session_version + 1, updater = #{actor}, update_time = now()
+        WHERE id = #{id} AND status = 'ACTIVE' AND NOT deleted
+          AND (security_status IS DISTINCT FROM #{status}
+               OR locked_until IS DISTINCT FROM CAST(#{lockedUntil} AS timestamptz))
+    </update>
+
+    <update id="releaseSubjectIdentityLinks">
+        UPDATE auth_account_identity_subject
+        SET deleted = true, updater = #{actor}, update_time = now()
+        WHERE account_subject_id = #{subjectId} AND NOT deleted
+    </update>
+
+    <update id="releaseUnusedIdentities">
+        UPDATE auth_account_identity i
+        SET deleted = true, identifier = i.id::text, verified = false, verified_time = NULL,
+            updater = #{actor}, update_time = now()
+        WHERE i.account_id = #{accountId} AND NOT i.deleted AND NOT EXISTS (
+            SELECT 1 FROM auth_account_identity_subject link
+            JOIN auth_account_subject s ON s.id = link.account_subject_id
+            WHERE link.identity_id = i.id AND s.account_id = i.account_id
+              AND s.status IN ('ACTIVE', 'DISABLED') AND NOT s.deleted AND NOT link.deleted)
+    </update>
+
+    <update id="releaseAccountIdentityLinks">
+        UPDATE auth_account_identity_subject link
+        SET deleted = true, updater = #{actor}, update_time = now()
+        FROM auth_account_identity i
+        WHERE link.identity_id = i.id AND i.account_id = #{accountId} AND NOT link.deleted
+    </update>
+
+    <update id="releaseAccountIdentities">
+        UPDATE auth_account_identity
+        SET deleted = true, identifier = id::text, verified = false, verified_time = NULL,
+            updater = #{actor}, update_time = now()
+        WHERE account_id = #{accountId} AND NOT deleted
+    </update>
+
+    <update id="eraseCredentials">
+        UPDATE auth_account_credential
+        SET credential_hash = NULL, status = 'DISABLED', version = version + 1,
+            changed_time = now(), updater = #{actor}, update_time = now()
+        WHERE account_id = #{accountId} AND (credential_hash IS NOT NULL OR status != 'DISABLED')
+    </update>
+
+    <update id="eraseUnusedPassword">
+        UPDATE auth_account_credential c
+        SET credential_hash = NULL, status = 'DISABLED', version = c.version + 1,
+            changed_time = now(), updater = #{actor}, update_time = now()
+        WHERE c.account_id = #{accountId} AND c.credential_type = 'PASSWORD'
+          AND (c.credential_hash IS NOT NULL OR c.status != 'DISABLED')
+          AND NOT EXISTS (SELECT 1 FROM auth_account_identity i
+              WHERE i.account_id = c.account_id AND i.identity_type = 'USERNAME'
+                AND i.verified AND NOT i.deleted)
+    </update>
+
+    <select id="findSessionSubject" resultType="com.miledock.module.auth.dal.dataobject.SessionSubjectDO">
+        SELECT a.id AS account_id, s.id AS account_subject_id,
+               s.subject_source, s.subject_scope, s.subject_type, s.subject_id
+        <include refid="activeSessionSubject"/>
+    </select>
+</mapper>
