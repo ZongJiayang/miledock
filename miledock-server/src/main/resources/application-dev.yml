@@ -1,9 +1,6 @@
 spring:
   datasource:
     driver-class-name: org.postgresql.Driver
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/miledock?stringtype=unspecified}
-    username: ${DB_USER:miledock}
-    password: ${DB_PASSWORD:}
     hikari:
       maximum-pool-size: 10
       minimum-idle: 2
@@ -12,10 +9,7 @@ spring:
       connection-timeout: 30000
   data:
     redis:
-      host: ${REDIS_HOST:localhost}
-      port: ${REDIS_PORT:6379}
       database: 0
-      password: ${REDIS_PASSWORD:}
       timeout: 3000ms
       lettuce:
         pool:
