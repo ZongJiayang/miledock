@@ -1,0 +1,285 @@
+import { expect, test } from '@playwright/test'
+import { stubAuth } from './auth-fixture'
+
+const prototypeIcons = [
+  'JSON 格式化',
+  'Base64 转图片',
+  '星夜漫游',
+  '家庭现金流',
+  '番茄专注钟',
+  '时间戳转换',
+  '图片压缩',
+  '灵感便签',
+]
+
+/** 与 v3 原型一致：视口内不出现滚动条，所有图标可见。 */
+async function checkViewport(page: import('@playwright/test').Page) {
+  await expect.poll(() =>
+    page.evaluate(() =>
+      document.documentElement.scrollWidth <= innerWidth &&
+      document.documentElement.scrollHeight <= innerHeight &&
+      document.querySelectorAll('#desktopGrid .desk-icon').length > 0),
+  ).toBe(true)
+}
+
+test('按原型展示壁纸、顶部信息、三类共 20 个图标与 Dock，多尺寸无溢出', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  await expect(page.locator('#clock')).toBeVisible()
+  await expect(page.locator('#date')).toContainText('星期')
+  await expect(page.locator('#greeting')).not.toBeEmpty()
+  await expect(page.locator('.top-brand')).toHaveText('MileDock')
+  await expect(page.locator('.top-pill')).toHaveText('个人桌面')
+  await expect.poll(() => page.locator('.wallpaper img').evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true)
+  await expect(page.locator('#desktopGrid .desk-icon')).toHaveCount(20)
+  await expect(page.locator('#desktopGrid [data-category="self"]')).toHaveCount(3)
+  await expect(page.locator('#desktopGrid [data-category="tag"]')).toHaveCount(12)
+  await expect(page.locator('#desktopGrid [data-category="library"]')).toHaveCount(5)
+  await expect(page.locator('#desktopGrid .desk-icon .icon-label').first()).toHaveText(prototypeIcons[0])
+  await expect(page.locator('.dock-btn')).toHaveCount(4)
+  await expect(page.locator('#organizeBtn')).toHaveText('整理桌面')
+  await checkViewport(page)
+  for (const [width, height] of [[960, 620], [700, 680], [360, 640]]) {
+    await page.setViewportSize({ width, height })
+    await checkViewport(page)
+  }
+})
+
+test('宽屏应用区排列紧凑，标签类图标支持编辑与分类筛选', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  const grid = page.locator('#desktopGrid')
+  const tags = grid.locator('.tag-icon')
+  await expect(grid).toBeVisible()
+  await expect(grid).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  expect((await grid.boundingBox())?.width).toBe(1152)
+  expect((await grid.locator('.desk-icon').first().boundingBox())?.width).toBeLessThan(90)
+  await expect(tags).toHaveCount(12)
+  await expect(grid.locator('.desk-icon')).toHaveCount(20)
+  await expect.poll(() => tags.locator('img').evaluateAll(
+    icons => icons.every(icon => icon instanceof HTMLImageElement && icon.complete && icon.naturalWidth > 0),
+  )).toBe(true)
+
+  await tags.filter({ hasText: 'GitHub' }).click({ button: 'right' })
+  const menu = page.locator('#contextMenu')
+  await expect(menu.getByRole('button')).toHaveText(['打开链接', '编辑图标', '移除图标', '新增应用'])
+  await menu.getByRole('button', { name: '编辑图标' }).click()
+  await expect(page.getByRole('dialog', { name: '自定义图标' })).toBeVisible()
+  await expect(page.locator('#tagName')).toHaveValue('GitHub')
+  await page.getByRole('button', { name: '关闭' }).click()
+
+  await page.getByRole('button', { name: '桌面设置' }).click()
+  const settings = page.locator('#settingsPanel')
+  await settings.getByRole('button', { name: /标签类应用/ }).click()
+  await expect(grid.locator('.desk-icon')).toHaveCount(12)
+  await settings.getByRole('button', { name: /标签类应用/ }).click()
+  await expect(grid.locator('.desk-icon')).toHaveCount(20)
+
+  await page.setViewportSize({ width: 360, height: 640 })
+  await checkViewport(page)
+  await expect(grid).toHaveCSS('width', '328px')
+  await page.getByRole('searchbox', { name: '搜索应用' }).fill('JSON')
+  await expect(tags).toHaveCount(0)
+})
+
+test('按自定义图标面板创建标签类应用并持久化，也可移除', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: '桌面设置' }).click()
+  await page.locator('#settingsPanel').getByRole('button', { name: '新增应用' }).click()
+  const dialog = page.getByRole('dialog', { name: '自定义图标' })
+  await expect(dialog).toBeVisible()
+
+  await dialog.locator('#tagUrl').fill('https://example.com')
+  await dialog.getByRole('button', { name: '获取图标' }).click()
+  await expect(dialog.locator('#tagName')).toHaveValue('example.com')
+  await dialog.locator('#tagName').fill('示例站点')
+  await dialog.locator('#tagText').fill('示')
+  await dialog.getByRole('button', { name: '天蓝' }).click()
+  await dialog.getByRole('button', { name: '保存', exact: true }).click()
+  await expect(dialog).toBeHidden()
+
+  const added = page.locator('#desktopGrid .tag-icon[data-name="示例站点"]')
+  await expect(added).toHaveAttribute('data-category', 'tag')
+  await expect(added.locator('.icon-tile b')).toHaveText('示')
+  await page.reload()
+  await expect(page.locator('#desktopGrid .tag-icon[data-name="示例站点"]')).toBeVisible()
+
+  await added.click({ button: 'right' })
+  await page.locator('#contextMenu').getByRole('button', { name: '移除图标' }).click()
+  await page.getByRole('dialog', { name: '移除标签图标？' }).getByRole('button', { name: '移除图标' }).click()
+  await expect(page.locator('#desktopGrid .tag-icon[data-name="示例站点"]')).toHaveCount(0)
+})
+
+test('搜索淡化不匹配图标，Ctrl K 聚焦并回车启动首个匹配', async ({ page }) => {
+  await page.goto('/')
+  const search = page.getByRole('searchbox', { name: '搜索应用' })
+  // 等异步路由挂载完 AppShell 的快捷键监听后再发送按键。
+  await expect(search).toBeVisible()
+  await page.keyboard.press('Control+k')
+  await expect(search).toBeFocused()
+  await search.fill('JSON')
+  await expect(page.getByRole('button', { name: 'JSON 格式化', exact: true })).toHaveCSS('opacity', '1')
+  await expect(page.getByRole('button', { name: '灵感便签', exact: true })).toHaveCSS('opacity', '0.22')
+  await search.press('Enter')
+  await expect(page.getByRole('dialog', { name: 'JSON 格式化' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await search.press('Escape')
+  await expect(page.getByRole('button', { name: '灵感便签', exact: true })).toHaveCSS('opacity', '1')
+})
+
+test('拖动图标重排顺序并在刷新后保持', async ({ page }) => {
+  await page.goto('/')
+  const first = page.getByRole('button', { name: 'JSON 格式化', exact: true })
+  const target = page.getByRole('button', { name: '时间戳转换', exact: true })
+  await first.dragTo(target)
+  await expect(page.getByRole('status')).toContainText('桌面布局已调整')
+  const reordered = await page.locator('#desktopGrid .desk-icon').evaluateAll((els) =>
+    els.map((el) => el.getAttribute('data-name') ?? ''),
+  )
+  expect(reordered.indexOf('JSON 格式化')).toBeGreaterThan(reordered.indexOf('Base64 转图片'))
+  await page.reload()
+  await expect(page.locator('#desktopGrid .desk-icon .icon-label')).toHaveText(reordered)
+})
+
+test('右键菜单、整理桌面与壁纸主题按原型工作', async ({ page }) => {
+  await page.goto('/')
+  const icon = page.getByRole('button', { name: '星夜漫游', exact: true })
+  await icon.click({ button: 'right' })
+  const menu = page.locator('#contextMenu')
+  await expect(menu).toBeVisible()
+  await expect(menu.getByRole('button')).toHaveText([
+    '打开',
+    '固定到桌面',
+    '整理方式',
+    '新增应用',
+  ])
+  await menu.getByRole('button', { name: '固定到桌面' }).click()
+  await expect(page.getByRole('status')).toContainText('桌面快捷方式已固定')
+
+  await page.getByRole('button', { name: '桌面设置' }).click()
+  const settings = page.locator('#settingsPanel')
+  await expect(settings).toBeVisible()
+  await expect(settings.getByRole('button', { name: '暮色山湖' })).toHaveClass(/active/)
+  await settings.getByRole('button', { name: '清晨薄雾' }).click()
+  await expect(page.locator('#wallpaper')).toHaveCSS('filter', /hue-rotate\(24deg\)/)
+  await page.reload()
+  await expect(page.locator('#wallpaper')).toHaveCSS('filter', /hue-rotate\(24deg\)/)
+
+  await page.locator('#organizeBtn').click()
+  await expect(page.locator('#organizeBtn')).toHaveText('完成整理')
+  await expect(page.locator('.desk-icon .icon-remove')).toHaveCount(20)
+  const remove = page.locator('.icon-remove').first()
+  // 减号保持小尺寸，点击区仍有 28px，并锚在图标右上角。
+  await expect(remove).toHaveCSS('width', '28px')
+  expect(await remove.evaluate((button) => getComputedStyle(button, '::after').height)).toBe('2px')
+  const inCorner = await remove.evaluate((button) => {
+    const tile = button.closest('.icon-tile')!.getBoundingClientRect()
+    const rect = button.getBoundingClientRect()
+    const x = rect.left + rect.width / 2
+    const y = rect.top + rect.height / 2
+    return x > tile.left + tile.width / 2 && x <= tile.right &&
+      y >= tile.top && y < tile.top + tile.height / 2
+  })
+  expect(inCorner).toBe(true)
+  await page.locator('#organizeBtn').click()
+  await expect(page.locator('#organizeBtn')).toHaveText('整理桌面')
+})
+
+test('单击打开应用，双击进入编辑面板而不启动应用', async ({ page }) => {
+  await page.goto('/')
+  const icon = page.getByRole('button', { name: 'JSON 格式化', exact: true })
+  await icon.click()
+  await expect(page.getByRole('dialog', { name: 'JSON 格式化' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  await icon.dblclick()
+  await expect(page.getByRole('dialog', { name: '自定义图标' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '编辑应用图标' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'JSON 格式化' })).toHaveCount(0)
+  await expect(page.locator('.app-row.current')).toContainText('JSON 格式化')
+  await page.getByRole('button', { name: '关闭' }).click()
+
+  const tag = page.getByRole('button', { name: 'GitHub', exact: true })
+  await tag.dblclick()
+  await expect(page.getByRole('dialog', { name: '自定义图标' })).toBeVisible()
+  await expect(page.locator('#tagName')).toHaveValue('GitHub')
+})
+
+test('桌面空白区域右击弹出菜单，首项为新增应用', async ({ page }) => {
+  await page.goto('/')
+  await page.locator('#desktop').click({ button: 'right', position: { x: 20, y: 130 } })
+  const menu = page.locator('#contextMenu')
+  await expect(menu).toBeVisible()
+  await expect(menu.getByRole('button').first()).toHaveText('新增应用')
+  await menu.getByRole('button', { name: '新增应用', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: '自定义图标' })).toBeVisible()
+})
+
+test('整理桌面时图标右上角出现删除按钮，可移除工具与标签', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('.icon-remove')).toHaveCount(0)
+  await page.locator('#organizeBtn').click()
+  await expect(page.locator('.desk-icon .icon-remove')).toHaveCount(20)
+
+  const json = page.getByRole('button', { name: 'JSON 格式化', exact: true })
+  await json.locator('.icon-remove').click()
+  await page.getByRole('dialog', { name: '从桌面移除？' }).getByRole('button', { name: '确认移除' }).click()
+  await expect(page.locator('#desktopGrid [data-name="JSON 格式化"]')).toHaveCount(0)
+  await expect(page.locator('.desk-icon .icon-remove')).toHaveCount(19)
+
+  const github = page.getByRole('button', { name: 'GitHub', exact: true })
+  await github.locator('.icon-remove').click()
+  await page.getByRole('dialog', { name: '移除标签图标？' }).getByRole('button', { name: '移除图标' }).click()
+  await expect(page.locator('#desktopGrid [data-name="GitHub"]')).toHaveCount(0)
+})
+
+test('Dock 进入应用中心，搜索、详情抽屉与返回桌面', async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem('miledock.web.demo', 'guest'))
+  await page.goto('/')
+  await page.getByRole('button', { name: '我的应用', exact: true }).click()
+  await expect(page).toHaveURL(/#\/appcenter$/)
+  await expect(page.getByRole('heading', { name: '把灵感，变成自己的小应用。' })).toBeVisible()
+  await expect(page.locator('#totalCount')).toContainText('6')
+  await expect(page.locator('.app-card')).toHaveCount(6)
+
+  await page.locator('#searchInput').fill('知识库')
+  await expect(page.locator('.app-card')).toHaveCount(1)
+  await page.locator('.app-card').first().click()
+  await expect(page.getByRole('dialog', { name: '知识库助手' })).toBeVisible()
+  await expect(page.locator('#detailName')).toHaveText('知识库助手')
+  await page.locator('.drawer-back').click()
+  await expect(page.locator('#detailDrawer')).toBeHidden()
+
+  await page.locator('.brand-home').click()
+  await expect(page).toHaveURL(/#\/home$/)
+  await expect(page.locator('#desktopGrid')).toBeVisible()
+})
+
+test('应用中心登录后创建应用并更新统计', async ({ page }) => {
+  const { username, password } = await stubAuth(page)
+
+  await page.goto('/#/appcenter')
+  await expect(page).toHaveURL(/#\/home$/)
+  const login = page.getByRole('dialog', { name: '登录 MileDock' })
+  await login.getByLabel('账号', { exact: true }).fill(username)
+  await login.getByLabel('密码', { exact: true }).fill(password)
+  await login.getByRole('button', { name: '账密登录', exact: true }).click()
+  await expect(page).toHaveURL(/#\/appcenter$/)
+  await expect(page.locator('#topLoginBtn')).toHaveCount(0)
+
+  await page.locator('#createBtn').click()
+  await expect(page.getByRole('dialog', { name: '创建应用' })).toBeVisible()
+  await page.locator('#appName').fill('我的学习搭子')
+  await page.locator('#appDesc').fill('整理课程笔记')
+  await page.locator('#confirmCreate').click()
+  await expect(page.locator('#totalCount')).toContainText('7')
+  await expect(page.locator('.app-card').first()).toContainText('我的学习搭子')
+
+  await page.getByRole('navigation', { name: '应用中心菜单' }).getByRole('button', { name: '账号与安全' }).click()
+  await page.getByRole('button', { name: '退出登录', exact: true }).click()
+  await page.getByRole('dialog', { name: '退出登录？' }).getByRole('button', { name: '退出登录', exact: true }).click()
+  await expect(page).toHaveURL(/#\/home$/)
+  await expect(page.locator('.app-center-page')).toHaveCount(0)
+})

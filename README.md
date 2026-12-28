@@ -97,13 +97,15 @@ mvn -pl miledock-server spring-boot:run
 docker compose -f deploy/docker-compose.yml --profile app up -d --build server
 ```
 
-前端 `mileweb/` 为纯静态站点，随 `web` 服务一起启动，访问 http://localhost:8081；Nginx 将 `/client-api/`、`/admin-api/`、`/open-api/` 和文档路径反向代理到后端 `server:8080`，单条 Compose 命令即可同时拉起前后端。仅需后端容器时仍可只启动 `server`。当前 `mileweb/js/api.js` 使用浏览器本地 Mock 数据；接入真实后端时按其 README 替换 `request()`，并使用请求头 `miledock-token`（不加 Bearer）。
+前端 `mileweb/` 使用 Vue 和 Vite。在 `mileweb/` 执行 `npm ci` 和 `npm run dev`，默认由 Vite 将 `/clientApi/` 代理到 `http://localhost:8080`。本地后端地址变更时可设置 `MILEDOCK_API`。使用 Compose 的 `web` 服务前，先在 `mileweb/` 执行 `npm run build` 生成 `dist/`，再启动 `web` 并访问 http://localhost:8081。
+
+前端使用统一认证中心的密码登录、身份查询、续签和退出接口。登录使用已开通的账号，游客仍使用本地会话。应用中心的个人应用与桌面标签目前保存在浏览器，认证应用管理接口由具备权限的管理端使用。
 
 ### 3. 登录调试
 
 启用 `dev` 或 `local` 配置即可查看接口文档。若页面能打开但接口列表为空，先检查 `/v3/api-docs` 是否返回 OpenAPI JSON，并核对启动时启用的配置。
 
-访问 [Knife4j](http://localhost:8080/doc.html)，在默认文档中调用 POST /client-api/auth/login，JSON 字段为 username 和 password，可选 appCode，省略时使用内置应用 MILEDOCK。复制返回的 data.token，在全局参数或授权框设置请求头 `miledock-token`，值直接填令牌，不加 Bearer。调用 GET /client-api/auth/getUserInfo 和 GET /admin-api/system/user/page 测试授权。超级管理员可通过应用管理接口登记后续应用。退出调用 POST /client-api/auth/logout。生产关闭文档与静态资源。
+访问 [Knife4j](http://localhost:8080/doc.html)，在默认文档中调用 POST /clientApi/auth/login，JSON 字段为 username 和 password，可选 appCode，省略时使用内置应用 MILEDOCK。复制返回的 data.token，在全局参数或授权框设置请求头 `miledock-token`，值直接填令牌，不加 Bearer。调用 GET /clientApi/auth/getUserInfo 和 GET /admin-api/system/user/page 测试授权。超级管理员可通过应用管理接口登记后续应用。退出调用 POST /clientApi/auth/logout。生产关闭文档与静态资源。
 
 - [OpenAPI JSON](http://localhost:8080/v3/api-docs)
 - [系统管理接口和权限](docs/rbac.md#接口清单) · [Auth 应用管理接口](docs/auth-architecture.md#管理接口)

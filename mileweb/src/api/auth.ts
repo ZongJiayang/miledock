@@ -1,0 +1,106 @@
+import { getToken } from './storage'
+
+/**
+ * 后端 client-api 客户端。所有接口返回统一信封 { code, msg, data }，code 为零表示成功。
+ * 开发环境经 Vite 代理把 /clientApi 转发到后端，避免跨域；生产环境需由网关做同样的转发，
+ * 或通过 VITE_API_BASE 指定完整地址。
+ */
+interface ApiResponse<T> {
+  code: number
+  msg: string
+  data: T
+}
+
+/** 业务错误同时保留 HTTP 状态码与后端业务码，便于界面按码区分处理。 */
+export class ApiError extends Error {
+  readonly code: number
+  readonly status: number
+
+  constructor(code: number, message: string, status: number) {
+    super(message)
+    this.name = 'ApiError'
+    this.code = code
+    this.status = status
+  }
+}
+
+/** 未登录或登录失效时的业务码，调用方据此清理本地会话。 */
+export const UNAUTHORIZED = 401
+
+const BASE = (import.meta.env.VITE_API_BASE ?? '').replace(/\/+$/, '') + '/clientApi'
+
+interface RequestOptions {
+  path: string
+  method?: 'GET' | 'POST'
+  body?: unknown
+  query?: Record<string, string | number>
+}
+
+export async function request<T>({
+  path,
+  method = 'GET',
+  body,
+  query,
+}: RequestOptions): Promise<T> {
+  const url = new URL(BASE + path, location.origin)
+  for (const [key, value] of Object.entries(query ?? {})) url.searchParams.set(key, String(value))
+  const token = getToken()
+  const response = await fetch(url, {
+    method,
+    headers: {
+      accept: '*/*',
+      ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+      ...(token ? { 'miledock-token': token } : {}),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  // 非 2xx 时后端同样返回 JSON 信封，解析出业务码与提示；解析失败再退回 HTTP 状态码。
+  const payload = (await response.json().catch(() => null)) as ApiResponse<T> | null
+  if (!response.ok || !payload || payload.code !== 0) {
+    throw new ApiError(
+      payload?.code ?? response.status,
+      payload?.msg || `请求失败（HTTP ${response.status}）`,
+      response.status,
+    )
+  }
+  return payload.data
+}
+
+// ---------- 认证中心 ----------
+
+export interface LoginResult {
+  token: string
+  expiresIn: number
+  refreshToken: string
+  refreshExpiresIn: number
+}
+
+export interface UserInfo {
+  accountId: number
+  accountSubjectId: number
+  subjectSource: string
+  subjectScope: string
+  subjectType: string
+  subjectId: string
+}
+
+/** 登录用户名规则与统一登录请求的校验规则保持一致。 */
+export const USERNAME_PATTERN = /^[a-zA-Z0-9_.-]{3,64}$/
+export const PASSWORD_MAX = 128
+
+export const authApi = {
+  login: (username: string, password: string) =>
+    request<LoginResult>({
+      method: 'POST',
+      path: '/auth/login',
+      body: { username, password, policyCode: 'PASSWORD' },
+    }),
+  refresh: (refreshToken: string) =>
+    request<LoginResult>({
+      method: 'POST',
+      path: '/auth/refresh',
+      body: { refreshToken },
+    }),
+  logout: () => request<boolean>({ method: 'POST', path: '/auth/logout' }),
+  userInfo: () => request<UserInfo>({ path: '/auth/getUserInfo' }),
+}

@@ -1,0 +1,183 @@
+import { expect, test, type Page } from '@playwright/test'
+
+/** 应用中心布局用例使用独立的已登录游客会话，不请求后端。 */
+async function useGuestSession(page: Page) {
+  await page.addInitScript(() => sessionStorage.setItem('miledock.web.demo', 'guest'))
+}
+
+test('应用中心各菜单正文等宽，短视口仅滚动内部区域', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 620 })
+  await useGuestSession(page)
+  await page.goto('/#/appcenter')
+  const center = page.locator('.app-center-page')
+  const menu = center.getByRole('navigation', { name: '应用中心菜单' })
+  const scroll = center.getByRole('main')
+  const heading = scroll.getByRole('heading', { level: 1 })
+  const panel = scroll.locator('.apps-panel, .settings-panel-card')
+  const initial = await panel.boundingBox()
+  expect(initial).not.toBeNull()
+
+  await center.getByRole('button', { name: '列表视图' }).click()
+  await expect(center.getByRole('button', { name: '列表视图' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await scroll.hover()
+  await page.mouse.wheel(0, 800)
+  await expect.poll(() => scroll.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
+  await expect(center.getByRole('banner')).toBeInViewport()
+  await expect(menu).toBeInViewport()
+  expect(
+    await center.evaluate((element) => [
+      element.scrollTop,
+      element.scrollHeight - element.clientHeight,
+      document.documentElement.scrollHeight - window.innerHeight,
+    ]),
+  ).toEqual([0, 0, 0])
+
+  for (const label of ['发现灵感', '账号与安全', '偏好设置', '我的应用']) {
+    await menu.getByRole('button', { name: label }).click()
+    await expect(heading).toBeVisible()
+    await expect(menu.getByRole('button', { name: label })).toHaveAttribute('aria-current', 'page')
+    const next = await panel.boundingBox()
+    expect(next?.x).toBe(initial?.x)
+    expect(next?.width).toBe(initial?.width)
+    expect(await scroll.evaluate((element) => element.scrollTop)).toBe(0)
+  }
+})
+
+test('窄屏保留应用中心菜单，详情支持键盘开关并还原焦点', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 640 })
+  await useGuestSession(page)
+  await page.goto('/#/appcenter')
+  const center = page.locator('.app-center-page')
+  const menu = center.getByRole('navigation', { name: '应用中心菜单' })
+  await menu.getByRole('button', { name: '偏好设置' }).click()
+  await expect(center.getByRole('heading', { level: 1 })).toHaveText('偏好设置')
+  await menu.getByRole('button', { name: '我的应用' }).click()
+
+  const app = center.getByRole('button', { name: '知识库助手' })
+  await app.focus()
+  await page.keyboard.press('Enter')
+  const detail = center.getByRole('dialog', { name: '知识库助手' })
+  await expect(detail).toBeVisible()
+  await detail.getByRole('button', { name: '文件' }).first().click()
+  await expect(detail.getByRole('heading', { name: '资料与文件' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(detail).toBeHidden()
+  await expect(app).toBeFocused()
+
+  expect(
+    await center.evaluate((element) => [
+      element.scrollWidth - element.clientWidth,
+      element.scrollHeight - element.clientHeight,
+    ]),
+  ).toEqual([0, 0])
+})
+
+test('桌面搜索建议位于图标上方，游客登录后继续前往发现灵感', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/#/home')
+  await page.getByRole('searchbox', { name: '搜索应用' }).focus()
+  const suggestion = page.locator('#suggest .sug').first()
+  await expect(suggestion).toBeVisible()
+  // 真实命中测试可捕获较低层叠背景下被桌面图标拦截的点击。
+  await suggestion.click({ trial: true })
+  await page.keyboard.press('ArrowDown')
+  await expect(suggestion).toHaveClass(/\bact\b/)
+  await page.keyboard.press('Escape')
+  await expect(suggestion).toBeHidden()
+
+  await page.locator('.dock').getByRole('button', { name: '发现灵感' }).click()
+  const login = page.getByRole('dialog', { name: '登录 MileDock' })
+  await expect(login).toBeVisible()
+  await expect(page).toHaveURL(/#\/home$/)
+
+  await login.getByRole('tab', { name: '游客登录' }).click()
+  await login.getByRole('button', { name: '以游客身份登录' }).click()
+  await expect(page).toHaveURL(/#\/appcenter\?section=discover$/)
+  await expect(page.getByRole('heading', { name: '发现灵感', exact: true })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: '发现灵感', exact: true })).toBeVisible()
+})
+
+test('应用中心默认暗色毛玻璃，主题切换持久化并与详情抽屉一致', async ({ page }) => {
+  await useGuestSession(page)
+  await page.goto('/#/appcenter')
+  const center = page.locator('.app-center-page')
+  await expect(center).toHaveAttribute('data-glass', 'dark')
+  await expect(center.locator('.glass-wallpaper img')).toHaveJSProperty('complete', true)
+  await expect
+    .poll(() =>
+      center.locator('.glass-scrim').evaluate((el) => getComputedStyle(el).backdropFilter),
+    )
+    .toBe('blur(24px)')
+
+  await page.locator('#glassThemeBtn').click()
+  await expect(center).toHaveAttribute('data-glass', 'light')
+  await page.reload()
+  await expect(center).toHaveAttribute('data-glass', 'light')
+
+  await center.getByRole('button', { name: '知识库助手' }).click()
+  const drawer = center.locator('#detailDrawer')
+  await expect(drawer).toBeVisible()
+  expect(await drawer.evaluate((el) => getComputedStyle(el).backdropFilter)).toBe('blur(24px)')
+  expect(await drawer.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(
+    'rgba(255, 255, 255, 0.68)',
+  )
+  await page.keyboard.press('Escape')
+  await expect(drawer).toBeHidden()
+})
+
+test('旧工具集和工作台地址回到桌面，应用中心仍可从 Dock 打开', async ({ page }) => {
+  await useGuestSession(page)
+  for (const route of ['/explore', '/studio']) {
+    await page.goto('/#' + route)
+    await expect(page).toHaveURL(/#\/home$/)
+    await expect(page.locator('#desktopGrid')).toBeVisible()
+  }
+
+  await page.locator('.dock').getByRole('button', { name: '我的应用' }).click()
+  await expect(page).toHaveURL(/#\/appcenter$/)
+  await expect(page.getByRole('heading', { name: '我的应用', exact: true })).toBeVisible()
+})
+
+test('未登录时 Dock 和普通导航均保留当前页面，直达偏好设置也受保护', async ({ page }) => {
+  await page.goto('/#/home')
+  const login = page.getByRole('dialog', { name: '登录 MileDock' })
+  await page.locator('.dock').getByRole('button', { name: '我的应用' }).click()
+  await expect(login).toBeVisible()
+  await expect(page).toHaveURL(/#\/home$/)
+  await expect(page.locator('.app-center-page')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(login).toBeHidden()
+
+  await page.goto('/#/fav')
+  await page
+    .getByRole('navigation', { name: '主导航' })
+    .getByRole('button', { name: '应用中心' })
+    .click()
+  await expect(login).toBeVisible()
+  await expect(page).toHaveURL(/#\/fav$/)
+
+  await page.goto('about:blank')
+  await page.goto('/#/appcenter?section=preferences')
+  await expect(page).toHaveURL(/#\/home$/)
+  await expect(login).toBeVisible()
+  await expect(page.locator('.app-center-page')).toHaveCount(0)
+})
+
+test('账密会话失效后直接访问应用中心会回到桌面', async ({ page }) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem('miledock.web.demo', 'account')
+    sessionStorage.setItem('miledock.web.token', 'expired-session')
+  })
+  await page.route('**/clientApi/auth/getUserInfo', (route) =>
+    route.fulfill({ json: { code: 401, msg: '未登录', data: null } }),
+  )
+
+  await page.goto('/#/appcenter')
+  await expect(page).toHaveURL(/#\/home$/)
+  await expect(page.getByRole('dialog', { name: '登录 MileDock' })).toBeVisible()
+  await expect(page.locator('.app-center-page')).toHaveCount(0)
+})

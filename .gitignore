@@ -7,3 +7,7 @@ target/
 .env.*
 !.env.example
 application-local.yml
+
+# MileDock 前端依赖与生产构建产物
+/mileweb/node_modules/
+/mileweb/dist/
