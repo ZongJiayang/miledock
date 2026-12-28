@@ -23,7 +23,7 @@
     <select id="policyAllows" resultType="boolean">
         SELECT EXISTS (SELECT 1 FROM auth_login_policy
             WHERE id = #{id} AND status = 'ENABLED' AND NOT deleted
-              AND identity_types @> jsonb_build_array(CAST(#{type} AS text)))
+              AND identity_type = #{type})
     </select>
 
     <select id="findSubjects" resultType="com.miledock.module.auth.dal.dataobject.LoginIdentitySubjectDO">

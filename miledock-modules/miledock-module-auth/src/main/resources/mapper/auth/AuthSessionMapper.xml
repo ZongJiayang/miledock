@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.miledock.module.auth.dal.mapper.AuthSessionMapper">
+    <insert id="insertSession">
+        INSERT INTO auth_session (account_id, app_id, account_subject_id, policy_id, session_id,
+            status, account_version, subject_version, app_version,
+            access_token_expire_at, refresh_token_expire_at, creator, updater)
+        VALUES (#{session.accountId}, #{session.appId}, #{session.accountSubjectId}, #{session.policyId},
+            #{session.sessionId}, 'ACTIVE', #{session.accountVersion}, #{session.subjectVersion},
+            #{session.appVersion}, #{session.accessTokenExpireAt}, #{session.refreshTokenExpireAt},
+            #{session.accountId}, #{session.accountId})
+    </insert>
+
+    <update id="revokeSession">
+        UPDATE auth_session
+        SET status = 'REVOKED', revoked_at = now(), revoke_reason = #{reason},
+            updater = #{actor}, update_time = now()
+        WHERE session_id = #{sessionId} AND status = 'ACTIVE' AND NOT deleted
+    </update>
+
+    <update id="revokeAccountSessions">
+        UPDATE auth_session
+        SET status = 'REVOKED', revoked_at = now(), revoke_reason = #{reason},
+            updater = #{actor}, update_time = now()
+        WHERE account_id = #{accountId} AND status = 'ACTIVE' AND NOT deleted
+    </update>
+
+    <update id="updateActiveTime">
+        UPDATE auth_session SET last_active_at = now()
+        WHERE session_id = #{sessionId} AND status = 'ACTIVE' AND NOT deleted
+    </update>
+
+    <insert id="insertLoginLog">
+        INSERT INTO auth_login_log (account_id, app_id, policy_id, account_subject_id,
+            identity_type, identity_value, auth_type, result, reason_code, reason_message,
+            client_ip, user_agent, trace_id, occurred_at, creator, updater)
+        VALUES (#{entry.accountId}, #{entry.appId}, #{entry.policyId}, #{entry.accountSubjectId},
+            #{entry.identityType}, #{entry.identityValue}, #{entry.authType}, #{entry.result},
+            #{entry.reasonCode}, #{entry.reasonMessage}, #{entry.clientIp}, #{entry.userAgent},
+            #{entry.traceId}, #{entry.occurredAt}, #{entry.accountId}, #{entry.accountId})
+    </insert>
+</mapper>

@@ -16,4 +16,6 @@ public interface AppMapper extends BaseMapperX<AppDO> {
                       @Param("description") String description, @Param("actor") Long actor);
 
     void updateStatus(@Param("id") long id, @Param("status") CommonStatusEnum status, @Param("actor") Long actor);
+
+    void revokeSessions(@Param("appId") long appId, @Param("actor") Long actor);
 }
