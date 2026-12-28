@@ -101,6 +101,8 @@ docker compose -f deploy/docker-compose.yml --profile app up -d --build server
 
 ### 3. 登录调试
 
+启用 `dev` 或 `local` 配置即可查看接口文档。若页面能打开但接口列表为空，先检查 `/v3/api-docs` 是否返回 OpenAPI JSON，并核对启动时启用的配置。
+
 访问 [Knife4j](http://localhost:8080/doc.html)，在默认文档中调用 POST /client-api/auth/login，JSON 字段为 username 和 password，可选 appCode，省略时使用内置应用 MILEDOCK。复制返回的 data.token，在全局参数或授权框设置请求头 `miledock-token`，值直接填令牌，不加 Bearer。调用 GET /client-api/auth/getUserInfo 和 GET /admin-api/system/user/page 测试授权。超级管理员可通过应用管理接口登记后续应用。退出调用 POST /client-api/auth/logout。生产关闭文档与静态资源。
 
 - [OpenAPI JSON](http://localhost:8080/v3/api-docs)

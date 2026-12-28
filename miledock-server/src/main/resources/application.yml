@@ -74,3 +74,17 @@ springdoc:
     enabled: false
 knife4j:
   enable: false
+
+---
+# IDEA 可仅启用 local。开发及本地运行共用接口文档开关，生产配置同时存在时保持关闭。
+spring:
+  config:
+    activate:
+      on-profile: "(dev | local) & !prod"
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+knife4j:
+  enable: true
