@@ -6,3 +6,4 @@ target/
 *.log
 .env.*
 !.env.example
+application-local.yml
