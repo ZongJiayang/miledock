@@ -42,10 +42,10 @@ public final class AuthAppRoutes {
 
     private static List<Route> defaultRoutes() {
         List<Route> routes = new ArrayList<>();
-        routes.add(new Route("MILEDOCK", PARSER.parse("/admin-api/auth/**")));
-        routes.add(new Route("MILEDOCK", PARSER.parse("/admin-api/system/**")));
-        routes.add(new Route("MILEDOCK", PARSER.parse("/client-api/auth/**")));
-        routes.add(new Route("MILEDOCK", PARSER.parse("/client-api/user/profile/**")));
+        routes.add(new Route("MILEDOCK", PARSER.parse("/adminApi/auth/**")));
+        routes.add(new Route("MILEDOCK", PARSER.parse("/adminApi/system/**")));
+        routes.add(new Route("MILEDOCK", PARSER.parse("/clientApi/auth/**")));
+        routes.add(new Route("MILEDOCK", PARSER.parse("/clientApi/user/profile/**")));
         return List.copyOf(routes);
     }
 

@@ -17,7 +17,7 @@ public class WebConfig implements WebMvcConfigurer {
         if (origins.length > 0)
             registry.addMapping("/**")
                     .allowedOrigins(origins)
-                    .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
+                    .allowedMethods("GET", "POST", "OPTIONS")
                     .exposedHeaders("X-Trace-Id");
     }
 }

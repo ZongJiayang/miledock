@@ -24,7 +24,7 @@ public class OpenApiConfig {
     }
 
     private GroupedOpenApi group(String name) {
-        return GroupedOpenApi.builder().group(name).pathsToMatch("/" + name + "-api/**").build();
+        return GroupedOpenApi.builder().group(name).pathsToMatch("/" + name + "Api/**").build();
     }
     */
 

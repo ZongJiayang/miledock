@@ -71,7 +71,7 @@ psql -h localhost -U miledock -d miledock -v ON_ERROR_STOP=1 -f sql/upgrade-auth
 | SPRING_PROFILES_ACTIVE | 本地 dev，生产 prod，测试 test |
 | CORS_ORIGINS | 允许的完整来源，多个用逗号分隔 |
 | SERVER_PORT、SESSION_TIMEOUT | 服务端口和会话秒数，默认 8080 和 86400 |
-| MILEDOCK_AUTH_VERIFY_SERVICE_TOKEN | 网关验票共享凭据；留空时 `/open-api/auth/verify-token` 一律拒绝，仅做密码登录可不配 |
+| MILEDOCK_AUTH_VERIFY_SERVICE_TOKEN | 网关验票共享凭据；留空时 `/open-api/auth/verifyToken` 一律拒绝，仅做密码登录可不配 |
 | MILEDOCK_AUTH_OTP_*、MILEDOCK_AUTH_LARK_*、MILEDOCK_AUTH_TUJI_* | 验证码与第三方登录的服务端凭据，按需配置，留空即不启用对应渠道 |
 
 上述可选变量都写成 `${...:}`，未设置时为空字符串，不会阻断启动；只有 `DB_URL`、`DB_USER`、`DB_PASSWORD`、`REDIS_HOST`、`REDIS_PASSWORD` 是必填。本地开发最简单的方式是在 `miledock-server/` 下放一个不被 Git 跟踪的 `application-local.yml`，并启动时指定 `--spring.profiles.active=dev,local`，把本机开发用的值写在里面；或在 IDEA 运行配置的 Environment variables 中填写。部署时在 `deploy/.env` 中填写，Compose 会透传至 server 容器。 secrets 不要写入仓库文件。
@@ -101,7 +101,7 @@ docker compose -f deploy/docker-compose.yml --profile app up -d --build server
 
 ### 3. 登录调试
 
-访问 [Knife4j](http://localhost:8080/doc.html)，在默认文档中调用 POST /client-api/auth/login，JSON 字段为 username 和 password，可选 appCode，省略时使用内置应用 MILEDOCK。复制返回的 data.token，在全局参数或授权框设置请求头 `miledock-token`，值直接填令牌，不加 Bearer。调用 GET /client-api/auth/get-user-info 和 GET /admin-api/system/user/page 测试授权。超级管理员可通过应用管理接口登记后续应用。退出调用 POST /client-api/auth/logout。生产关闭文档与静态资源。
+访问 [Knife4j](http://localhost:8080/doc.html)，在默认文档中调用 POST /client-api/auth/login，JSON 字段为 username 和 password，可选 appCode，省略时使用内置应用 MILEDOCK。复制返回的 data.token，在全局参数或授权框设置请求头 `miledock-token`，值直接填令牌，不加 Bearer。调用 GET /client-api/auth/getUserInfo 和 GET /admin-api/system/user/page 测试授权。超级管理员可通过应用管理接口登记后续应用。退出调用 POST /client-api/auth/logout。生产关闭文档与静态资源。
 
 - [OpenAPI JSON](http://localhost:8080/v3/api-docs)
 - [系统管理接口和权限](docs/rbac.md#接口清单) · [Auth 应用管理接口](docs/auth-architecture.md#管理接口)

@@ -40,6 +40,11 @@
 
 ## 五、接口与权限规范
 
+- 仅允许使用 `GET`、`POST` 两种请求方法：查询用 `@GetMapping`，新增、修改、启停、删除等写操作统一用 `@PostMapping`；禁止 `@PutMapping`、`@DeleteMapping`、`@PatchMapping` 及其他 HTTP 方法，CORS 白名单同步只放开 `GET`、`POST`、`OPTIONS`。
+- 接口路径禁止使用 `{}` 路径变量与 `@PathVariable`，资源标识统一通过请求对象或查询参数传递。
+- 接口地址（含类级 `@RequestMapping` 与方法级路径）只允许小驼峰格式，如 `/admin-api/auth/app/updateStatus`，禁止连字符、下划线等命名（如 `update-status`）；路径前缀中的 `admin-api`、`client-api`、`open-api` 与已有公开路径保持兼容约定。
+- 除文件上传等特殊接口及无参接口外，`POST` 请求参数必须封装为单个 ReqVO 对象，使用 `@RequestBody @Valid` 接收，禁止拆成多个零散参数。
+- `GET` 请求参数超过 3 个时必须封装为单个查询对象（如 `XxxQueryReqVO`）接收；不超过 3 个时可使用 `@RequestParam` 或直接绑定查询对象。
 - 使用现有 MVC、OpenAPI、Sa-Token 及 CommonResult 体系。
 - 管理端接口使用 `@SaCheckPermission`，高风险操作同时使用 `@SaCheckRole`，用户端受保护接口使用 `@SaCheckLogin`。
 - 权限标识由所属模块的 `constant.permission` 包管理，格式为 `模块:资源:操作`。

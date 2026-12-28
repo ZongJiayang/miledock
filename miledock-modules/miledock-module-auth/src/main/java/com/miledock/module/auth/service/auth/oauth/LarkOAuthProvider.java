@@ -23,9 +23,9 @@ import java.util.Map;
 @Component
 @RequiredArgsConstructor
 public class LarkOAuthProvider implements OAuthProvider {
-    private static final String AUTHORIZE = "https://accounts.feishu.cn/open-apis/authen/v1/authorize";
-    private static final String TOKEN = "https://open.feishu.cn/open-apis/authen/v2/oauth/token";
-    private static final String USER_INFO = "https://open.feishu.cn/open-apis/authen/v1/user_info";
+    private static final String AUTHORIZE = "https://accounts.feishu.cn/openApis/authen/v1/authorize";
+    private static final String TOKEN = "https://open.feishu.cn/openApis/authen/v2/oauth/token";
+    private static final String USER_INFO = "https://open.feishu.cn/openApis/authen/v1/user_info";
     private final LoginChannelHttp http;
     private final LoginChannelProperties properties;
 

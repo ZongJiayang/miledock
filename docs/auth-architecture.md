@@ -16,9 +16,9 @@
 | 方法和路径 | 请求 | 返回 |
 |---|---|---|
 | `POST /client-api/auth/login` | JSON 传策略所需的字段。可选 `appCode` 和 `policyCode` 默认取 `system` 和 `password`。 | `token`、`expiresIn`、`refreshToken` 和 `refreshExpiresIn`，有效期单位为秒。 |
-| `POST /client-api/auth/login/challenge` | JSON 传 `policyCode` 和可选 `appCode`。验证码还需要 `identityType` 和 `identifier`。 | 五分钟有效的 `challengeId`。第三方登录另返回 `state` 和 `authorizationUrl`。 |
+| `POST /client-api/auth/loginChallenge` | JSON 传 `policyCode` 和可选 `appCode`。验证码还需要 `identityType` 和 `identifier`。 | 五分钟有效的 `challengeId`。第三方登录另返回 `state` 和 `authorizationUrl`。 |
 | `POST /client-api/auth/refresh` | JSON 传 `refreshToken` 和登录使用的 `appCode`，省略编码时使用 `system`。 | 新访问令牌和一次性刷新令牌及各自有效期，响应结构与登录一致。 |
-| `POST /open-api/auth/verify-token` | 请求头 `miledock-token` 传待验的访问令牌，`miledock-service-token` 传网关凭据。JSON 传由网关路由确定的 `appCode`。 | 目标应用、账号主键、账号身份关联主键及业务身份的来源、范围、类型和主键。 |
+| `POST /open-api/auth/verifyToken` | 请求头 `miledock-token` 传待验的访问令牌，`miledock-service-token` 传网关凭据。JSON 传由网关路由确定的 `appCode`。 | 目标应用、账号主键、账号身份关联主键及业务身份的来源、范围、类型和主键。 |
 
 执行建表脚本后，内置 `system` 应用拥有以下策略。登录服务读取应用配置并选择策略，统一模板依次校验必填参数、验证凭据、匹配已有身份并签发令牌。同一标识匹配多个有效身份时拒绝登录。关闭身份、更新密码、冻结账号或停用应用都会使相关令牌失效。
 
@@ -91,10 +91,10 @@ Auth 使用 `auth_app` 表，应用登记与用户账号复用同一个 PostgreS
 | `GET /admin-api/auth/app/page` | 查询应用列表 | `auth:app:query` |
 | `GET /admin-api/auth/app/get` | 查询应用详情 | `auth:app:query` |
 | `POST /admin-api/auth/app/create` | 注册应用 | `auth:app:create` |
-| `PUT /admin-api/auth/app/update` | 修改名称和说明 | `auth:app:update` |
-| `PUT /admin-api/auth/app/update-status` | 启用或停用已登记应用 | `auth:app:update-status` |
-| `GET /admin-api/auth/app/login-policies?appId={id}` | 查询应用登录策略 | `auth:app:query` |
-| `PUT /admin-api/auth/app/login-policy` | 按应用内策略编码新增或修改登录策略 | `auth:app:update-login-policy` |
+| `POST /admin-api/auth/app/update` | 修改名称和说明 | `auth:app:update` |
+| `POST /admin-api/auth/app/updateStatus` | 启用或停用已登记应用 | `auth:app:update-status` |
+| `GET /admin-api/auth/app/loginPolicies?appId={id}` | 查询应用登录策略 | `auth:app:query` |
+| `POST /admin-api/auth/app/loginPolicy` | 按应用内策略编码新增或修改登录策略 | `auth:app:update-login-policy` |
 
 按策略选择认证方式和登录标识。`PASSWORD` 使用 `USERNAME`，`OTP` 可选 `EMAIL`、`PHONE` 或两者，`LARK` 和 `TUJI` 使用 `OPEN_ID`。策略中的 `subjectSource`、`subjectScope` 和 `subjectType` 必须匹配应用接入时登记的身份范围。渠道凭据仍由环境变量提供。
 

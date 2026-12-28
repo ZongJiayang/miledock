@@ -21,7 +21,7 @@ import java.util.List;
 
 /** 应用登记管理接口。 */
 @RestController
-@RequestMapping("/admin-api/auth/app")
+@RequestMapping("/adminApi/auth/app")
 @Tag(name = "认证应用管理")
 @RequiredArgsConstructor
 public class AppController {
@@ -49,7 +49,7 @@ public class AppController {
         return success(apps.create(request));
     }
 
-    @PutMapping("/update")
+    @PostMapping("/update")
     @Operation(summary = "修改应用资料")
     @SaCheckRole(RoleCodes.SUPER_ADMIN)
     @SaCheckPermission(AppPermissions.UPDATE)
@@ -58,7 +58,7 @@ public class AppController {
         return success(true);
     }
 
-    @PutMapping("/update-status")
+    @PostMapping("/updateStatus")
     @Operation(summary = "启用或停用应用")
     @SaCheckRole(RoleCodes.SUPER_ADMIN)
     @SaCheckPermission(AppPermissions.UPDATE_STATUS)
@@ -67,14 +67,14 @@ public class AppController {
         return success(true);
     }
 
-    @GetMapping("/login-policies")
+    @GetMapping("/loginPolicies")
     @Operation(summary = "查询应用登录策略")
     @SaCheckPermission(AppPermissions.QUERY)
     public CommonResult<List<AppLoginPolicyRespVO>> listLoginPolicies(@RequestParam long appId) {
         return success(apps.listLoginPolicies(appId));
     }
 
-    @PutMapping("/login-policy")
+    @PostMapping("/loginPolicy")
     @Operation(summary = "保存应用登录策略")
     @SaCheckRole(RoleCodes.SUPER_ADMIN)
     @SaCheckPermission(AppPermissions.UPDATE_LOGIN_POLICY)

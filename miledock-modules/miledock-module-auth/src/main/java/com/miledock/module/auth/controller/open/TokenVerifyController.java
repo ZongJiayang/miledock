@@ -22,14 +22,14 @@ import org.springframework.web.bind.annotation.RestController;
 
 /** 面向受信网关的访问令牌验票接口。 */
 @RestController
-@RequestMapping("/open-api/auth")
+@RequestMapping("/openApi/auth")
 @Tag(name = "认证开放接口")
 @RequiredArgsConstructor
 public class TokenVerifyController {
     private final TokenVerificationAccess access;
     private final AppSessionService sessions;
 
-    @PostMapping("/verify-token")
+    @PostMapping("/verifyToken")
     @Operation(summary = "验证访问令牌及目标应用")
     public ResponseEntity<CommonResult<TokenVerifyRespVO>> verifyToken(
             @RequestHeader(value = SERVICE_TOKEN_HEADER, required = false) String serviceToken,

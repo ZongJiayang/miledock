@@ -55,7 +55,7 @@ flowchart LR
 
 ## 操作审计
 
-管理端 POST、PUT、DELETE、PATCH 自动审计，普通 GET 跳过。个人资料与个人密码变更显式开启。登录走独立日志。@OperationLog 可覆盖 `enabled`、`module`、`action`，默认名称来自 @Tag 和 @Operation，缺失时取 Controller 类名和方法名。
+管理端 POST 自动审计，普通 GET 跳过。个人资料与个人密码变更显式开启。登录走独立日志。@OperationLog 可覆盖 `enabled`、`module`、`action`，默认名称来自 @Tag 和 @Operation，缺失时取 Controller 类名和方法名。
 
 请求摘要保留 HTTP 方法、匹配路由模板和白名单内通过绑定的正数编号。可用 `recordRequest = false` 停用。开启 `recordResponse` 时只附加业务码或 HTTP 状态。来源地址取 Servlet 对端地址，应用不读取客户端转发头，代理部署需要由可信前端统一处理。审计保留追踪号并按数据库长度限制截断字段。
 
@@ -71,53 +71,53 @@ flowchart LR
 
 ## 接口清单
 
-分页参数通过查询字符串传递，GET/DELETE 的编号同样使用查询参数。其余请求对象传 JSON。先登录获取 token，调用 get-permission-info 和 get-menu-tree。管理员通过 simple-list 和 menu/tree 获取编号，再依次调用 assign-role-menu、assign-user-role。修改后继续使用原 token 验证。
+分页参数通过查询字符串传递，编号同样使用查询参数。其余请求对象传 JSON。先登录获取 token，调用 getUserPermissions 和 getMenuTree。管理员通过 simpleList 和 menu/tree 获取编号，再依次调用 assignRoleMenu、assignUserRole。修改后继续使用原 token 验证。
 
 | 方法 | 路径 | 用途 | 参数 | 条件 |
 |---|---|---|---|---|
 | GET | `/admin-api/system/user/get` | 查询详情 | id | system:user:query |
 | POST | `/admin-api/system/user/create` | 新增 | UserCreateReqVO | system:user:create |
-| PUT | `/admin-api/system/user/update` | 编辑 | UserUpdateReqVO | system:user:update + super_admin |
-| DELETE | `/admin-api/system/user/delete` | 删除 | id | system:user:delete + super_admin |
-| PUT | `/admin-api/system/user/update-status` | 变更状态 | UserStatusReqVO | system:user:update-status + super_admin |
+| POST | `/admin-api/system/user/update` | 编辑 | UserUpdateReqVO | system:user:update + super_admin |
+| POST | `/admin-api/system/user/delete` | 删除 | id | system:user:delete + super_admin |
+| POST | `/admin-api/system/user/updateStatus` | 变更状态 | UserStatusReqVO | system:user:update-status + super_admin |
 | GET | `/admin-api/system/user/page` | 分页查询 | UserPageReqVO | system:user:query |
-| PUT | `/admin-api/system/user/reset-password` | 重置密码 | UserResetReqVO | system:user:reset-password + super_admin |
+| POST | `/admin-api/system/user/resetPassword` | 重置密码 | UserResetReqVO | system:user:reset-password + super_admin |
 | GET | `/admin-api/system/role/get` | 查询详情 | id | system:role:query |
 | POST | `/admin-api/system/role/create` | 新增 | RoleSaveReqVO | system:role:create + super_admin |
-| PUT | `/admin-api/system/role/update` | 编辑 | RoleSaveReqVO | system:role:update + super_admin |
-| DELETE | `/admin-api/system/role/delete` | 删除 | id | system:role:delete + super_admin |
-| PUT | `/admin-api/system/role/update-status` | 变更状态 | RoleStatusReqVO | system:role:update-status + super_admin |
+| POST | `/admin-api/system/role/update` | 编辑 | RoleSaveReqVO | system:role:update + super_admin |
+| POST | `/admin-api/system/role/delete` | 删除 | id | system:role:delete + super_admin |
+| POST | `/admin-api/system/role/updateStatus` | 变更状态 | RoleStatusReqVO | system:role:update-status + super_admin |
 | GET | `/admin-api/system/role/page` | 分页查询 | RolePageReqVO | system:role:query |
-| GET | `/admin-api/system/role/simple-list` | 有效角色列表 | — | system:role:query |
+| GET | `/admin-api/system/role/simpleList` | 有效角色列表 | — | system:role:query |
 | GET | `/admin-api/system/menu/get` | 查询详情 | id | system:menu:query |
 | POST | `/admin-api/system/menu/create` | 新增 | MenuSaveReqVO | system:menu:create + super_admin |
-| PUT | `/admin-api/system/menu/update` | 编辑 | MenuSaveReqVO | system:menu:update + super_admin |
-| DELETE | `/admin-api/system/menu/delete` | 删除 | id | system:menu:delete + super_admin |
-| PUT | `/admin-api/system/menu/update-status` | 变更状态 | MenuStatusReqVO | system:menu:update-status + super_admin |
+| POST | `/admin-api/system/menu/update` | 编辑 | MenuSaveReqVO | system:menu:update + super_admin |
+| POST | `/admin-api/system/menu/delete` | 删除 | id | system:menu:delete + super_admin |
+| POST | `/admin-api/system/menu/updateStatus` | 变更状态 | MenuStatusReqVO | system:menu:update-status + super_admin |
 | GET | `/admin-api/system/menu/tree` | 完整菜单树 | — | system:menu:query |
-| GET | `/admin-api/system/permission/list-user-roles` | 查询用户角色 | userId | system:permission:query |
-| POST | `/admin-api/system/permission/assign-user-role` | 分配角色 | UserRoleReqVO | system:permission:assign-user-role + super_admin |
-| GET | `/admin-api/system/permission/list-role-menus` | 查询角色菜单 | roleId | system:permission:query |
-| POST | `/admin-api/system/permission/assign-role-menu` | 分配菜单 | RoleMenuReqVO | system:permission:assign-role-menu + super_admin |
-| GET | `/admin-api/system/permission/get-user-permissions` | 查询有效角色与权限 | userId | system:permission:query |
-| GET | `/admin-api/system/permission/get-user-menu-tree` | 查询用户菜单 | userId | system:permission:query |
-| GET | `/admin-api/system/login-log/page` | 查询登录日志 | PageParam | system:login-log:query |
-| GET | `/admin-api/system/operation-log/page` | 查询操作日志 | PageParam | system:operation-log:query |
+| GET | `/admin-api/system/permission/listUserRoles` | 查询用户角色 | userId | system:permission:query |
+| POST | `/admin-api/system/permission/assignUserRole` | 分配角色 | UserRoleReqVO | system:permission:assign-user-role + super_admin |
+| GET | `/admin-api/system/permission/listRoleMenus` | 查询角色菜单 | roleId | system:permission:query |
+| POST | `/admin-api/system/permission/assignRoleMenu` | 分配菜单 | RoleMenuReqVO | system:permission:assign-role-menu + super_admin |
+| GET | `/admin-api/system/permission/getUserPermissions` | 查询有效角色与权限 | userId | system:permission:query |
+| GET | `/admin-api/system/permission/getUserMenuTree` | 查询用户菜单 | userId | system:permission:query |
+| GET | `/admin-api/system/loginLog/page` | 查询登录日志 | PageParam | system:login-log:query |
+| GET | `/admin-api/system/operationLog/page` | 查询操作日志 | PageParam | system:operation-log:query |
 | GET | `/admin-api/auth/app/page` | 查询应用列表 | PageParam | auth:app:query |
 | GET | `/admin-api/auth/app/get` | 查询应用详情 | id | auth:app:query |
 | POST | `/admin-api/auth/app/create` | 注册应用 | AppCreateReqVO | auth:app:create + super_admin |
-| PUT | `/admin-api/auth/app/update` | 修改应用资料 | AppUpdateReqVO | auth:app:update + super_admin |
-| PUT | `/admin-api/auth/app/update-status` | 启停应用 | AppStatusReqVO | auth:app:update-status + super_admin |
-| GET | `/admin-api/auth/app/login-policies` | 查询应用登录策略 | appId | auth:app:query |
-| PUT | `/admin-api/auth/app/login-policy` | 配置应用登录策略 | AppLoginPolicyReqVO | auth:app:update-login-policy + super_admin |
+| POST | `/admin-api/auth/app/update` | 修改应用资料 | AppUpdateReqVO | auth:app:update + super_admin |
+| POST | `/admin-api/auth/app/updateStatus` | 启停应用 | AppStatusReqVO | auth:app:update-status + super_admin |
+| GET | `/admin-api/auth/app/loginPolicies` | 查询应用登录策略 | appId | auth:app:query |
+| POST | `/admin-api/auth/app/loginPolicy` | 配置应用登录策略 | AppLoginPolicyReqVO | auth:app:update-login-policy + super_admin |
 | GET | `/client-api/user/profile/get` | 本人资料 | — | 登录 |
-| PUT | `/client-api/user/profile/update` | 修改资料 | ProfileUpdateReqVO | 登录 |
-| PUT | `/client-api/user/profile/update-password` | 修改密码 | PasswordUpdateReqVO | 登录 |
+| POST | `/client-api/user/profile/update` | 修改资料 | ProfileUpdateReqVO | 登录 |
+| POST | `/client-api/user/profile/updatePassword` | 修改密码 | PasswordUpdateReqVO | 登录 |
 | POST | `/client-api/auth/register` | 注册 | RegisterReqVO | 公开 |
 | POST | `/client-api/auth/login` | 登录 | LoginReqVO（appCode 可选） | 公开 |
 | POST | `/client-api/auth/refresh` | 续签 | RefreshTokenReqVO（appCode 可选） | 刷新令牌 |
 | POST | `/client-api/auth/logout` | 退出 | — | 登录 |
-| GET | `/client-api/auth/get-login-status` | 登录状态 | — | 公开 |
-| GET | `/client-api/auth/get-user-info` | 当前用户 | — | 登录 |
-| GET | `/client-api/auth/get-permission-info` | 有效角色及权限 | — | 登录 |
-| GET | `/client-api/auth/get-menu-tree` | 可访问菜单 | — | 登录 |
+| GET | `/client-api/auth/getLoginStatus` | 登录状态 | — | 公开 |
+| GET | `/client-api/auth/getUserInfo` | 当前用户 | — | 登录 |
+| GET | `/client-api/auth/getPermissionInfo` | 有效角色及权限 | — | 登录 |
+| GET | `/client-api/auth/getMenuTree` | 可访问菜单 | — | 登录 |

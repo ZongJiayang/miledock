@@ -22,7 +22,7 @@ public class SaConfig implements WebMvcConfigurer {
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(
                         new SaInterceptor(handler -> StpUtil.checkLogin()).isAnnotation(false))
-                .addPathPatterns("/admin-api/**", "/client-api/**", "/open-api/**")
+                .addPathPatterns("/adminApi/**", "/clientApi/**", "/openApi/**")
                 .excludePathPatterns(permit)
                 .order(LOGIN_INTERCEPTOR_ORDER);
         registry.addInterceptor(new SaInterceptor());

@@ -39,7 +39,7 @@ public class AuthAppMvcConfig implements WebMvcConfigurer {
                 }
                 return true;
             }
-        }).addPathPatterns("/admin-api/**", "/client-api/**", "/open-api/**")
+        }).addPathPatterns("/adminApi/**", "/clientApi/**", "/openApi/**")
                 .excludePathPatterns(publicPaths)
                 .order(SaConfig.LOGIN_INTERCEPTOR_ORDER + 1);
     }

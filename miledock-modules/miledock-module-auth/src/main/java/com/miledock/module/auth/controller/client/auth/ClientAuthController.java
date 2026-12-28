@@ -27,14 +27,14 @@ import org.springframework.web.bind.annotation.RestController;
 
 /** 客户端统一登录、会话与身份接口。 */
 @RestController
-@RequestMapping("/client-api/auth")
+@RequestMapping("/clientApi/auth")
 @Tag(name = "认证中心")
 @RequiredArgsConstructor
 public class ClientAuthController {
     private final LoginService login;
     private final AppSessionService sessions;
 
-    @PostMapping("/login/challenge")
+    @PostMapping("/loginChallenge")
     @Operation(summary = "准备验证码或第三方登录")
     public ResponseEntity<CommonResult<LoginChallengeRespVO>> challenge(
             @RequestBody @Valid LoginChallengeReqVO request, HttpServletRequest servletRequest) {
@@ -58,7 +58,7 @@ public class ClientAuthController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(success(session));
     }
 
-    @GetMapping("/get-user-info")
+    @GetMapping("/getUserInfo")
     @Operation(summary = "查询当前登录身份")
     @SaCheckLogin
     public ResponseEntity<CommonResult<UserInfoRespVO>> getUserInfo() {
