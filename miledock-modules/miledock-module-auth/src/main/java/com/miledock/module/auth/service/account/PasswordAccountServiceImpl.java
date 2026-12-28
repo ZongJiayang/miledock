@@ -14,6 +14,7 @@ import com.miledock.module.auth.dal.mapper.PasswordAccountMapper;
 import com.miledock.module.auth.enums.AccountStatus;
 import com.miledock.module.auth.enums.LoginIdentityType;
 import com.miledock.module.auth.enums.SubjectStatus;
+import static com.miledock.module.auth.service.account.LoginIdentityService.DEFAULT_SCOPE;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -33,7 +34,7 @@ public class PasswordAccountServiceImpl implements PasswordAccountService {
 
     @Override
     public void grantUsername(SubjectKeyDTO key, String username) {
-        identities.grantVerified(key, LoginIdentityType.USERNAME, LoginIdentityService.GLOBAL, username);
+        identities.grantVerified(key, LoginIdentityType.USERNAME, DEFAULT_SCOPE, username);
     }
 
     @Override
@@ -59,8 +60,8 @@ public class PasswordAccountServiceImpl implements PasswordAccountService {
 
     @Override
     public AuthenticatedSubject authenticateForLogin(String source, String scope, String type,
-                                                     String username, String password) {
-        if (!validInput(username, password)) {
+                                                     LoginIdentityType identityType, String username, String password) {
+        if (identityType != LoginIdentityType.USERNAME || !validInput(username, password)) {
             return null;
         }
         List<PasswordCandidateDO> candidates = passwords.findLoginCandidates(source, scope, type, username);

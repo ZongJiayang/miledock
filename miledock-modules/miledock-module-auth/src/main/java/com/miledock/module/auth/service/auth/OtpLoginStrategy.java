@@ -4,7 +4,7 @@ import static com.miledock.framework.common.constant.GlobalErrorCodeConstants.HT
 import static com.miledock.framework.common.constant.GlobalErrorCodeConstants.HTTP_403;
 import static com.miledock.framework.common.util.ServiceExceptionUtil.exception;
 import static com.miledock.module.auth.dal.redis.LoginChallengeDAO.TTL;
-import static com.miledock.module.auth.service.account.LoginIdentityService.GLOBAL;
+import static com.miledock.module.auth.service.account.LoginIdentityService.DEFAULT_SCOPE;
 
 import com.miledock.module.auth.api.app.dto.AppScopeDTO;
 import com.miledock.module.auth.controller.client.auth.vo.*;
@@ -66,7 +66,7 @@ public class OtpLoginStrategy extends AbstractLoginStrategy {
         String id = LoginChallengeDAO.randomValue();
 
         // 对未绑定或身份不唯一的收件标识返回相同的挑战响应，不投递验证码。
-        AuthenticatedSubject subject = identities.resolve(policy, type, GLOBAL, identifier);
+        AuthenticatedSubject subject = identities.resolve(policy, type, DEFAULT_SCOPE, identifier);
         if (subject != null) {
             String code = String.format(Locale.ROOT, "%06d", RANDOM.nextInt(1_000_000));
             try {
@@ -99,7 +99,7 @@ public class OtpLoginStrategy extends AbstractLoginStrategy {
         LoginIdentityType type = request.getIdentityType();
         identities.requireAllowed(policy, type);
         String identifier = type.normalize(request.getIdentifier());
-        AuthenticatedSubject subject = identities.resolve(policy, type, GLOBAL, identifier);
+        AuthenticatedSubject subject = identities.resolve(policy, type, DEFAULT_SCOPE, identifier);
         if (subject == null) {
             return null;
         }
@@ -142,7 +142,7 @@ public class OtpLoginStrategy extends AbstractLoginStrategy {
 
     private String scope(AppScopeDTO app, LoginPolicyDO policy, AuthenticatedSubject subject) {
         // 将挑战绑定到签发时的具体身份和版本，换绑或重新启用后旧验证码不可使用。
-        return app.id() + ":" + app.sessionVersion() + ":" + policy.id() + ":"
+        return app.id() + ":" + policy.id() + ":" + policy.policyVersion() + ":"
                 + subject.association().accountSubjectId() + ":" + subject.association().accountSessionVersion()
                 + ":" + subject.association().subjectSessionVersion();
     }

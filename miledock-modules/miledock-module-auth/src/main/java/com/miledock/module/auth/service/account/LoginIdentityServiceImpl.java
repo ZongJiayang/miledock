@@ -31,7 +31,7 @@ public class LoginIdentityServiceImpl implements LoginIdentityService {
     public void grantVerified(SubjectKeyDTO key, LoginIdentityType type, String scope, String identifier) {
         String normalized = type == null ? null : type.normalize(identifier);
         if (normalized == null || scope == null || scope.isBlank() || scope.length() > 64
-                || (type != LoginIdentityType.OPEN_ID && !GLOBAL.equals(scope))) {
+                || (type != LoginIdentityType.OPEN_ID && !DEFAULT_SCOPE.equals(scope))) {
             throw exception(HTTP_400);
         }
         accounts.lockSubjectKey(key);
@@ -64,7 +64,7 @@ public class LoginIdentityServiceImpl implements LoginIdentityService {
     @Override
     public AuthenticatedSubject resolve(LoginPolicyDO policy, LoginIdentityType type, String scope, String identifier) {
         String normalized = type.normalize(identifier);
-        if (normalized == null) {
+        if (normalized == null || !policy.identityType().equals(type)) {
             return null;
         }
         List<LoginIdentitySubjectDO> candidates = identities.findSubjects(policy, type, scope, normalized);

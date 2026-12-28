@@ -17,11 +17,13 @@ public interface LoginPolicyMapper {
 
     List<AppLoginPolicyDO> listConfigurable(@Param("appId") long appId);
 
+    AppLoginPolicyDO findByCode(@Param("appId") long appId, @Param("code") String code);
+
     int saveConfig(@Param("appId") long appId, @Param("policy") AppLoginPolicyDO policy, @Param("actor") Long actor);
 
     void retireChangedConfig(@Param("appId") long appId, @Param("policy") AppLoginPolicyDO policy,
                              @Param("actor") Long actor);
 
-    boolean isEnabled(@Param("appId") long appId, @Param("id") long id, @Param("authType") String authType,
-                      @Param("subject") SessionSubjectDO subject);
+    boolean isEnabled(@Param("appId") long appId, @Param("id") long id, @Param("policyVersion") long policyVersion,
+                      @Param("authType") String authType, @Param("subject") SessionSubjectDO subject);
 }

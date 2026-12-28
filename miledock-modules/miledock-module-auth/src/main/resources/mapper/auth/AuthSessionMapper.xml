@@ -11,6 +11,14 @@
             #{session.accountId}, #{session.accountId})
     </insert>
 
+    <select id="isActive" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1 FROM auth_session
+            WHERE session_id = #{sessionId} AND status = 'ACTIVE' AND NOT deleted
+              AND (access_token_expire_at IS NULL OR access_token_expire_at &gt; now())
+        )
+    </select>
+
     <update id="revokeSession">
         UPDATE auth_session
         SET status = 'REVOKED', revoked_at = now(), revoke_reason = #{reason},

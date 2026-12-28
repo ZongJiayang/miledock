@@ -19,13 +19,10 @@ import org.springframework.web.util.ServletRequestPathUtils;
 /** 在框架登录校验之后、业务权限校验之前检查令牌的应用范围。 */
 @Configuration
 public class AuthAppMvcConfig implements WebMvcConfigurer {
-    private final AuthAppRoutes routes;
     private final AppSessionService sessions;
     private final String[] publicPaths;
 
-    public AuthAppMvcConfig(AuthAppRoutes routes, AppSessionService sessions,
-                            @Value("${miledock.permit}") String[] publicPaths) {
-        this.routes = routes;
+    public AuthAppMvcConfig(AppSessionService sessions, @Value("${miledock.permit}") String[] publicPaths) {
         this.sessions = sessions;
         this.publicPaths = publicPaths;
     }
@@ -35,7 +32,8 @@ public class AuthAppMvcConfig implements WebMvcConfigurer {
         registry.addInterceptor(new HandlerInterceptor() {
             @Override
             public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
-                String appCode = routes.resolve(ServletRequestPathUtils.getParsedRequestPath(request).pathWithinApplication());
+                String appCode = AuthAppRoutes.resolve(
+                        ServletRequestPathUtils.getParsedRequestPath(request).pathWithinApplication());
                 if (!sessions.allows(appCode)) {
                     throw exception(HTTP_403);
                 }
@@ -43,7 +41,6 @@ public class AuthAppMvcConfig implements WebMvcConfigurer {
             }
         }).addPathPatterns("/admin-api/**", "/client-api/**", "/open-api/**")
                 .excludePathPatterns(publicPaths)
-                .excludePathPatterns("/client-api/auth/logout")
                 .order(SaConfig.LOGIN_INTERCEPTOR_ORDER + 1);
     }
 }

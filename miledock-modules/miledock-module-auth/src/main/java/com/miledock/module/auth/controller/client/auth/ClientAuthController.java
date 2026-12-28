@@ -2,12 +2,15 @@ package com.miledock.module.auth.controller.client.auth;
 
 import static com.miledock.framework.common.result.CommonResult.success;
 
+import cn.dev33.satoken.annotation.SaCheckLogin;
 import com.miledock.framework.common.result.CommonResult;
 import com.miledock.module.auth.controller.client.auth.vo.LoginChallengeReqVO;
 import com.miledock.module.auth.controller.client.auth.vo.LoginChallengeRespVO;
 import com.miledock.module.auth.controller.client.auth.vo.LoginReqVO;
 import com.miledock.module.auth.controller.client.auth.vo.LoginRespVO;
 import com.miledock.module.auth.controller.client.auth.vo.RefreshTokenReqVO;
+import com.miledock.module.auth.controller.client.auth.vo.UserInfoRespVO;
+import com.miledock.module.auth.service.auth.AppSessionService;
 import com.miledock.module.auth.service.auth.LoginService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -16,18 +19,20 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 客户端统一登录接口。 */
+/** 客户端统一登录、会话与身份接口。 */
 @RestController
 @RequestMapping("/client-api/auth")
 @Tag(name = "认证中心")
 @RequiredArgsConstructor
 public class ClientAuthController {
     private final LoginService login;
+    private final AppSessionService sessions;
 
     @PostMapping("/login/challenge")
     @Operation(summary = "准备验证码或第三方登录")
@@ -41,7 +46,7 @@ public class ClientAuthController {
     @Operation(summary = "统一登录")
     public ResponseEntity<CommonResult<LoginRespVO>> login(
             @RequestBody @Valid LoginReqVO request, HttpServletRequest servletRequest) {
-        LoginRespVO session = login.login(request, servletRequest.getRemoteAddr());
+        LoginRespVO session = login.login(request, servletRequest);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(success(session));
     }
 
@@ -53,4 +58,18 @@ public class ClientAuthController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(success(session));
     }
 
+    @GetMapping("/get-user-info")
+    @Operation(summary = "查询当前登录身份")
+    @SaCheckLogin
+    public ResponseEntity<CommonResult<UserInfoRespVO>> getUserInfo() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(success(sessions.currentUserInfo()));
+    }
+
+    @PostMapping("/logout")
+    @Operation(summary = "退出当前登录")
+    @SaCheckLogin
+    public ResponseEntity<CommonResult<Boolean>> logout() {
+        sessions.logout();
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(success(true));
+    }
 }

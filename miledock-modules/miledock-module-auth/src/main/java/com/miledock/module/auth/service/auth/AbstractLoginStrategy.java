@@ -10,8 +10,15 @@ import com.miledock.module.auth.controller.client.auth.vo.LoginChallengeRespVO;
 import com.miledock.module.auth.controller.client.auth.vo.LoginReqVO;
 import com.miledock.module.auth.controller.client.auth.vo.LoginRespVO;
 import com.miledock.module.auth.dal.dataobject.LoginPolicyDO;
+import com.miledock.module.auth.controller.client.auth.vo.LoginChallengeReqVO;
+import com.miledock.module.auth.controller.client.auth.vo.LoginChallengeRespVO;
+import com.miledock.module.auth.controller.client.auth.vo.LoginReqVO;
+import com.miledock.module.auth.controller.client.auth.vo.LoginRespVO;
+import com.miledock.module.auth.dal.dataobject.LoginPolicyDO;
+import com.miledock.module.auth.enums.LoginAuthType;
 import com.miledock.module.auth.service.account.AuthenticatedSubject;
 
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 
 /** 登录模板固定各渠道的参数校验、身份认证和签发顺序。 */
@@ -31,12 +38,24 @@ public abstract class AbstractLoginStrategy implements LoginStrategy {
         }
 
         // 第三步：签发前统一复核应用、策略和身份状态。
-        return sessions.issue(app, policy, subject);
+        LoginRespVO session = sessions.issue(app, policy, subject);
+        HttpServletRequest servletRequest = currentRequest();
+        if (servletRequest != null) {
+            servletRequest.setAttribute(LoginServiceImpl.LOGIN_SUBJECT_ATTRIBUTE, subject);
+        }
+        return session;
     }
 
     @Override
     public LoginChallengeRespVO prepare(AppScopeDTO app, LoginPolicyDO policy, LoginChallengeReqVO request) {
         throw exception(HTTP_403);
+    }
+
+    private HttpServletRequest currentRequest() {
+        org.springframework.web.context.request.ServletRequestAttributes attributes =
+                (org.springframework.web.context.request.ServletRequestAttributes)
+                        org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
+        return attributes == null ? null : attributes.getRequest();
     }
 
     /** 校验本渠道所需的凭据参数。 */

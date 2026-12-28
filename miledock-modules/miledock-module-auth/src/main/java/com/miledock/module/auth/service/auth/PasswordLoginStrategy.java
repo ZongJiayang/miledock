@@ -35,7 +35,7 @@ public class PasswordLoginStrategy extends AbstractLoginStrategy {
 
     @Override
     protected AuthenticatedSubject authenticate(AppScopeDTO app, LoginPolicyDO policy, LoginReqVO request) {
-        return passwords.authenticateForLogin(policy.subjectSource(), policy.subjectScope(),
-                policy.subjectType(), request.getUsername(), request.getPassword());
+        return passwords.authenticateForLogin(app.subjectSource(), app.subjectScope(),
+                app.subjectType(), policy.identityType(), request.getUsername(), request.getPassword());
     }
 }

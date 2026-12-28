@@ -13,6 +13,6 @@ public class TokenVerifyReqVO {
 
     @Schema(description = "由接入方按实际资源路由确定的目标应用")
     @NotBlank
-    @Pattern(regexp = "[a-z][a-z0-9-]{0,63}")
+    @Pattern(regexp = "[A-Za-z][A-Za-z0-9_-]{0,63}")
     private String appCode;
 }

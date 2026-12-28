@@ -9,7 +9,11 @@ import java.util.List;
 
 /** 管理应用登记并查询可签发会话的应用范围。 */
 public interface AppService {
-    String SYSTEM = "system";
+    /** 内置平台应用编码。 */
+    String BUILTIN_APP_KEY = "MILEDOCK";
+
+    /** 内置密码登录策略编码。 */
+    String PASSWORD_POLICY_CODE = "PASSWORD";
 
     /** 分页查询应用登记。 */
     PageResult<AppRespVO> page(PageParam query);

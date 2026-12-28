@@ -13,13 +13,13 @@ import lombok.Setter;
 @Setter
 public class LoginChallengeReqVO {
 
-    @Schema(description = "应用编码，默认 system")
-    @Pattern(regexp = "[a-z][a-z0-9-]{0,63}")
+    @Schema(description = "应用编码，默认 MILEDOCK")
+    @Pattern(regexp = "[A-Za-z][A-Za-z0-9_-]{0,63}")
     private String appCode;
 
     @Schema(description = "应用中的验证码或第三方策略编码")
     @NotBlank
-    @Pattern(regexp = "[a-z][a-z0-9-]{0,63}")
+    @Pattern(regexp = "[A-Za-z][A-Za-z0-9_-]{0,63}")
     private String policyCode;
 
     @Schema(description = "验证码收件标识类型，EMAIL 或 PHONE")

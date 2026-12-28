@@ -16,15 +16,11 @@
         WHERE id = #{id} AND NOT deleted
     </update>
 
-    <!-- 应用停用时递增账号会话版本，使该应用关联的既有会话与刷新令牌失效。 -->
+    <!-- 应用停用时撤销该应用的活跃会话记录，使既有访问令牌和刷新令牌失效。 -->
     <update id="revokeSessions">
-        UPDATE auth_account a
-        SET session_version = a.session_version + 1, updater = #{actor}, update_time = now()
-        WHERE a.status = 'ACTIVE' AND NOT a.deleted
-          AND EXISTS (
-              SELECT 1 FROM auth_session s
-              JOIN auth_app app ON app.id = s.app_id
-              WHERE s.account_id = a.id AND app.id = #{appId}
-                AND s.status = 'ACTIVE' AND NOT s.deleted)
+        UPDATE auth_session
+        SET status = 'REVOKED', revoked_at = now(), revoke_reason = 'APP_DISABLED',
+            updater = #{actor}, update_time = now()
+        WHERE app_id = #{appId} AND status = 'ACTIVE' AND NOT deleted
     </update>
 </mapper>

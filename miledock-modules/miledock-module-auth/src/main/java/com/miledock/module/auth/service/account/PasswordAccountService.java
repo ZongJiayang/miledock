@@ -2,6 +2,7 @@ package com.miledock.module.auth.service.account;
 
 import com.miledock.module.auth.api.account.dto.AccountSubjectDTO;
 import com.miledock.module.auth.api.account.dto.SubjectKeyDTO;
+import com.miledock.module.auth.enums.LoginIdentityType;
 
 /** Auth 自有密码认证，调用方须执行业务归属、密码重置授权和登录限流。 */
 public interface PasswordAccountService {
@@ -15,5 +16,6 @@ public interface PasswordAccountService {
     AccountSubjectDTO authenticate(SubjectKeyDTO key, String username, String password);
 
     /** 按服务端策略范围验密，业务身份必须能唯一确定。 */
-    AuthenticatedSubject authenticateForLogin(String source, String scope, String type, String username, String password);
+    AuthenticatedSubject authenticateForLogin(String source, String scope, String type,
+                                              LoginIdentityType identityType, String username, String password);
 }

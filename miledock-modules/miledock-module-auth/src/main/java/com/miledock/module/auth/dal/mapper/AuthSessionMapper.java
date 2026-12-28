@@ -10,6 +10,8 @@ import org.apache.ibatis.annotations.Param;
 public interface AuthSessionMapper {
     int insertSession(@Param("session") AuthSessionDO session);
 
+    boolean isActive(@Param("sessionId") String sessionId);
+
     int revokeSession(@Param("sessionId") String sessionId, @Param("reason") String reason, @Param("actor") Long actor);
 
     int revokeAccountSessions(@Param("accountId") long accountId, @Param("reason") String reason,

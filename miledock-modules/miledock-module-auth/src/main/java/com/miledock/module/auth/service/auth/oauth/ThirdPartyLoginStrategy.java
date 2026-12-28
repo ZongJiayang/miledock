@@ -68,6 +68,6 @@ public final class ThirdPartyLoginStrategy extends AbstractLoginStrategy {
     }
 
     private String scope(AppScopeDTO app, LoginPolicyDO policy) {
-        return app.id() + ":" + app.sessionVersion() + ":" + policy.id() + ":" + provider.identityScope();
+        return app.id() + ":" + policy.id() + ":" + policy.policyVersion() + ":" + provider.identityScope();
     }
 }

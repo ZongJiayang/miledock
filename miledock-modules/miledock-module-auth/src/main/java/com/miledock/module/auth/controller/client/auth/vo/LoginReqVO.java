@@ -13,12 +13,12 @@ import lombok.Setter;
 @Setter
 public class LoginReqVO {
 
-    @Schema(description = "应用编码，默认 system")
-    @Pattern(regexp = "[a-z][a-z0-9-]{0,63}")
+    @Schema(description = "应用编码，默认 MILEDOCK")
+    @Pattern(regexp = "[A-Za-z][A-Za-z0-9_-]{0,63}")
     private String appCode;
 
-    @Schema(description = "应用内策略编码，默认 password")
-    @Pattern(regexp = "[a-z][a-z0-9-]{0,63}")
+    @Schema(description = "应用内策略编码，默认 PASSWORD")
+    @Pattern(regexp = "[A-Za-z][A-Za-z0-9_-]{0,63}")
     private String policyCode;
 
     @Schema(description = "用户名")

@@ -32,10 +32,17 @@
         ORDER BY p.code
     </select>
 
-    <!-- 策略关键配置变化时递增版本并停用旧行，旧挑战与会话不会随策略重启而恢复。 -->
+    <select id="findByCode" resultType="com.miledock.module.auth.dal.dataobject.AppLoginPolicyDO">
+        SELECT p.code, p.name, p.auth_type, p.identity_type, p.configurable,
+               p.access_token_ttl, p.refresh_token_ttl, p.status
+        FROM auth_login_policy p
+        WHERE p.app_id = #{appId} AND p.code = #{code} AND NOT p.deleted
+    </select>
+
+    <!-- 策略关键配置变化时停用并删除旧行，避免唯一键冲突且使旧挑战与会话不可复用。 -->
     <update id="retireChangedConfig">
         UPDATE auth_login_policy p
-        SET status = 'DISABLED', policy_version = p.policy_version + 1,
+        SET status = 'DISABLED', deleted = true, policy_version = p.policy_version + 1,
             updater = #{actor}, update_time = now()
         WHERE p.app_id = #{appId} AND p.code = #{policy.code} AND NOT p.deleted AND p.configurable
           AND p.status = 'ENABLED'
@@ -60,7 +67,8 @@
     <select id="isEnabled" resultType="boolean">
         SELECT EXISTS (
             SELECT 1 <include refid="availablePolicy"/>
-              AND p.id = #{id} AND p.auth_type = #{authType}
+              AND p.id = #{id} AND p.policy_version = #{policyVersion}
+              AND p.auth_type = #{authType}
               AND a.subject_source = #{subject.subjectSource}
               AND a.subject_scope = #{subject.subjectScope}
               AND a.subject_type = #{subject.subjectType}
