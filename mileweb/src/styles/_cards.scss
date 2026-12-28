@@ -1,0 +1,160 @@
+// 工具卡片、列表、空状态与过渡
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 21px;
+}
+.grid.list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  overflow: hidden;
+  cursor: pointer;
+  box-shadow: 0 3px 12px #1b274008;
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s,
+    border-color 0.2s;
+}
+.card.anim {
+  animation: rise 0.4s both;
+  animation-delay: calc(var(--i) * 30ms);
+}
+.card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--card-shadow);
+  border-color: #cfc7f6;
+}
+.thumb {
+  position: relative;
+  aspect-ratio: 2.09;
+  overflow: hidden;
+}
+.thumb > svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  transition: transform 0.45s;
+}
+.card:hover .thumb > svg {
+  transform: scale(1.045);
+}
+.heart {
+  position: absolute;
+  right: 11px;
+  top: 11px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  padding: 0;
+  background: #fffffff0;
+  color: #686c7c;
+  box-shadow: 0 2px 6px #29253f14;
+  opacity: 0;
+  transform: scale(0.7);
+  transition: 0.2s;
+}
+.card:hover .heart,
+.card:focus-within .heart,
+.heart.liked {
+  opacity: 1;
+  transform: scale(1);
+}
+.heart:hover {
+  transform: scale(1.12) !important;
+  color: #ee6080;
+}
+.liked {
+  color: #ee6080;
+}
+.liked svg {
+  fill: currentColor;
+}
+.info {
+  padding: 14px 16px 16px;
+}
+.info b {
+  font-size: 16px;
+}
+.info p {
+  margin-top: 3px;
+}
+.info .more {
+  padding: 4px;
+  margin: -2px -4px -2px 0;
+  color: var(--muted);
+  opacity: 0.6;
+}
+.card:hover .more {
+  opacity: 1;
+}
+.grid.list .card {
+  display: flex;
+  align-items: center;
+}
+.list .thumb {
+  width: 160px;
+  flex: none;
+  aspect-ratio: auto;
+  height: 112px;
+}
+.list .thumb > svg {
+  object-fit: cover;
+}
+.list .info {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 18px;
+}
+.list .heart {
+  top: 7px;
+  right: 7px;
+}
+.empty {
+  text-align: center;
+  padding: 56px 16px;
+  color: var(--muted);
+}
+.empty svg {
+  color: var(--line2);
+  margin-bottom: 10px;
+}
+.empty h3 {
+  color: var(--ink);
+  margin-bottom: 4px;
+}
+footer {
+  text-align: center;
+  padding: 30px 0 24px;
+  font-size: 12px;
+  color: var(--muted);
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@keyframes fade {
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@media (hover: none) {
+  .heart {
+    opacity: 1;
+    transform: none;
+  }
+}

@@ -1,0 +1,1170 @@
+// 应用中心的设计变量与组件样式限定在页面内，避免与桌面和工具集的通用类互相覆盖。
+// 毛玻璃分三层：壁纸 + 遮罩模糊 → 低不透明度外壳 → 高不透明度内容卡片。
+.app-center-page {
+  --glass-scrim: rgba(12, 16, 20, 0.58);
+  --glass-blur: 24px;
+  --glass-bg: rgba(20, 26, 32, 0.52);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-highlight: rgba(255, 255, 255, 0.12);
+  --glass-chip: rgba(255, 255, 255, 0.06);
+  --glass-input: rgba(15, 21, 27, 0.48);
+  --card-bg: rgba(28, 35, 43, 0.68);
+  --card-bg-hover: rgba(38, 47, 57, 0.78);
+  --drawer-bg: rgba(20, 26, 32, 0.66);
+  --modal-bg: rgba(24, 31, 38, 0.86);
+  --drawer-backdrop: rgba(12, 16, 20, 0.34);
+  --glass-soft: rgba(255, 255, 255, 0.08);
+  --glass-shadow: 0 18px 48px rgba(4, 9, 14, 0.28);
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --center-accent: #6ee7b7;
+  --center-accent-hover: #8cf0c8;
+  --center-accent-solid: #2d6b55;
+  --center-accent-solid-hover: #235542;
+  --center-accent-ink: #f1f5f9;
+  --center-ring: #6ee7b7;
+  --center-background: transparent;
+  --center-surface: var(--glass-bg);
+  --center-text: var(--text-primary);
+  --center-muted: var(--text-secondary);
+  --center-line: var(--glass-border);
+  --center-soft: var(--glass-soft);
+  --center-width: 1184px;
+  --center-gutter: clamp(16px, 3vw, 36px);
+  --center-radius: 12px;
+
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden;
+  isolation: isolate;
+  background: transparent;
+  color: var(--center-text);
+  font-size: 14px;
+  line-height: 1.5;
+
+  :focus-visible {
+    outline: 2px solid var(--center-ring);
+    outline-offset: 2px;
+  }
+
+  b {
+    display: inline;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  button {
+    border-radius: 8px;
+    font-weight: 550;
+  }
+
+  // 与个人空间共用壁纸，透过半透明遮罩和高斯模糊延续山湖色调。
+  .glass-wallpaper {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .glass-wallpaper img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 47%;
+  }
+
+  .glass-scrim {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background: var(--glass-scrim);
+    backdrop-filter: blur(var(--glass-blur));
+    -webkit-backdrop-filter: blur(var(--glass-blur));
+    pointer-events: none;
+    animation: glassScrimIn 0.28s ease both;
+    transition:
+      background 0.26s ease,
+      backdrop-filter 0.26s ease;
+  }
+
+  .center-shell {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    height: 100%;
+    min-height: 0;
+    animation: glassContentIn 0.28s ease both;
+  }
+
+  .sidebar,
+  .topbar {
+    background: var(--glass-bg);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 16px 12px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    border-inline-end: 1px solid var(--glass-border);
+    box-shadow: inset -1px 0 0 var(--glass-highlight);
+  }
+
+  .brand-home,
+  .profile-trigger,
+  .workspace {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    width: 100%;
+    padding: 9px;
+    text-align: left;
+  }
+
+  .brand-mark,
+  .workspace-avatar,
+  .profile-avatar,
+  .member-avatar,
+  .stat-icon,
+  .app-logo {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: var(--center-soft);
+    color: var(--center-accent);
+  }
+
+  .brand-mark {
+    background: var(--center-accent);
+    color: #fff;
+    font-weight: 750;
+  }
+
+  .brand-copy,
+  .workspace-info,
+  .profile-meta,
+  .member-info {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+    gap: 2px;
+  }
+
+  .brand-name {
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .brand-sub,
+  .workspace-info span,
+  .profile-meta span,
+  .member-info span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--center-muted);
+    font-size: 11px;
+  }
+
+  .workspace {
+    border: 1px solid var(--glass-border);
+    border-radius: var(--center-radius);
+    font-size: 13px;
+    background: var(--glass-chip);
+  }
+
+  .profile-avatar,
+  .member-avatar {
+    border-radius: 50%;
+  }
+  .profile-meta strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .brand-home-arrow,
+  .profile-arrow {
+    color: var(--center-muted);
+  }
+
+  .center-nav {
+    display: grid;
+    gap: 16px;
+    height: auto;
+  }
+
+  .nav-group {
+    display: grid;
+    gap: 4px;
+  }
+  .nav-label {
+    padding: 0 9px 3px;
+    color: var(--center-muted);
+    font-size: 11px;
+  }
+  .nav-item {
+    color: var(--center-muted);
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 9px;
+    font-size: 13px;
+  }
+  .nav-count {
+    margin-inline-start: auto;
+    font-size: 11px;
+    color: var(--center-muted);
+  }
+  .nav-item[aria-current='page'],
+  button[aria-pressed='true'] {
+    background: var(--center-soft);
+    color: var(--center-accent);
+  }
+
+  .nav-item:hover,
+  .brand-home:hover,
+  .profile-trigger:hover,
+  .top-action-btn:hover,
+  .top-user:hover,
+  .settings-nav button:hover,
+  .drawer-tabs button:hover,
+  .drawer-back:hover,
+  .view-toggle button:hover,
+  .close:hover,
+  .more:hover {
+    background: var(--center-soft);
+    color: var(--center-accent);
+  }
+
+  .sidebar-bottom {
+    margin-top: auto;
+  }
+  .help-card {
+    padding: 10px;
+    color: var(--center-muted);
+    font-size: 12px;
+  }
+  .help-card p {
+    margin-top: 4px;
+  }
+  .help-link {
+    padding-inline: 0;
+    color: var(--center-accent);
+  }
+  .help-link:hover {
+    text-decoration: underline;
+  }
+
+  // 顶栏始终可用。内容超出时由菜单正文滚动，外层不参与滚动。
+  .center-main {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 60px;
+    padding: 6px var(--center-gutter);
+    border-block-end: 1px solid var(--glass-border);
+    box-shadow: inset 0 -1px 0 var(--glass-highlight);
+  }
+
+  .crumb,
+  .top-actions {
+    font-size: 12px;
+    color: var(--center-muted);
+  }
+  .crumb b {
+    color: var(--center-text);
+  }
+  .top-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .theme-toggle {
+    gap: 6px;
+    padding: 5px 9px;
+    border: 1px solid var(--glass-border);
+    border-radius: 8px;
+    background: var(--glass-chip);
+    color: var(--text-secondary);
+    font-size: 12px;
+  }
+  .theme-toggle:hover {
+    color: var(--center-accent);
+  }
+  .top-user {
+    min-width: 0;
+  }
+  .top-user span:nth-child(2) {
+    max-width: 12ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .top-user .profile-avatar {
+    width: 28px;
+    height: 28px;
+  }
+  .center-content {
+    width: 100%;
+    max-width: calc(var(--center-width) + var(--center-gutter) * 2);
+    margin-inline: auto;
+    padding: clamp(18px, 3vw, 34px) var(--center-gutter) 28px;
+  }
+
+  .page-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 22px;
+  }
+
+  .page-head h1 {
+    font-size: clamp(21px, 2.4vw, 29px);
+    font-weight: 720;
+  }
+  .page-head p {
+    margin-top: 4px;
+    color: var(--center-muted);
+    font-size: 13px;
+  }
+
+  .btn,
+  .filter,
+  .setting-input,
+  .center-search,
+  .field input,
+  .field textarea {
+    min-height: 36px;
+    border: 1px solid var(--glass-border);
+    border-radius: 8px;
+    background: var(--glass-input);
+    color: var(--text-primary);
+    font-size: 13px;
+  }
+
+  :is(input, textarea)::placeholder {
+    color: var(--text-secondary);
+    opacity: 0.92;
+  }
+
+  .btn:hover {
+    border-color: var(--center-ring);
+    color: var(--center-accent);
+    background: var(--glass-chip);
+  }
+  .btn-primary,
+  .top-login {
+    border-color: transparent;
+    background: var(--center-accent-solid);
+    color: var(--center-accent-ink);
+  }
+
+  .btn-primary:hover,
+  .top-login:hover {
+    border-color: transparent;
+    background: var(--center-accent-solid-hover);
+    color: var(--center-accent-ink);
+  }
+
+  .center-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 22px;
+  }
+
+  .stat,
+  .settings-panel-card,
+  .settings-nav,
+  .detail-card,
+  .app-card {
+    min-width: 0;
+    border: 1px solid var(--glass-border);
+    border-radius: var(--center-radius);
+    background: var(--card-bg);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: var(--glass-shadow);
+  }
+
+  .stat {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px;
+  }
+  .stat-label,
+  .stat-note {
+    color: var(--center-muted);
+    font-size: 12px;
+  }
+  .stat-value {
+    font-size: 22px;
+    font-weight: 720;
+    font-variant-numeric: tabular-nums;
+  }
+  .stat-note {
+    margin-inline-start: 5px;
+    font-weight: 400;
+  }
+  .stat:nth-child(3) .stat-icon {
+    background: rgba(251, 241, 228, 0.18);
+    color: #f3c58a;
+  }
+
+  // 工具栏与应用卡片共用正文边线，列表外围不再增加嵌套边框和留白。
+  .apps-panel {
+    display: grid;
+    gap: 12px;
+  }
+  .panel-head,
+  .toolbar,
+  .app-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .panel-title {
+    font-size: 17px;
+  }
+  .panel-sub {
+    color: var(--center-muted);
+    font-size: 12px;
+  }
+  .filter {
+    padding: 5px 9px;
+  }
+  .center-search {
+    display: flex;
+    align-items: center;
+    flex: 1 1 150px;
+    gap: 8px;
+    max-width: 300px;
+    padding-inline: 10px;
+    color: var(--center-muted);
+  }
+
+  .center-search:focus-within {
+    outline: 2px solid var(--center-ring);
+  }
+  .center-search input {
+    width: 100%;
+    min-width: 0;
+    padding: 7px 0;
+    color: var(--center-text);
+  }
+  .center-search input:focus {
+    outline: none;
+  }
+  .view-toggle {
+    display: flex;
+    gap: 2px;
+    margin-inline-start: auto;
+    padding: 2px;
+    border: 1px solid var(--glass-border);
+    border-radius: 8px;
+    background: var(--glass-input);
+  }
+
+  .view-toggle button,
+  .pagination button,
+  .more,
+  .close {
+    width: 30px;
+    height: 30px;
+    padding: 0;
+  }
+
+  .app-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .app-grid.as-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app-card {
+    position: relative;
+    display: grid;
+    gap: 10px;
+    padding: 13px;
+  }
+  .app-card:hover,
+  .app-card:focus-within {
+    border-color: var(--center-ring);
+    background: var(--card-bg-hover);
+  }
+  .app-card-top {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .app-main {
+    flex: 1;
+    min-width: 0;
+  }
+  .app-main h3 {
+    font-size: 14px;
+  }
+  .app-open {
+    display: block;
+    max-width: 100%;
+    padding: 0;
+    text-align: left;
+  }
+  .app-open span {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .app-open:active {
+    transform: none;
+  }
+
+  // 卡片本身由语义按钮打开，更多操作在覆盖层上方单独接收点击。
+  .app-open::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: var(--center-radius);
+  }
+  .app-open:focus-visible {
+    outline: none;
+  }
+  .app-open:focus-visible::after {
+    outline: 2px solid var(--center-ring);
+    outline-offset: 2px;
+  }
+  .more {
+    position: relative;
+    z-index: 1;
+    flex: none;
+    color: var(--center-muted);
+  }
+  .app-code {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .app-code,
+  .app-desc,
+  .app-meta-right,
+  .app-footer {
+    color: var(--center-muted);
+    font-size: 12px;
+  }
+  .app-desc {
+    overflow-wrap: anywhere;
+  }
+  .app-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .app-meta-right span {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .list-card {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .logo-blue {
+    background: #eaf2f6;
+    color: #44697c;
+  }
+  .logo-orange {
+    background: #fbf1e4;
+    color: #90591e;
+  }
+  .logo-pink {
+    background: #f8eeee;
+    color: #98505a;
+  }
+  .logo-cyan {
+    background: #e6f4f4;
+    color: #386f71;
+  }
+  .status {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 7px;
+    border-radius: 6px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .status::before {
+    content: '';
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .status.on {
+    background: var(--center-soft);
+    color: var(--center-accent);
+  }
+  .status.off {
+    background: var(--glass-chip);
+    color: var(--text-secondary);
+  }
+  .pagination {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .pagination button {
+    border: 1px solid var(--glass-border);
+    background: var(--glass-input);
+  }
+  .pagination button:not(:disabled):hover {
+    color: var(--center-accent);
+    border-color: var(--center-ring);
+  }
+  .empty {
+    grid-column: 1 / -1;
+    display: grid;
+    gap: 5px;
+    padding: 28px 12px;
+    border: 1px dashed var(--glass-border);
+    border-radius: var(--center-radius);
+    text-align: center;
+    color: var(--text-secondary);
+    background: var(--card-bg);
+  }
+
+  .settings-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .settings-nav {
+    display: flex;
+    flex-wrap: wrap;
+    height: auto;
+    gap: 4px;
+    padding: 6px;
+  }
+  .settings-nav button {
+    color: var(--center-muted);
+    justify-content: flex-start;
+    text-align: left;
+  }
+  .settings-panel-card,
+  .detail-card {
+    padding: clamp(14px, 2vw, 20px);
+  }
+  .settings-panel-card h2 {
+    font-size: 17px;
+  }
+  .settings-panel-card .sub,
+  .detail-card p {
+    margin: 4px 0 12px;
+    color: var(--center-muted);
+    font-size: 13px;
+  }
+  .member-row,
+  .setting-form-row,
+  .toggle-line,
+  .kv {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-width: 0;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--center-line);
+    font-size: 13px;
+  }
+
+  .member-row {
+    margin-bottom: 12px;
+  }
+  .role,
+  .hint-text,
+  .hint,
+  .kv span {
+    font-size: 12px;
+    color: var(--center-muted);
+  }
+  .hint-text {
+    margin-top: 3px;
+  }
+  .toggle-line {
+    cursor: pointer;
+  }
+  .toggle {
+    flex: none;
+    width: 17px;
+    height: 17px;
+    margin: 0;
+    accent-color: var(--center-accent);
+  }
+  .setting-input {
+    width: min(48%, 300px);
+    padding: 5px 9px;
+  }
+  .settings-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 14px;
+  }
+
+  // 两种浮层共用原生 dialog 的焦点管理和遮罩，抽屉与列表页保持同一套玻璃质感。
+  .center-modal,
+  .center-drawer {
+    padding: 0;
+    border: 1px solid var(--glass-border);
+    background: var(--drawer-bg);
+    color: var(--text-primary);
+    backdrop-filter: blur(var(--glass-blur));
+    -webkit-backdrop-filter: blur(var(--glass-blur));
+    box-shadow: var(--glass-shadow);
+  }
+
+  .center-modal {
+    background: var(--modal-bg);
+  }
+
+  .center-modal::backdrop,
+  .center-drawer::backdrop {
+    background: var(--drawer-backdrop);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+  .center-modal {
+    width: min(480px, calc(100% - 24px));
+    max-height: calc(100% - 24px);
+  }
+  .center-modal form {
+    padding: 16px;
+  }
+  .modal-head,
+  .modal-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .modal-head h2 {
+    font-size: 18px;
+  }
+  .modal-actions {
+    justify-content: flex-end;
+  }
+  .field {
+    margin: 12px 0;
+  }
+  .field input,
+  .field textarea {
+    padding: 8px 10px;
+  }
+  .field textarea {
+    min-height: 70px;
+    resize: vertical;
+  }
+  .required {
+    color: var(--danger);
+  }
+
+  .center-drawer {
+    inset: 0 0 0 auto;
+    margin: 0;
+    width: min(824px, 100%);
+    max-width: 100%;
+    height: 100%;
+    max-height: 100%;
+    border-radius: 0;
+    overflow: hidden;
+  }
+
+  .center-drawer[open] {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    animation: none;
+  }
+  .drawer-top {
+    padding: 12px var(--center-gutter) 0;
+    border-bottom: 1px solid var(--glass-border);
+  }
+  .drawer-back {
+    color: var(--center-accent);
+    font-size: 13px;
+    padding-inline: 7px;
+  }
+  .drawer-app {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding-block: 10px;
+  }
+  .drawer-heading {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .drawer-heading h2 {
+    font-size: 20px;
+  }
+  .drawer-heading p {
+    font-size: 12px;
+    color: var(--center-muted);
+  }
+  .drawer-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+    padding-bottom: 6px;
+  }
+  .drawer-tabs button {
+    font-size: 13px;
+  }
+  .drawer-content {
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 16px var(--center-gutter);
+    background: transparent;
+  }
+
+  .detail-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .detail-card h3 {
+    margin-bottom: 8px;
+  }
+  .kv {
+    align-items: start;
+  }
+  .kv span {
+    flex: none;
+  }
+  .detail-actions,
+  .quick-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .quick-entry {
+    margin-top: 12px;
+  }
+  .mini-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .mini-stat {
+    padding: 8px;
+    border-radius: 8px;
+    background: var(--glass-chip);
+  }
+  .mini-stat span,
+  .mini-stat b {
+    display: block;
+  }
+  .mini-stat span,
+  .storage-meta {
+    color: var(--center-muted);
+    font-size: 12px;
+  }
+  .mini-stat b {
+    font-size: 18px;
+  }
+  .detail-card .storage-label {
+    margin: 12px 0 4px;
+  }
+  .storage-bar {
+    height: 6px;
+    border-radius: 4px;
+    background: var(--center-soft);
+  }
+  .storage-fill {
+    width: 18%;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--center-accent);
+  }
+  .storage-meta {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 4px;
+  }
+}
+
+// 浅色毛玻璃：沿用同一张壁纸，替换为明亮遮罩与深色文字。
+.app-center-page[data-glass='light'] {
+  --glass-scrim: rgba(241, 245, 249, 0.72);
+  --glass-bg: rgba(255, 255, 255, 0.62);
+  --glass-border: rgba(15, 23, 42, 0.06);
+  --glass-highlight: rgba(255, 255, 255, 0.7);
+  --glass-chip: rgba(15, 23, 42, 0.04);
+  --glass-input: rgba(255, 255, 255, 0.72);
+  --card-bg: rgba(255, 255, 255, 0.78);
+  --card-bg-hover: rgba(255, 255, 255, 0.9);
+  --drawer-bg: rgba(255, 255, 255, 0.68);
+  --modal-bg: rgba(255, 255, 255, 0.88);
+  --drawer-backdrop: rgba(241, 245, 249, 0.35);
+  --glass-soft: rgba(45, 107, 85, 0.1);
+  --glass-shadow: 0 14px 36px rgba(15, 23, 42, 0.08);
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --center-accent: #2d6b55;
+  --center-accent-hover: #235542;
+  --center-accent-solid: #2d6b55;
+  --center-accent-solid-hover: #235542;
+  --center-accent-ink: #fff;
+  --center-ring: #47876f;
+
+  .stat:nth-child(3) .stat-icon {
+    background: #fbf1e4;
+    color: #90591e;
+  }
+  .logo-blue {
+    background: #eaf2f6;
+    color: #44697c;
+  }
+  .logo-orange {
+    background: #fbf1e4;
+    color: #90591e;
+  }
+  .logo-pink {
+    background: #f8eeee;
+    color: #98505a;
+  }
+  .logo-cyan {
+    background: #e6f4f4;
+    color: #386f71;
+  }
+}
+
+// 暗色玻璃下将彩色图标块调成半透明色调，与磨砂质感一致。
+.app-center-page[data-glass='dark'] {
+  .logo-blue {
+    background: rgba(68, 105, 124, 0.28);
+    color: #a5d8ee;
+  }
+  .logo-orange {
+    background: rgba(144, 89, 30, 0.28);
+    color: #f3c58a;
+  }
+  .logo-pink {
+    background: rgba(152, 80, 90, 0.28);
+    color: #f3b7c0;
+  }
+  .logo-cyan {
+    background: rgba(56, 111, 113, 0.28);
+    color: #9de3e0;
+  }
+}
+
+// 主题切换与桌面/应用中心进出共用 260ms 平滑过渡。
+.app-center-page {
+  .sidebar,
+  .topbar,
+  .theme-toggle,
+  .stat,
+  .settings-panel-card,
+  .settings-nav,
+  .detail-card,
+  .app-card,
+  .btn,
+  .filter,
+  .setting-input,
+  .center-search,
+  .field input,
+  .field textarea,
+  .view-toggle,
+  .pagination button,
+  .status,
+  .center-modal,
+  .center-drawer {
+    transition:
+      background-color 0.26s ease,
+      border-color 0.26s ease,
+      color 0.26s ease,
+      backdrop-filter 0.26s ease,
+      box-shadow 0.26s ease;
+  }
+}
+
+.desk-route-enter-active,
+.desk-route-leave-active {
+  transition:
+    opacity 0.26s ease,
+    transform 0.26s ease;
+}
+.desk-route-enter-from {
+  opacity: 0;
+  transform: scale(1.012);
+}
+.desk-route-leave-to {
+  opacity: 0;
+  transform: scale(0.99);
+}
+
+@keyframes glassScrimIn {
+  from {
+    opacity: 0.45;
+    backdrop-filter: blur(8px);
+  }
+  to {
+    opacity: 1;
+    backdrop-filter: blur(var(--glass-blur));
+  }
+}
+@keyframes glassContentIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-center-page :is(.glass-scrim, .center-shell),
+  .desk-route-enter-active,
+  .desk-route-leave-active {
+    animation: none;
+    transition: none;
+  }
+}
+
+// 主内容复用 main 地标，但不继承桌面旧外壳的宽度、间距与滚动设置。
+#pageScroll9 .app-center-page .center-scroll {
+  display: block;
+  width: 100%;
+  max-width: none;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #9aada2 transparent;
+  scrollbar-gutter: stable both-edges;
+}
+
+@media (max-width: 1050px) {
+  .app-center-page {
+    .center-shell {
+      grid-template-columns: 185px minmax(0, 1fr);
+    }
+    .app-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .stat {
+      align-items: flex-start;
+    }
+    .stat-note {
+      display: block;
+      margin: 0;
+    }
+  }
+}
+
+@media (max-width: 760px) {
+  .app-center-page {
+    .center-shell {
+      grid-template-columns: 58px minmax(0, 1fr);
+    }
+    .sidebar {
+      padding: 10px 6px;
+    }
+    .brand-home,
+    .profile-trigger,
+    .nav-item {
+      justify-content: center;
+      padding: 6px;
+      min-height: 38px;
+    }
+    .brand-copy,
+    .brand-home-arrow,
+    .workspace,
+    .nav-label,
+    .nav-text,
+    .nav-count,
+    .profile-meta,
+    .profile-arrow,
+    .help-card,
+    .top-action-btn {
+      display: none;
+    }
+    .center-stats {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .list-card {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 8px;
+    }
+    .detail-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}
+
+@media (max-width: 510px) {
+  .app-center-page {
+    .page-head {
+      flex-wrap: wrap;
+    }
+    .app-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .stat {
+      flex-direction: column;
+      padding: 8px;
+      gap: 5px;
+    }
+    .stat-icon {
+      width: 28px;
+      height: 28px;
+    }
+    .stat-value {
+      font-size: 18px;
+    }
+    .topbar {
+      gap: 6px;
+      padding-inline: 10px;
+    }
+    .top-login {
+      padding-inline: 7px;
+    }
+    .top-user span:nth-child(2) {
+      display: none;
+    }
+    .center-search {
+      flex-basis: 100%;
+    }
+  }
+}

@@ -1,0 +1,704 @@
+// 固定视口与独立滚动区域、桌面舞台和工作栏
+:root {
+  --shell-head: 74px;
+  --desk-icon: 104px;
+  --desk-icon-h: 100px;
+}
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  scroll-behavior: auto;
+}
+body {
+  height: 100dvh;
+  min-height: 0 !important;
+  display: flex;
+  flex-direction: column;
+  transition: none;
+}
+.top {
+  position: relative;
+  flex: 0 0 var(--shell-head);
+  width: 100%;
+  height: var(--shell-head);
+  border-bottom: 1px solid var(--line);
+  transition: none;
+  z-index: 40;
+  background: var(--surface);
+}
+.top .wrap {
+  width: min(94%, 1280px);
+  height: 100%;
+  gap: 16px;
+}
+.top nav {
+  height: auto;
+  white-space: nowrap;
+}
+#pageScroll9 {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-gutter: stable both-edges;
+  overscroll-behavior: contain;
+  scroll-behavior: auto;
+}
+#pageScroll9 .hero,
+#pageScroll9 .hero h1,
+#pageScroll9 .hero p,
+#pageScroll9 .search {
+  animation: none;
+  transition: none;
+}
+#pageScroll9 .side8 {
+  top: 14px;
+}
+#pageScroll9 main {
+  width: min(94%, 1280px);
+}
+body:not(.desk) #pageScroll9 main {
+  padding-bottom: 28px;
+}
+#deskSettings9 {
+  display: none;
+  margin-left: auto;
+  gap: 7px;
+  padding: 8px 13px;
+  border: 1px solid #ffffff42;
+  border-radius: 12px;
+  color: #fff;
+  background: #ffffff14;
+}
+body.desk #deskSettings9 {
+  display: inline-flex;
+}
+body.desk #themeBtn {
+  display: none;
+}
+body.desk #deskSettings9:hover {
+  background: #ffffff32;
+}
+body.desk #pageScroll9 {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  scrollbar-gutter: auto;
+  position: relative;
+}
+body.desk .top {
+  background: transparent;
+  border-bottom: 0;
+  box-shadow: none;
+}
+body.desk #pageScroll9 > .hero {
+  flex: none;
+  align-self: center;
+  width: min(92%, 720px);
+  height: auto;
+  padding: 0;
+  margin: clamp(12px, 3vh, 38px) auto 16px;
+  gap: 0;
+  overflow: visible;
+}
+body.desk #now {
+  font-size: clamp(48px, 7vh, 92px);
+  letter-spacing: -2px;
+  line-height: 1.04;
+}
+body.desk .hero #tag {
+  margin: 6px auto 15px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+body.desk .suggest {
+  max-height: min(320px, 44vh);
+  overflow: auto;
+  scrollbar-width: none;
+}
+body.desk .suggest::-webkit-scrollbar {
+  display: none;
+}
+body.desk .hero .search {
+  height: 46px;
+  width: min(100%, 560px);
+  border-radius: 999px;
+  margin: 0;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 10px 30px rgba(14, 18, 42, 0.24);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+}
+body.desk .hero .search:focus-within {
+  background: rgba(255, 255, 255, 0.26);
+  border-color: rgba(255, 255, 255, 0.5);
+  box-shadow:
+    0 0 0 3px rgba(255, 255, 255, 0.16),
+    0 12px 34px rgba(14, 18, 42, 0.28);
+}
+body.desk .hero .search svg,
+body.desk .hero .search input {
+  color: #fff;
+}
+body.desk .hero .search input::placeholder {
+  color: rgba(255, 255, 255, 0.78);
+}
+body.desk .hero .search kbd {
+  color: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.24);
+}
+body.desk .hero .search .clear:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+body.desk .hero .suggest {
+  color: var(--ink);
+  text-align: left;
+}
+body.desk #pageScroll9 main {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0 18px 8px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+body.desk #view {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+#deskStage9 {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  isolation: isolate;
+  touch-action: none;
+}
+#deskStage9 .launch {
+  position: absolute;
+  width: var(--desk-icon);
+  height: var(--desk-icon-h);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 3px;
+  border: 0;
+  border-radius: 12px;
+  cursor: grab;
+  white-space: normal;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  transform: none;
+  transition: none;
+  outline-offset: -2px;
+}
+#deskStage9 .launch:hover {
+  background: #ffffff12;
+}
+#deskStage9 .launch:active {
+  transform: none;
+}
+#deskStage9 .launch .badge7 {
+  width: var(--desk-badge, 64px);
+  height: var(--desk-badge, 64px);
+  aspect-ratio: 1;
+  border-radius: 24%;
+  pointer-events: none;
+  flex: none;
+  box-shadow:
+    inset 0 1px 1.5px rgba(255, 255, 255, 0.55),
+    inset 0 -3px 6px rgba(16, 18, 46, 0.14),
+    0 8px 20px rgba(10, 14, 38, 0.34);
+  transition:
+    transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 0.18s ease;
+}
+#deskStage9 .launch:hover .badge7 {
+  transform: scale(1.06);
+  box-shadow:
+    inset 0 1px 2px rgba(255, 255, 255, 0.65),
+    inset 0 -3px 6px rgba(16, 18, 46, 0.14),
+    0 12px 26px rgba(10, 14, 38, 0.42);
+}
+#deskStage9 .launch:active .badge7 {
+  transform: scale(0.92);
+}
+#deskStage9 .launch.dragging9 .badge7 {
+  transform: scale(1.08);
+}
+#deskStage9.editing9 .launch:not(.dragging9) .badge7 {
+  animation: desk-wiggle 0.28s ease-in-out infinite alternate;
+}
+#deskStage9.editing9 .launch:nth-child(2n):not(.dragging9) .badge7 {
+  animation-delay: -0.14s;
+}
+#deskStage9 .delBadge9 {
+  position: absolute;
+  left: calc(50% - var(--desk-badge, 64px) / 2 - 5px);
+  top: calc(50% - var(--desk-badge, 64px) / 2 - 17px);
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(235, 236, 245, 0.94);
+  color: #202032;
+  font: 700 15px/1 system-ui;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 2px 8px rgba(10, 14, 38, 0.35);
+  cursor: pointer;
+  z-index: 2;
+  transition:
+    transform 0.15s ease,
+    background 0.15s ease,
+    color 0.15s ease;
+}
+#deskStage9 .delBadge9:hover {
+  transform: scale(1.12);
+  background: var(--danger);
+  color: #fff;
+}
+@keyframes desk-wiggle {
+  from {
+    transform: rotate(-1.6deg);
+  }
+  to {
+    transform: rotate(1.6deg);
+  }
+}
+#deskStage9 .launch .badge7 svg {
+  width: calc(var(--desk-badge, 64px) * 0.46);
+  height: calc(var(--desk-badge, 64px) * 0.46);
+}
+#deskStage9 .launch .name7 {
+  max-width: 100%;
+  width: 100%;
+  text-align: center;
+  color: #fff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--desk-name, 13px);
+  line-height: 1.45;
+  pointer-events: none;
+}
+#deskStage9 .launch.dragging9 {
+  cursor: grabbing;
+  z-index: 20;
+  box-shadow: 0 6px 24px #18132c3d;
+  background: #ffffff20;
+  opacity: 0.94;
+}
+#deskStage9 .flag8 {
+  right: 9px;
+  top: 5px;
+  bottom: auto;
+  width: 18px;
+  height: 18px;
+  font-size: 10px;
+  pointer-events: none;
+}
+#deskPager9 {
+  height: 36px;
+  flex: 0 0 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #fff;
+}
+#deskPager9 .pagerPill9 {
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+#deskPager9 .editPill9 {
+  height: 28px;
+  padding: 0 13px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 560;
+  color: rgba(255, 255, 255, 0.92);
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+#deskPager9 .editPill9:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+#deskPager9 .editPill9.on {
+  background: #fff;
+  color: #202032;
+  border-color: #fff;
+}
+#deskPager9[hidden] {
+  display: none !important;
+}
+#deskPager9 .pagerPill9 button {
+  width: 22px;
+  height: 20px;
+  padding: 0;
+  border-radius: 999px;
+  color: white;
+  background: transparent;
+}
+#deskPager9 .pagerPill9 button:disabled {
+  opacity: 0.3;
+}
+#deskPager9 .pagerPill9 button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.24);
+}
+#deskPager9 .dotPage9 {
+  height: 7px;
+  width: 7px;
+  min-width: 7px;
+  border-radius: 100%;
+  background: rgba(255, 255, 255, 0.45);
+  box-shadow: none;
+  transition:
+    width 0.18s ease,
+    background 0.18s ease;
+}
+#deskPager9 .dotPage9.on {
+  width: 18px;
+  background: white;
+}
+#deskPager9 small {
+  font-size: 11px;
+  color: #ffffffba;
+  margin: 0 5px;
+}
+body.desk .toast {
+  bottom: 56px;
+}
+.emptyDesk9 {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  color: #fff;
+  text-shadow: 0 1px 5px #151332;
+  pointer-events: none;
+  font-size: 14px;
+}
+.emptyDesk9 small {
+  color: #ffffffb8;
+  margin-top: 5px;
+}
+#deskSettingsDrawer9 {
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  width: min(390px, 100%);
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--line);
+  border-radius: 22px 0 0 22px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: -16px 0 60px #17142c35;
+  overflow: hidden;
+  transform: translateX(0);
+}
+#deskSettingsDrawer9[open] {
+  animation: drawer9 0.2s ease-out;
+}
+#deskSettingsDrawer9::backdrop {
+  background: #11152c55;
+  backdrop-filter: blur(3px);
+}
+@keyframes drawer9 {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+.drawer9head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+  padding: 22px 22px 17px;
+}
+.drawer9head h2 {
+  font-size: 20px;
+  font-weight: 700;
+}
+.drawer9head p {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.drawer9head button {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  padding: 0;
+  background: var(--surface2);
+}
+.drawer9content {
+  height: calc(100% - 91px);
+  overflow: auto;
+  scrollbar-width: none;
+  padding: 8px 19px 24px;
+  overscroll-behavior: contain;
+}
+.drawer9content::-webkit-scrollbar {
+  display: none;
+}
+.drawer9section {
+  margin: 16px 0 10px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--muted);
+  padding-left: 3px;
+}
+.setting9row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  white-space: normal;
+  padding: 10px 11px;
+  border-radius: 9px;
+  background: var(--surface);
+}
+button.setting9row:hover {
+  background: var(--surface2);
+}
+.setting9row .setting9left {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  flex: 1;
+}
+.setting9row .setting9ico {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 10px;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.setting9row b {
+  font-size: 13px;
+  white-space: normal;
+}
+.setting9row small {
+  display: block;
+  font-size: 11px;
+  margin-top: 2px;
+  color: var(--muted);
+  white-space: normal;
+}
+.setting9row .chev9 {
+  color: var(--muted);
+}
+.setting9row select {
+  font-size: 12px;
+  width: 96px;
+  margin: 0;
+  padding: 6px 8px;
+  background: var(--surface2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.setting9row .seg9 {
+  display: flex;
+  gap: 3px;
+  background: var(--surface2);
+  border-radius: 9px;
+  padding: 3px;
+  flex: none;
+}
+.seg9 button {
+  padding: 5px 9px;
+  font-size: 12px;
+  border-radius: 7px;
+}
+.seg9 button.on {
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: 0 1px 4px #17142c0d;
+}
+.workReveal9 {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 18px;
+  z-index: 50;
+  display: none;
+  align-items: flex-start;
+  justify-content: center;
+  cursor: n-resize;
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+}
+.workReveal9 span {
+  width: 70px;
+  height: 6px;
+  background: var(--line2);
+  border-radius: 0 0 6px 6px;
+  transition: background 0.15s;
+}
+.workReveal9:hover span,
+.workReveal9:focus-visible span {
+  background: var(--accent);
+}
+body.desk .workReveal9 {
+  display: flex;
+}
+body.desk.barOpen9 .workReveal9 {
+  display: none;
+}
+body.desk .workReveal9 span {
+  background: rgba(255, 255, 255, 0.55);
+}
+// 个人空间顶部导航栏默认收起悬浮，预留导航高度避免与顶部/刘海重叠或展开时遮盖内容。
+body.desk #app > .top {
+  position: fixed;
+  inset: 0 0 auto;
+  transform: translateY(calc(-100% - 4px));
+  transition: transform 0.2s cubic-bezier(0.2, 0.75, 0.25, 1);
+  box-shadow: 0 10px 34px #17142c33;
+  background: #182142ad;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+body.desk.barOpen9 #app > .top,
+body.desk #app > .top:focus-within {
+  transform: translateY(0);
+}
+body.desk #pageScroll9 {
+  margin-top: var(--shell-head);
+}
+@media (max-width: 810px) {
+  :root {
+    --shell-head: 101px;
+  }
+  .top .wrap {
+    padding: 7px 0 6px;
+    height: 100%;
+    gap: 6px;
+    align-content: space-between;
+  }
+  .top .brand {
+    font-size: 19px;
+  }
+  .top .brand svg {
+    width: 30px;
+    height: 30px;
+  }
+  .top nav {
+    height: 38px;
+    order: 6;
+    width: 100%;
+  }
+  .top nav button {
+    padding: 6px 8px;
+    min-width: 0;
+  }
+  #deskSettings9 {
+    padding: 7px 10px;
+    font-size: 12px;
+  }
+  body.desk #pageScroll9 main {
+    padding: 0 7px 4px;
+  }
+  body.desk #pageScroll9 > .hero {
+    margin: 18px auto 8px;
+  }
+  body.desk #now {
+    font-size: clamp(42px, 7vh, 65px);
+  }
+  body.desk .hero #tag {
+    margin: 4px auto 9px;
+    font-size: 12px;
+  }
+  body.desk .hero .search {
+    height: 40px;
+  }
+  .workReveal9 {
+    height: 22px;
+  }
+  .workReveal9 span {
+    height: 5px;
+    width: 72px;
+  }
+  #deskSettingsDrawer9 {
+    border-radius: 16px 0 0 16px;
+  }
+}
+@media (max-height: 590px) {
+  body.desk #pageScroll9 > .hero {
+    margin: 14px auto 8px;
+  }
+  body.desk #now {
+    font-size: 40px;
+  }
+  body.desk .hero #tag {
+    margin: 2px auto 6px;
+  }
+  body.desk .hero .search {
+    height: 37px;
+  }
+}
+@media (max-height: 350px) {
+  body.desk #pageScroll9 > .hero {
+    margin: 3px auto 3px;
+  }
+  body.desk #now,
+  body.desk .hero #tag {
+    display: none;
+  }
+  body.desk .hero .search {
+    height: 34px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.desk #app > .top,
+  #deskSettingsDrawer9[open],
+  #deskStage9.editing9 .launch:not(.dragging9) .badge7 {
+    transition: none;
+    animation: none;
+  }
+}

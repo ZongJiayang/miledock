@@ -1,0 +1,375 @@
+// 工具角标使用更大的点击区，小号减号只标记移除操作。
+.desktop.organizing .icon-remove {
+  inset: -8px -8px auto auto;
+  width: 28px;
+  height: 28px;
+  transform: none;
+  border: 0;
+  background: transparent;
+  color: #732a3a;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+
+  > svg {
+    display: none;
+  }
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    pointer-events: none;
+  }
+
+  &::before {
+    inset: 5px;
+    border: 1px solid #fff8f7;
+    border-radius: 50%;
+    background: #f8dce0;
+    box-shadow: 0 2px 5px #2b182748;
+  }
+
+  &::after {
+    width: 8px;
+    height: 2px;
+    border-radius: 2px;
+    background: currentColor;
+  }
+
+  &:is(:hover, :focus-visible) {
+    color: #fff;
+  }
+
+  &:is(:hover, :focus-visible)::before {
+    border-color: #ffafbb;
+    background: #aa354b;
+  }
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+
+// 自定义图标面板与桌面壁纸保持层次，表单表面和交互色跟随平台主题。
+:root .custom-icon-dialog {
+  --icon-dialog-surface: color-mix(in srgb, var(--surface) 94%, transparent);
+  --icon-dialog-panel: color-mix(in srgb, var(--surface2) 78%, transparent);
+  --icon-dialog-strong: var(--surface);
+  --icon-dialog-ink: var(--ink);
+  --icon-dialog-muted: var(--ink2);
+  --icon-dialog-border: var(--line2);
+  --icon-dialog-accent: var(--accent);
+  --icon-dialog-accent-ink: #fff;
+  --icon-dialog-tint: var(--accent-soft);
+
+  width: min(860px, calc(100% - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  border: 1px solid var(--icon-dialog-border);
+  border-radius: 20px;
+  background: var(--icon-dialog-surface);
+  color: var(--icon-dialog-ink);
+  box-shadow: 0 22px 76px rgb(10 18 23 / 34%);
+  backdrop-filter: blur(22px);
+
+  &[open] {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  &::backdrop {
+    background: color-mix(in srgb, var(--backdrop) 80%, #18251d45);
+    backdrop-filter: blur(6px);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  .icon-dialog-head {
+    align-items: center;
+    padding: 17px clamp(14px, 3vw, 26px);
+    border-bottom: 1px solid var(--icon-dialog-border);
+
+    h2 {
+      font-size: 20px;
+      font-weight: 720;
+      line-height: 1.3;
+    }
+  }
+
+  :is(.icon-dialog-head, .list-head) p {
+    margin-top: 4px;
+    color: var(--icon-dialog-muted);
+    font-size: 13px;
+  }
+
+  :is(.lights, .cat-foot) {
+    display: none;
+  }
+
+  .icon-close {
+    width: 36px;
+    height: 36px;
+    color: var(--icon-dialog-muted);
+    background: var(--icon-dialog-panel);
+  }
+
+  .icon-close:hover {
+    background: var(--icon-dialog-tint);
+    color: var(--icon-dialog-accent);
+  }
+
+  .icon-dialog-body {
+    grid-template-columns: 180px minmax(0, 1fr);
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    overflow: hidden;
+  }
+
+  .icon-cats {
+    gap: 6px;
+    min-width: 0;
+    padding: 13px 10px;
+    border: 0;
+    border-inline-end: 1px solid var(--icon-dialog-border);
+    background: var(--icon-dialog-panel);
+
+    button {
+      min-height: 40px;
+      padding: 8px 9px;
+      color: var(--icon-dialog-muted);
+      line-height: 1.3;
+    }
+
+    button:hover {
+      background: var(--icon-dialog-strong);
+      color: var(--icon-dialog-ink);
+    }
+
+    button.active {
+      background: var(--icon-dialog-tint);
+      color: var(--icon-dialog-accent);
+    }
+
+    button.active::before {
+      display: none;
+    }
+  }
+
+  .icon-panel {
+    gap: 12px;
+    min-height: 0;
+    min-width: 0;
+    padding: clamp(12px, 2vw, 20px);
+    border: 0;
+  }
+
+  .icon-card {
+    min-width: 0;
+    gap: 8px;
+    padding: 14px;
+    border-color: var(--icon-dialog-border);
+    border-radius: 14px;
+    background: var(--icon-dialog-panel);
+  }
+
+  .icon-card:has(.icon-picker) {
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 15px;
+    align-items: start;
+  }
+
+  .icon-picker {
+    grid-row: span 4;
+    gap: 9px;
+  }
+
+  .field-label {
+    color: var(--icon-dialog-ink);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .url-row {
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .input-box {
+    height: 40px;
+    min-width: 0;
+    border-color: var(--icon-dialog-border);
+    background: var(--icon-dialog-strong);
+    color: var(--icon-dialog-muted);
+
+    &:focus-within {
+      border-color: var(--icon-dialog-accent);
+      box-shadow: 0 0 0 2px var(--icon-dialog-tint);
+    }
+
+    input {
+      width: 100%;
+      color: var(--icon-dialog-ink);
+      box-shadow: none;
+    }
+
+    input:focus-visible {
+      outline: none;
+    }
+
+    input::placeholder {
+      color: var(--muted);
+    }
+  }
+
+  :is(.name-box, .text-box) {
+    max-width: none;
+  }
+
+  :is(.preview-wrap, .upload-wrap) {
+    color: var(--icon-dialog-muted);
+  }
+
+  :is(.icon-preview, .upload-preview) {
+    width: 52px;
+    height: 52px;
+    border-radius: 12px;
+  }
+
+  .icon-preview b {
+    font-size: 26px;
+  }
+
+  .edit-badge {
+    right: -3px;
+    bottom: -3px;
+    width: 19px;
+    height: 19px;
+    border-color: var(--icon-dialog-strong);
+    background: var(--icon-dialog-accent);
+    color: var(--icon-dialog-accent-ink);
+  }
+
+  .upload-preview {
+    border-color: var(--icon-dialog-border);
+    background: var(--icon-dialog-strong);
+    color: var(--icon-dialog-muted);
+  }
+
+  .upload-wrap:hover .upload-preview {
+    border-color: var(--icon-dialog-accent);
+    color: var(--icon-dialog-accent);
+  }
+
+  .swatches {
+    gap: 7px;
+    padding: 3px;
+  }
+
+  .swatch {
+    width: 21px;
+    height: 21px;
+    border-color: var(--icon-dialog-border);
+
+    &[aria-pressed='true'] {
+      outline: 2px solid var(--icon-dialog-accent);
+      outline-offset: 2px;
+    }
+  }
+
+  .icon-actions {
+    justify-content: flex-end;
+    gap: 8px;
+    padding-top: 4px;
+  }
+
+  :is(.fetch-btn, .continue-btn, .cancel-edit, .row-btn.added) {
+    padding-inline: 12px;
+    border: 1px solid var(--icon-dialog-border);
+    background: var(--icon-dialog-strong);
+    color: var(--icon-dialog-muted);
+  }
+
+  :is(.fetch-btn, .continue-btn, .cancel-edit, .row-btn.added):hover {
+    border-color: var(--icon-dialog-accent);
+    color: var(--icon-dialog-accent);
+  }
+
+  :is(.save-btn, .row-btn:not(.added)) {
+    background: var(--icon-dialog-accent);
+    color: var(--icon-dialog-accent-ink);
+  }
+
+  :is(.save-btn, .row-btn:not(.added)):hover {
+    background: var(--accent2);
+  }
+
+  .app-row {
+    border-color: var(--icon-dialog-border);
+    background: var(--icon-dialog-strong);
+  }
+
+  .app-row.current {
+    border-color: var(--icon-dialog-accent);
+    background: var(--icon-dialog-tint);
+  }
+
+  .app-badge {
+    background: var(--icon-dialog-tint);
+    color: var(--icon-dialog-accent);
+  }
+
+  .app-info small {
+    color: var(--icon-dialog-muted);
+  }
+}
+
+html[data-theme='dark'] .custom-icon-dialog {
+  --icon-dialog-accent-ink: #1b1333;
+}
+
+@media (max-width: 650px) {
+  :root .custom-icon-dialog {
+    width: calc(100% - 20px);
+    max-height: calc(100dvh - 20px);
+    border-radius: 16px;
+
+    .icon-dialog-body {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    .icon-cats {
+      flex-direction: row;
+      padding: 7px 8px;
+      border: 0;
+      border-bottom: 1px solid var(--icon-dialog-border);
+
+      button {
+        flex: 1 1 auto;
+        justify-content: center;
+        gap: 4px;
+        padding-inline: 6px;
+        font-size: 12px;
+      }
+    }
+
+    .icon-card:has(.icon-picker) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .icon-picker {
+      grid-row: auto;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root .custom-icon-dialog[open] {
+    animation: none;
+  }
+}

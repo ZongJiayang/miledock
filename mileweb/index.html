@@ -1,91 +1,23 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>MileDock · AI 应用空间</title>
-  <link rel="stylesheet" href="css/desktop.css">
-  <link rel="stylesheet" href="css/window.css">
-  <link rel="stylesheet" href="css/app-center.css">
-</head>
-<body>
-<div class="desktop" id="desktop">
-  <div class="wallpaper" id="wallpaper"></div>
-
-  <section class="center-stage">
-    <div class="clock" id="clock">15:56</div>
-    <div class="date" id="date">12月28日 星期一 · 农历十一月二十</div>
-    <label class="search-wrap">
-      <span class="search-icon">⌕</span>
-      <input id="desktopSearch" placeholder="搜索应用内容" autocomplete="off" aria-label="搜索桌面应用">
-      <span class="shortcut">Ctrl K</span>
-    </label>
-
-    <div class="widget-row" id="widgetRow"></div>
-
-    <div class="desk-tabs" id="deskTabs"></div>
-    <div class="desktop-grid" id="desktopGrid"></div>
-  </section>
-
-  <div class="desk-bottom">
-    <div class="dock">
-      <button class="dock-btn" data-tip="我的空间" id="dockApps" aria-label="我的空间">▦</button>
-      <button class="dock-btn" data-tip="工具箱" id="dockTools" aria-label="工具箱">✧</button>
-      <button class="dock-btn" data-tip="组件管理" id="dockPlugins" aria-label="组件管理">⊞</button>
-      <span class="dock-sep"></span>
-      <button class="dock-btn" data-tip="后台管理" id="dockAdmin" aria-label="后台管理">⚙</button>
-      <button class="dock-btn" data-tip="帮助中心" id="dockHelp" aria-label="帮助中心">?</button>
-    </div>
-  </div>
-  <button class="organize" id="organizeBtn">整理桌面</button>
-
-  <div class="settings-panel" id="settingsPanel">
-    <h3>桌面偏好</h3>
-    <div class="setting-row"><span>壁纸主题</span></div>
-    <div class="wallpaper-options">
-      <button class="wallpaper-choice active" data-wall="lake" style="background:url('assets/wall-lake.jpg') center/cover" title="山湖暮色"></button>
-      <button class="wallpaper-choice" data-wall="forest" style="background:url('assets/wall-forest.jpg') center/cover" title="林间晨光"></button>
-      <button class="wallpaper-choice" data-wall="dawn" style="background:url('assets/wall-dawn.jpg') center/cover" title="云海日出"></button>
-    </div>
-    <div class="setting-row"><span>组件插件</span><button class="settings-reset" id="settingsPlugins">后台管理 →</button></div>
-  </div>
-
-  <div class="context-menu" id="contextMenu">
-    <button data-action="newApp">＋ 新增应用</button>
-    <button data-action="upload">⇪ 上传文件夹</button>
-    <button data-action="open">打开</button>
-    <button data-action="organize">整理方式</button>
-  </div>
-
-  <div class="app-center-page" id="appCenterPage" aria-label="个人空间页面">
-    <button class="app-center-back" id="appCenterBack">← 返回个人桌面</button>
-    <div id="appCenterRoot"></div>
-    <div id="platformRoot"></div>
-  </div>
-
-  <div class="window-mask" id="windowMask">
-    <section class="app-window" id="appWindow">
-      <header class="window-bar" id="windowBar">
-        <div class="traffic" id="trafficLights"><i data-win="close" title="关闭"></i><i data-win="min" title="最小化"></i><i data-win="max" title="全屏"></i></div>
-        <div class="window-title" id="windowTitle">工具</div>
-        <button class="window-close" id="windowClose" aria-label="关闭">×</button>
-      </header>
-      <div id="windowContent"></div>
-    </section>
-  </div>
-  <div class="toast" id="toast"></div>
-</div>
-
-<script src="js/extension.js"></script>
-<script src="js/api.js"></script>
-<script src="js/store.js"></script>
-<script src="js/widgets.js"></script>
-<script src="js/tools.js"></script>
-<script src="js/desktop.js"></script>
-<script src="js/app-center.js"></script>
-<script src="js/platform.js"></script>
-<script src="js/extension-init.js"></script>
-<script src="js/widgets.js"></script>
-<script src="js/plugins-admin.js"></script>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="/src/assets/logo.svg" />
+    <title>MileDock · 个人工具平台</title>
+    <script>
+      // 首屏渲染前恢复主题，避免深色模式下先闪一下浅色。
+      try {
+        var saved = JSON.parse(localStorage.getItem('miledock.web.v1') || '{}')
+        if (saved.theme === 'dark') document.documentElement.dataset.theme = 'dark'
+        else if (!saved.theme && matchMedia('(prefers-color-scheme: dark)').matches) {
+          document.documentElement.dataset.theme = 'dark'
+        }
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
 </html>

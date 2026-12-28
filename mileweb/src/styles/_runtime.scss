@@ -1,0 +1,124 @@
+// 内置工具的计时、游戏与输出区域
+.game {
+  background: #171b39;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+.game canvas {
+  width: min(100%, 340px);
+  image-rendering: pixelated;
+  touch-action: none;
+  border-radius: 6px;
+}
+.dir {
+  width: 44px;
+  height: 40px;
+  background: var(--surface2);
+  border: 1px solid var(--line);
+  font-size: 15px;
+}
+.dir:active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.ring {
+  position: relative;
+  width: 210px;
+  height: 210px;
+  margin: 14px auto 6px;
+}
+.ring svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.ring circle {
+  fill: none;
+  stroke-width: 11;
+  stroke-linecap: round;
+}
+.ring .track {
+  stroke: var(--surface2);
+}
+.ring .prog {
+  stroke: var(--accent);
+  transition: stroke-dashoffset 1s linear;
+}
+.ring .timer {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font:
+    700 42px ui-monospace,
+    Menlo,
+    monospace;
+  letter-spacing: -1px;
+  color: var(--ink);
+}
+.ring.done .prog {
+  stroke: #3fbf8f;
+}
+.cfBar {
+  display: flex;
+  height: 14px;
+  border-radius: 8px;
+  overflow: hidden;
+  margin: 6px 0 10px;
+  background: var(--surface2);
+}
+.cfBar i {
+  display: block;
+  height: 100%;
+  transition: width 0.3s;
+}
+.cfBar .cost {
+  background: #ffab8b;
+}
+.cfBar .sur {
+  background: #8f7cf5;
+}
+.statRow {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 14px 0;
+}
+.stat {
+  background: var(--surface2);
+  border-radius: 12px;
+  padding: 10px;
+  text-align: center;
+}
+.stat b {
+  font-size: 19px;
+}
+.stat small {
+  font-size: 12px;
+}
+.history {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.history span {
+  background: var(--surface2);
+  border-radius: 8px;
+  padding: 2px 9px;
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+}
+.result {
+  font:
+    700 34px ui-monospace,
+    Menlo,
+    monospace;
+  color: var(--accent);
+  margin: 8px 0 4px;
+  text-align: center;
+}

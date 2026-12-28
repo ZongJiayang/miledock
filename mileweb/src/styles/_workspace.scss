@@ -1,0 +1,588 @@
+// 工具集、创作、管理及备份页面
+.top .wrap,
+main,
+.hero {
+  width: min(94%, 1280px);
+}
+.top:not(.scrolled) {
+  border-bottom: 1px solid var(--line);
+}
+.desk .top {
+  border-bottom: 0;
+}
+.hero.compact {
+  height: 116px;
+  margin: 22px auto 0;
+  padding: 0 30px;
+  overflow: visible;
+  isolation: auto;
+  border-radius: 20px;
+}
+.hero.compact:before {
+  border-radius: inherit;
+  z-index: 0;
+  pointer-events: none;
+}
+.hero.compact h1,
+.hero.compact .search {
+  position: relative;
+  z-index: 1;
+}
+.hero.compact .search {
+  width: min(470px, 52%);
+  z-index: 7;
+}
+.pill8 {
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  padding: 3px 8px;
+  font-weight: 550;
+  line-height: 1.4;
+  white-space: nowrap;
+  background: var(--surface2);
+  color: var(--ink2);
+}
+.pill8.green {
+  background: #dff6ea;
+  color: #168051;
+}
+.pill8.orange {
+  background: #fff0db;
+  color: #a46819;
+}
+.pill8.purple {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+html[data-theme='dark'] .pill8.green {
+  background: #1b3a30;
+  color: #a0eac8;
+}
+html[data-theme='dark'] .pill8.orange {
+  background: #49391d;
+  color: #ffe0a3;
+}
+.marketShell8 {
+  display: grid;
+  grid-template-columns: 205px minmax(0, 1fr);
+  gap: 26px;
+  margin: 24px 0 0;
+  align-items: start;
+}
+.side8 {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 14px 10px;
+  border-radius: 15px;
+  position: sticky;
+  top: 91px;
+}
+.side8 h3 {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--muted);
+  margin: 6px 11px 8px;
+}
+.side8 .snav8 {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.side8 button {
+  width: 100%;
+  justify-content: flex-start;
+  color: var(--ink2);
+  padding: 9px 11px;
+  min-width: 0;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.side8 button .cut {
+  flex: 1;
+  text-align: left;
+}
+.side8 button:hover {
+  background: var(--surface2);
+}
+.side8 button.on {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.side8 button small {
+  margin-left: auto;
+  font-size: 11px;
+}
+.side8 .line8 {
+  height: 1px;
+  background: var(--line);
+  margin: 15px 6px;
+}
+.marketMain8 {
+  min-width: 0;
+}
+.head8 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 15px;
+}
+.head8 h2 {
+  font-size: 21px;
+}
+.head8 p {
+  font-size: 13px;
+  margin-top: 4px;
+}
+.tools8 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 15px;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.tools8 .row {
+  flex-wrap: wrap;
+}
+.sel8 {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink2);
+  border-radius: 9px;
+  padding: 7px 11px;
+  font-size: 13px;
+}
+.grid.market8 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 15px;
+}
+.market8 .card {
+  border-radius: 15px;
+  position: relative;
+  cursor: default;
+}
+.market8 .card:hover {
+  transform: translateY(-2px);
+}
+.market8 .thumb {
+  aspect-ratio: 2.5;
+  cursor: pointer;
+}
+.market8 .heart {
+  opacity: 1;
+  transform: none;
+}
+.market8 .info {
+  padding: 14px;
+  min-width: 0;
+}
+.market8 .info b {
+  font-size: 15px;
+}
+.market8 .desc8 {
+  font-size: 12px;
+  color: var(--ink2);
+  height: 40px;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  margin: 6px 0 10px;
+}
+.meta8 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.meta8 small {
+  font-size: 11px;
+}
+.action8 {
+  display: flex;
+  gap: 6px;
+  border-top: 1px solid var(--line);
+  padding-top: 11px;
+  margin-top: 12px;
+  align-items: center;
+}
+.action8 button {
+  font-size: 12px;
+  padding: 7px 9px;
+  border-radius: 8px;
+}
+.action8 .primary,
+.action8 .ghost:first-child {
+  flex: 1;
+}
+.action8 .primary {
+  box-shadow: none;
+}
+.grid.market8.list {
+  display: flex;
+}
+.grid.market8.list .card .thumb {
+  width: 165px;
+  height: 110px;
+  aspect-ratio: auto;
+}
+.grid.market8.list .card .info {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 15px;
+  align-items: center;
+}
+.grid.market8.list .action8 {
+  grid-row: 1/4;
+  grid-column: 2;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.grid.market8.list .desc8 {
+  height: auto;
+  margin: 0;
+}
+.profile-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin: 3px 0 18px;
+}
+.profile-section-head p {
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 5px;
+}
+.profile-section-head .row {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.metrics8 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 15px 0 24px;
+}
+.metric8 {
+  padding: 16px 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+.metric8 .symbol8 {
+  display: grid;
+  place-items: center;
+  width: 41px;
+  height: 41px;
+  border-radius: 12px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  flex: none;
+}
+.metric8 small {
+  display: block;
+  font-size: 12px;
+}
+.metric8 strong {
+  font-size: 26px;
+  line-height: 1.2;
+  font-weight: 700;
+  display: block;
+  margin-top: 2px;
+}
+.history-table-wrap {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  overflow: auto;
+}
+.work8 {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.work8 th {
+  background: var(--surface2);
+  color: var(--muted);
+  font-weight: 550;
+  padding: 12px 13px;
+}
+.work8 td {
+  padding: 14px 13px;
+  border-top: 1px solid var(--line);
+  vertical-align: middle;
+}
+.work8 td:last-child {
+  text-align: right;
+}
+.work8 .appcell8 {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 200px;
+  max-width: 265px;
+}
+.appcell8 .mini8 {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  color: white;
+}
+.appcell8 b {
+  max-width: 190px;
+  font-size: 14px;
+}
+.appcell8 small {
+  font-size: 11px;
+}
+.work8 .row {
+  gap: 5px;
+  justify-content: flex-end;
+}
+.work8 button {
+  padding: 6px 8px;
+  font-size: 12px;
+}
+.work8 .ghost {
+  border: 1px solid var(--line);
+}
+.work8 .primary {
+  box-shadow: none;
+}
+.dialogFoot8 {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 15px;
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+}
+.dialogFoot8 small {
+  margin-right: auto;
+}
+.toolDetail8 .thumb {
+  border-radius: 13px;
+  aspect-ratio: 3;
+  margin-bottom: 16px;
+}
+.toolDetail8 .row {
+  flex-wrap: wrap;
+}
+.detailFacts8 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 16px 0;
+}
+.detailFacts8 > div {
+  padding: 12px;
+  background: var(--surface2);
+  border-radius: 10px;
+  min-width: 0;
+}
+.detailFacts8 small {
+  display: block;
+  font-size: 12px;
+}
+.detailFacts8 b {
+  font-size: 15px;
+  margin-top: 2px;
+}
+.manage8list {
+  max-height: 430px;
+  overflow: auto;
+}
+.manage8row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.manage8row b {
+  flex: 1;
+  font-size: 13px;
+}
+.manage8row select {
+  width: 110px;
+  padding: 5px;
+  font-size: 12px;
+  margin: 0;
+}
+.manage8row button {
+  padding: 6px;
+  font-size: 12px;
+}
+.manage8row input[type='checkbox'] {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.data8 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  margin-top: 18px;
+}
+.data8 .panel {
+  padding: 20px;
+  border-radius: 16px;
+}
+.data8 .item {
+  margin-top: 10px;
+  border: 1px solid var(--line);
+}
+.data8 .panel + .panel {
+  margin-top: 0;
+}
+.notice8 {
+  padding: 10px 13px;
+  background: var(--accent-soft);
+  border-radius: 9px;
+  color: var(--ink2);
+  font-size: 12px;
+  margin: 12px 0;
+}
+@media (max-width: 1020px) {
+  .marketShell8 {
+    grid-template-columns: 175px minmax(0, 1fr);
+    gap: 17px;
+  }
+  .grid.market8 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .metrics8 {
+    gap: 8px;
+  }
+  .metric8 {
+    padding: 12px 11px;
+    gap: 8px;
+  }
+  .metric8 .symbol8 {
+    width: 34px;
+    height: 34px;
+  }
+}
+@media (max-width: 810px) {
+  .hero.compact {
+    height: 124px;
+    padding: 16px 5%;
+    gap: 8px;
+  }
+  .hero.compact .search {
+    width: 100%;
+  }
+  .marketShell8 {
+    display: block;
+    margin-top: 17px;
+  }
+  .side8 {
+    position: static;
+    padding: 9px;
+    margin-bottom: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .side8 h3,
+  .side8 .line8 {
+    display: none;
+  }
+  .side8 .snav8 {
+    flex-direction: row;
+    overflow: auto;
+    gap: 4px;
+  }
+  .side8 button {
+    width: auto;
+    flex: none;
+    padding: 7px 10px;
+  }
+  .side8 button small {
+    display: none;
+  }
+  .grid.market8 {
+    gap: 11px;
+  }
+  .market8 .info {
+    padding: 11px;
+  }
+  .market8 .desc8 {
+    height: 36px;
+  }
+  .action8 button {
+    font-size: 11px;
+    padding: 6px;
+  }
+  .desk .launch .flag8 {
+    right: 9px;
+    bottom: 23px;
+  }
+  .metrics8 {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+  .profile-section-head {
+    flex-wrap: wrap;
+  }
+  .profile-section-head .row {
+    justify-content: flex-start;
+  }
+  .data8 {
+    grid-template-columns: 1fr;
+  }
+  .detailFacts8 {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .detailFacts8 > div {
+    padding: 9px;
+  }
+  .grid.market8.list .card .thumb {
+    width: 100px;
+    height: 104px;
+  }
+  .grid.market8.list .card .info {
+    display: block;
+  }
+  .grid.market8.list .action8 {
+    margin-top: 7px;
+  }
+  .manage8row {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 440px) {
+  .market8 .info b {
+    font-size: 13px;
+  }
+  .action8 button {
+    font-size: 11px;
+  }
+  .meta8 small {
+    font-size: 10px;
+  }
+  .head8 h2 {
+    font-size: 19px;
+  }
+  .work8 th,
+  .work8 td {
+    padding: 12px 9px;
+  }
+}

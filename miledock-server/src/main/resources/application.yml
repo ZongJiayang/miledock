@@ -48,7 +48,7 @@ sa-token:
   is-log: false
   is-print: false
 miledock:
-  permit: /client-api/auth/login,/client-api/auth/loginChallenge,/client-api/auth/refresh,/open-api/auth/verifyToken
+  permit: /clientApi/auth/login,/clientApi/auth/login/challenge,/clientApi/auth/refresh,/openApi/auth/verify-token
   origins: ${CORS_ORIGINS:}
   auth:
     verify-service-token: ${MILEDOCK_AUTH_VERIFY_SERVICE_TOKEN:}

@@ -1,0 +1,22 @@
+@use 'base';
+@use 'navigation';
+@use 'cards';
+@use 'overlays';
+@use 'runtime';
+@use 'responsive';
+@use 'profile';
+@use 'desktop';
+@use 'desktop-v3';
+@use 'desktop-app-dialog';
+@use 'appcenter';
+@use 'workspace';
+@use 'market';
+@use 'shell';
+
+// Vue 挂载点占满视口，保持与原型直接挂在 body 下相同的 flex 约束。
+#app {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}

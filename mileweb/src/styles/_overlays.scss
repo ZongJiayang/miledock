@@ -1,0 +1,281 @@
+// 弹窗、菜单、表单与提示
+dialog {
+  width: min(520px, calc(100% - 28px));
+  padding: 22px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 25px 90px #10132b38;
+}
+dialog.wide {
+  width: min(780px, 96%);
+}
+dialog.fullscreen {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--bg);
+}
+dialog.fullscreen[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: app-open 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+dialog.fullscreen .dlg-head {
+  flex: none;
+  padding: 12px clamp(16px, 3vw, 28px);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-bottom: 1px solid var(--line);
+}
+dialog.fullscreen .dlg-head button[aria-label='关闭'] {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 10px;
+  background: var(--surface2);
+}
+dialog.fullscreen .body {
+  flex: 1;
+  min-height: 0;
+  margin-top: 0;
+  overflow-y: auto;
+  padding: 24px clamp(16px, 4vw, 40px) 32px;
+}
+@keyframes app-open {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog.fullscreen[open] {
+    animation: none;
+  }
+}
+dialog[open] {
+  animation: pop 0.22s;
+}
+dialog.closing {
+  animation: fade 0.13s both;
+}
+dialog::backdrop {
+  background: var(--backdrop);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+.dlg-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.dlg-head h2 {
+  font-size: 18px;
+}
+.dlg-head button {
+  padding: 7px;
+  color: var(--ink2);
+}
+.dlg-head button:hover {
+  background: var(--surface2);
+  color: var(--ink);
+}
+dialog .body {
+  margin-top: 18px;
+}
+dialog label {
+  display: block;
+  font-size: 13px;
+  color: var(--ink2);
+  margin-bottom: 12px;
+}
+dialog input,
+dialog textarea,
+dialog select {
+  width: 100%;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  padding: 11px 12px;
+  border-radius: 10px;
+  margin-top: 5px;
+  outline: 0;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+dialog input:focus,
+dialog textarea:focus,
+dialog select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+dialog input[type='range'] {
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: none;
+  accent-color: var(--accent);
+}
+dialog textarea {
+  resize: vertical;
+  min-height: 140px;
+  font:
+    13px/1.65 ui-monospace,
+    Menlo,
+    monospace;
+}
+dialog input[type='file'] {
+  padding: 10px;
+  border-style: dashed;
+}
+dialog select {
+  appearance: none;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position:
+    calc(100% - 16px) 50%,
+    calc(100% - 11px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+.item {
+  display: flex;
+  width: 100%;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 11px;
+  border-radius: 11px;
+  text-align: left;
+}
+.item:hover {
+  background: var(--surface2);
+}
+.item span {
+  margin-left: auto;
+  color: var(--accent);
+  font-size: 13px;
+}
+.item svg {
+  color: var(--accent);
+}
+.tabs {
+  display: flex;
+  gap: 2px;
+  background: var(--surface2);
+  padding: 3px;
+  border-radius: 11px;
+  margin-bottom: 16px;
+}
+.tabs button {
+  flex: 1;
+  padding: 7px;
+  border-radius: 9px;
+  color: var(--ink2);
+}
+.tabs button.on {
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: 0 1px 4px #0001;
+}
+.note {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.7;
+}
+.link {
+  color: var(--accent);
+  text-decoration: none;
+  font-weight: 600;
+  padding: 6px 0;
+}
+.link:hover {
+  text-decoration: underline;
+}
+.menu {
+  position: fixed;
+  z-index: 50;
+  width: max-content;
+  min-width: 196px;
+  max-width: calc(100vw - 16px);
+  padding: 6px;
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 14px 40px #1a153326;
+  display: none;
+}
+.menu.show {
+  display: block;
+  animation: pop 0.14s;
+  transform-origin: top left;
+}
+.menu button {
+  display: flex;
+  width: 100%;
+  justify-content: flex-start;
+  padding: 9px 11px;
+  gap: 11px;
+  border-radius: 9px;
+  font-size: 14px;
+}
+.menu button:hover {
+  background: var(--surface2);
+}
+.menu button svg {
+  color: var(--accent);
+}
+.menu button.danger svg {
+  color: var(--danger);
+}
+.menu hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 5px 0;
+}
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  transform: translate(-50%, 16px);
+  background: var(--ink);
+  color: var(--bg);
+  padding: 11px 18px;
+  border-radius: 12px;
+  box-shadow: 0 10px 30px #0003;
+  z-index: 60;
+  opacity: 0;
+  pointer-events: none;
+  transition: 0.25s;
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  max-width: calc(100% - 24px);
+}
+.toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  pointer-events: auto;
+}
+.toast button {
+  padding: 0 2px;
+  color: #a99bff;
+  font-weight: 700;
+}
