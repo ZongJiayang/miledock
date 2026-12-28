@@ -1,10 +1,14 @@
-/* MileDock Mock Backend API
- * Mirrors the REST/JWT + MCP contract intended for a real backend.
- * All data lives in localStorage (`miledock.db.v1`), uploaded site files in
- * IndexedDB (`miledock.sites.v1`), JWT in `miledock.token.v1`.
- * Swap `request()` with fetch() when connecting the real backend.
+/* MileDock API 适配层
+ * 默认使用真实后端（Sa-Token：请求头 miledock-token）；accessMode === 'mock' 时
+ * 退回浏览器本地 Mock（数据存于 localStorage `miledock.db.v1`、站点文件存于
+ * IndexedDB `miledock.sites.v1`）。登录态保存在 `miledock.token.v1`，
+ * 刷新令牌保存在 `miledock.refreshToken.v1`。
  *
- * Endpoints:
+ * 真实后端接口：
+ *   Auth:      POST /client-api/auth/login|loginChallenge|refresh|logout,
+ *              GET  /client-api/auth/getUserInfo,
+ *              POST /admin-api/auth/app/page|get|create|update|updateStatus|loginPolicies|loginPolicy
+ * Mock 接口：
  *   Auth:      POST /api/auth/register|login|logout, GET /api/auth/me, PATCH /api/users/me
  *   Workspace: GET/PATCH /api/workspace, POST/DELETE /api/workspace/notes|cash, POST /api/workspace/stars
  *   Groups:    GET/POST /api/groups, PATCH/DELETE /api/groups/:id   (iTab-style 标签分组)
@@ -20,6 +24,8 @@
 (function (global) {
   const DB_KEY = 'miledock.db.v1';
   const TOKEN_KEY = 'miledock.token.v1';
+  const REFRESH_KEY = 'miledock.refreshToken.v1';
+  const MODE_KEY = 'miledock.accessMode.v1';
   const SITE_DB = 'miledock.sites.v1';
   const TOKEN_TTL = 7 * 24 * 3600 * 1000;
   const LATENCY = 120;
@@ -101,6 +107,13 @@
   }
   function getToken() { return localStorage.getItem(TOKEN_KEY); }
   function setToken(t) { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); }
+  function getRefreshToken() { return localStorage.getItem(REFRESH_KEY); }
+  function setRefreshToken(t) { t ? localStorage.setItem(REFRESH_KEY, t) : localStorage.removeItem(REFRESH_KEY); }
+  function getAccessMode() { return localStorage.getItem(MODE_KEY) === 'mock' ? 'mock' : 'server'; }
+  function setAccessMode(mode) {
+    if (mode === 'mock') localStorage.setItem(MODE_KEY, 'mock');
+    else localStorage.removeItem(MODE_KEY);
+  }
   function authUser() {
     const token = getToken(); if (!token) return null;
     const session = db.sessions.find(s => s.token === token);
@@ -515,10 +528,76 @@
     fail(404, '接口不存在：' + method + ' ' + path);
   }
 
-  async function request(method, path, body, query) {
-    await sleep(LATENCY);
-    try { const data = await handle(method, path, body || {}, query || {}); return { ok: true, status: 200, data, token: getToken() }; }
-    catch (e) { return { ok: false, status: e.status || 500, error: e.message, token: getToken() }; }
+  function queryString(query) {
+    const params = new URLSearchParams();
+    Object.entries(query || {}).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') params.set(k, String(v));
+    });
+    const s = params.toString();
+    return s ? '?' + s : '';
+  }
+
+  // ---- Real backend (Sa-Token + CommonResult) ----
+  function backendError(data, status) {
+    const e = new Error((data && (data.msg || data.message)) || ('请求失败（HTTP ' + status + '）'));
+    e.status = status === 401 ? 401 : (status || 500);
+    return e;
+  }
+  async function backendFetch(method, path, body, query) {
+    const headers = { Accept: 'application/json' };
+    const token = getToken();
+    if (token) headers['miledock-token'] = token;
+    if (body !== undefined && body !== null) headers['Content-Type'] = 'application/json';
+    const url = path + queryString(query);
+    const res = await fetch(url, { method, headers, body: body === undefined || body === null ? undefined : JSON.stringify(body) });
+    let data = null;
+    try { data = await res.json(); } catch (e) {}
+    if (!res.ok || (data && data.code !== undefined && data.code !== 0)) throw backendError(data, res.status);
+    return data ? (data.data !== undefined ? data.data : data) : null;
+  }
+
+  function request(method, path, body, query) {
+    const serverPath = (getAccessMode() === 'server' && (path.startsWith('/client-api/') || path.startsWith('/admin-api/')));
+    if (serverPath) {
+      return backendFetch(method, path, body, query)
+        .then(data => ({ ok: true, status: 200, data, token: getToken() }))
+        .catch(e => ({ ok: false, status: e.status || 500, error: e.message, token: getToken() }));
+    }
+    return sleep(LATENCY).then(() => {
+      try { return { ok: true, status: 200, data: handle(method, path, body || {}, query || {}), token: getToken() }; }
+      catch (e) { return { ok: false, status: e.status || 500, error: e.message, token: getToken() }; }
+    });
+  }
+
+  // 真实后端登录：POST /client-api/auth/login，成功返回 token + refreshToken
+  async function backendLogin(payload) {
+    setAccessMode('server');
+    const data = await backendFetch('POST', '/client-api/auth/login', payload);
+    if (!data || !data.token) throw new Error('登录响应缺少令牌');
+    setToken(data.token);
+    setRefreshToken(data.refreshToken || null);
+    return { token: data.token, expiresIn: data.expiresIn, refreshExpiresIn: data.refreshExpiresIn };
+  }
+  async function backendLogout() {
+    try {
+      if (getToken()) await backendFetch('POST', '/client-api/auth/logout', {});
+    } catch (e) {}
+    setToken(null);
+    setRefreshToken(null);
+    return { ok: true };
+  }
+  async function backendUserInfo() {
+    const info = await backendFetch('GET', '/client-api/auth/getUserInfo');
+    return {
+      id: info && info.accountId,
+      name: info && info.subjectId ? String(info.subjectId) : 'MileDock 用户',
+      account: info && info.subjectId ? String(info.subjectId) : '',
+      subjectSource: info && info.subjectSource,
+      subjectScope: info && info.subjectScope,
+      subjectType: info && info.subjectType,
+      accountSubjectId: info && info.accountSubjectId,
+      role: 'creator'
+    };
   }
 
   // Build an iframe srcdoc from uploaded site files (inline CSS/JS/images as data URIs)
@@ -562,9 +641,11 @@
     post: (p, b) => request('POST', p, b),
     patch: (p, b) => request('PATCH', p, b),
     del: (p) => request('DELETE', p),
-    getToken, setToken,
+    getToken, setToken, getRefreshToken, setRefreshToken,
+    getAccessMode, setAccessMode,
+    backendLogin, backendLogout, backendUserInfo,
     authUser: () => authUser() ? publicUser(authUser()) : null,
     getSite, buildPreviewSrcDoc,
-    clearDb: () => { localStorage.removeItem(DB_KEY); setToken(null); location.reload(); }
+    clearDb: () => { localStorage.removeItem(DB_KEY); localStorage.removeItem(MODE_KEY); setToken(null); setRefreshToken(null); location.reload(); }
   };
 })(window);

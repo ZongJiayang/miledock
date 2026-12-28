@@ -21,15 +21,17 @@ node server.js   # http://127.0.0.1:4173
 
 ## 数据层
 
-`js/api.js` 是唯一的数据出入口，Mock 后端存于 `localStorage`（`miledock.db.v1`）、站点文件存于 IndexedDB、JWT 存于 `miledock.token.v1`，模拟 120ms 延迟与 401/400/404 响应。
+`js/api.js` 是唯一的数据出入口：默认对接真实后端（`/client-api/`、`/admin-api/`，请求头 `miledock-token`，Sa-Token 令牌存于 `miledock.token.v1`、刷新令牌存于 `miledock.refreshToken.v1`）；登录弹窗可切换「本地 Mock 演示」，Mock 数据存于 `localStorage`（`miledock.db.v1`）、站点文件存于 IndexedDB、令牌存于 `miledock.token.v1`，模拟 120ms 延迟与 401/400/404 响应。
 
-接入真实后端时只需替换 `js/api.js` 中的 `request()` 为 `fetch()`（附后端 Sa-Token 请求头 `miledock-token`，值直接填令牌，不加 Bearer），并将静态站点目录写入对象存储/文件服务，返回可访问的预览 URL；前端其余模块无需改动。
+真实后端下，`/api/...` 的个人空间 / 应用 / 插件等 Mock 数据仍可本地演示；认证、应用配置与登录态均走后端。也可在控制台执行 `MileApi.setAccessMode('server')` / `MileApi.setAccessMode('mock')` 切换模式，`MileApi.clearDb()` 重置本地数据。
 
 ### 主要接口
 
 | 模块 | 接口 |
 |---|---|
-| 鉴权 | `POST /api/auth/register\|login\|logout`、`GET /api/auth/me`、`PATCH /api/users/me` |
+| 登录（真实后端） | `POST /client-api/auth/login`、`GET /client-api/auth/getUserInfo`、`POST /client-api/auth/logout`；登录弹窗选择「真实后端（Sa-Token）」时使用，用户名/密码对应后端账号 |
+| 应用配置（真实后端） | `GET /admin-api/auth/app/page`、`GET /admin-api/auth/app/loginPolicies`、`POST /admin-api/auth/app/create`、`POST /admin-api/auth/app/update`、`POST /admin-api/auth/app/updateStatus`；需登录且具备相应权限（修改需 `super_admin`） |
+| 鉴权（Mock） | `POST /api/auth/register\|login\|logout`、`GET /api/auth/me`、`PATCH /api/users/me` |
 | 个人空间 | `GET/PATCH /api/workspace`、`POST/DELETE /api/workspace/notes\|cash`、`POST /api/workspace/stars` |
 | 标签分组 | `GET/POST /api/groups`、`PATCH/DELETE /api/groups/:id` |
 | 我的应用 | `GET/POST /api/apps`、`GET/PATCH/DELETE /api/apps/:code`、`POST /api/apps/upload`、资源与活动记录 |

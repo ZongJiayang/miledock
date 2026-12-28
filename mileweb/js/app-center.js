@@ -47,6 +47,8 @@
           <div class="ac-nav-label">探索与创造</div>
           <a class="ac-nav-item active" href="#" data-route="apps"><span class="ac-nav-icon">▦</span><span>我的应用</span><span class="ac-nav-count" id="navCount">06</span></a>
           <a class="ac-nav-item" href="#" data-route="discover"><span class="ac-nav-icon">◫</span><span>发现灵感</span></a>
+          <div class="ac-nav-label">工作台管理</div>
+          <a class="ac-nav-item" href="#" data-route="appConfig"><span class="ac-nav-icon">⚙</span><span>应用配置</span></a>
           <div class="ac-nav-label">个人设置</div>
           <a class="ac-nav-item" href="#" data-route="account"><span class="ac-nav-icon">♙</span><span>账号与安全</span></a>
           <a class="ac-nav-item" href="#" data-route="preferences"><span class="ac-nav-icon">⚙</span><span>偏好设置</span></a>
@@ -111,8 +113,21 @@
               </div>
             </section>
           </div>
+          <div class="ac-page-view" id="appConfigPage">
+            <div class="ac-settings-heading"><div class="ac-eyebrow">APP CONFIGURATION</div><h1>应用配置</h1><p>登记接入应用、启停状态与登录策略；仅超级管理员可修改。</p></div>
+            <section class="ac-settings-panel-card">
+              <div class="ac-panel-head" style="padding:0 0 14px"><div><div class="ac-panel-title">接入应用</div><div class="ac-panel-sub">对应后端 /admin-api/auth/app 管理接口</div></div><button class="ac-btn ac-btn-primary" data-act="appConfigCreate">＋ 登记应用</button></div>
+              <div id="appConfigList"></div>
+            </section>
+            <section class="ac-settings-panel-card" style="margin-top:15px">
+              <div class="ac-panel-head" style="padding:0 0 14px"><div><div class="ac-panel-title">登录策略</div><div class="ac-panel-sub">选择应用查看其登录策略与认证方式</div></div><select class="ac-setting-input" id="appConfigAppSelect" style="width:auto;min-width:180px"></select></div>
+              <div id="appConfigPolicies"></div>
+            </section>
+          </div>
         </main>
       </div>
+
+      <div class="ac-modal-backdrop" id="appConfigModal"><div class="ac-modal"><div class="ac-modal-head"><h2 id="appConfigModalTitle">登记应用</h2><button class="ac-close" data-act="appConfigClose">×</button></div><div class="ac-modal-body" id="appConfigModalBody"></div><div class="ac-modal-actions"><button class="ac-btn" data-act="appConfigClose">取消</button><button class="ac-btn ac-btn-primary" data-act="appConfigSubmit">保存</button></div></div></div>
 
       <div class="ac-modal-backdrop" id="createModal"><div class="ac-modal"><div class="ac-modal-head"><h2>创建应用</h2><button class="ac-close" data-act="closeModal">×</button></div><div class="ac-modal-body"><div class="ac-field"><label>应用名称 <span style="color:#e05c68">*</span></label><input id="appName" placeholder="例如：我的学习搭子" maxlength="64"><div class="ac-hint">给你的新应用起一个喜欢的名字。</div></div><div class="ac-field"><label>应用描述</label><textarea id="appDesc" placeholder="它可以帮你做什么？写下一点想法吧（选填）" maxlength="512"></textarea></div></div><div class="ac-modal-actions"><button class="ac-btn" data-act="closeModal">取消</button><button class="ac-btn ac-btn-primary" data-act="confirmCreate">创建应用</button></div></div></div>
 
@@ -122,7 +137,7 @@
         <div class="ac-drawer-content" id="drawerContent"></div>
       </aside>
 
-      <div class="ac-login-backdrop" id="loginBackdrop"><section class="ac-login-card" role="dialog" aria-modal="true"><button class="ac-login-close" data-act="closeLogin" aria-label="关闭">×</button><div class="ac-login-brand"><span class="ac-login-brand-mark">M</span><div><strong>MileDock</strong><div style="font-size:10px;color:#9aa2b2;letter-spacing:1px">MAKE · PLAY · CREATE</div></div></div><h2 id="loginTitle">欢迎回来</h2><p id="loginSubtitle">登录后继续管理你的应用与创作。</p><div class="ac-login-field"><label>邮箱 / 手机号</label><input id="loginAccount" placeholder="请输入邮箱或手机号" autocomplete="username"></div><div class="ac-login-field" id="loginPasswordRow"><label>密码</label><input id="loginPassword" type="password" placeholder="请输入密码" autocomplete="current-password"></div><div class="ac-login-field" id="loginConfirmRow" hidden><label>确认密码</label><input id="loginConfirm" type="password" placeholder="请再次输入密码"></div><button class="ac-login-submit" id="loginSubmit">登录</button><div class="ac-login-links"><button data-act="switchRegister" id="loginModeToggle">注册账号</button><button data-act="switchForgot" id="forgotLink">忘记密码？</button></div><div class="ac-login-notice">演示环境：接口由 MileApi Mock 提供，JWT 保存在 localStorage；接入真实后端时可无缝替换。</div></section></div>
+      <div class="ac-login-backdrop" id="loginBackdrop"><section class="ac-login-card" role="dialog" aria-modal="true"><button class="ac-login-close" data-act="closeLogin" aria-label="关闭">×</button><div class="ac-login-brand"><span class="ac-login-brand-mark">M</span><div><strong>MileDock</strong><div style="font-size:10px;color:#9aa2b2;letter-spacing:1px">MAKE · PLAY · CREATE</div></div></div><h2 id="loginTitle">欢迎回来</h2><p id="loginSubtitle">登录后继续管理你的应用与创作。</p><div class="ac-login-field"><label>用户名</label><input id="loginAccount" placeholder="请输入用户名" autocomplete="username"></div><div class="ac-login-field" id="loginPasswordRow"><label>密码</label><input id="loginPassword" type="password" placeholder="请输入密码" autocomplete="current-password"></div><div class="ac-login-field" id="loginConfirmRow" hidden><label>确认密码</label><input id="loginConfirm" type="password" placeholder="请再次输入密码"></div><div class="ac-login-field" id="loginModeRow"><label>接入模式</label><select id="loginModeSelect"><option value="server">真实后端（Sa-Token）</option><option value="mock">本地 Mock 演示</option></select></div><button class="ac-login-submit" id="loginSubmit">登录</button><div class="ac-login-links"><button data-act="switchRegister" id="loginModeToggle">注册账号</button><button data-act="switchForgot" id="forgotLink">忘记密码？</button></div><div class="ac-login-notice" id="loginNotice">真实后端对接 /client-api/auth/login，令牌通过请求头 miledock-token 传递。</div></section></div>
 
       <div class="ac-profile-menu" id="profileMenu"><button data-act="goAccount">♙　个人资料与账号安全</button><button data-act="goPrefs">⚙　偏好设置</button><button data-act="logout">↪　退出登录</button></div>
       <div class="ac-toast" id="acToast"></div>
@@ -163,10 +178,14 @@
   }
 
   async function loadAll() {
-    const user = api.authUser();
+    const user = api.getAccessMode() === 'server' ? (state.user || await api.backendUserInfo().catch(() => null)) : api.authUser();
     state.user = user;
     save();
     setAuthUI();
+    if (api.getAccessMode() === 'server') {
+      renderAppConfig();
+      return;
+    }
     setBusy(true, '正在同步个人空间…');
     const ok = await refreshWorkspace();
     if (ok !== false) await refreshApps();
@@ -265,6 +284,7 @@
   }
 
   function renderLoginMode() {
+    const server = byId('loginModeSelect').value === 'server';
     const d = {
       login: ['欢迎回来', '登录后继续管理你的应用与创作。', '登录'],
       register: ['创建你的 MileDock 账号', '开启个人创作空间，管理自己的应用。', '注册账号'],
@@ -275,15 +295,19 @@
     $('#loginSubmit').textContent = d[2];
     $('#loginPasswordRow').hidden = loginMode === 'forgot';
     $('#loginConfirmRow').hidden = loginMode !== 'register';
-    $('#loginModeToggle').textContent = loginMode === 'login' ? '注册账号' : '返回登录';
-    $('#loginModeToggle').dataset.act = loginMode === 'login' ? 'switchRegister' : 'switchLogin';
+    $('#loginModeRow').hidden = loginMode !== 'login';
+    $('#loginModeToggle').hidden = server && loginMode === 'login';
     $('#forgotLink').hidden = loginMode !== 'login';
+    $('#loginNotice').textContent = server
+      ? '真实后端对接 /client-api/auth/login，令牌通过请求头 miledock-token 传递。'
+      : '演示环境：接口由 MileApi Mock 提供，令牌保存在 localStorage；可切换真实后端模式。';
   }
 
   function openLogin(force) {
     $('#profileMenu').classList.remove('show');
     closeDetail();
     loginMode = 'login';
+    byId('loginModeSelect').value = api.getAccessMode();
     renderLoginMode();
     $('#loginBackdrop').classList.add('show');
     if (force) acToast('请先登录以访问你的个人空间');
@@ -291,29 +315,110 @@
   }
   function closeLogin() { $('#loginBackdrop').classList.remove('show'); }
 
+  // ---- 应用配置（对接 /admin-api/auth/app） ----
+  let appConfigApps = [];
+  let appConfigEditing = null;
+
+  async function renderAppConfig() {
+    if (!$('#appConfigList')) return;
+    if (api.getAccessMode() !== 'server') {
+      $('#appConfigList').innerHTML = '<p style="font-size:12px;color:#9aa2b2">应用配置需对接真实后端；请在「登录 / 注册」中切换到真实后端模式并登录。</p>';
+      $('#appConfigPolicies').innerHTML = '';
+      $('#appConfigAppSelect').innerHTML = '';
+      return;
+    }
+    $('#appConfigList').innerHTML = '<p style="font-size:12px;color:#9aa2b2">正在加载应用…</p>';
+    const res = await api.get('/admin-api/auth/app/page', { pageNo: 1, pageSize: 100 });
+    handleResult(res, d => {
+      const items = Array.isArray(d) ? d : (d.list || d.items || []);
+      appConfigApps = items;
+      $('#appConfigList').innerHTML = items.map(a => `<div class="ac-resource-row"><div class="ac-resource-icon">▦</div><div class="ac-member-info"><b>${esc(a.name)}</b><span>${esc(a.appCode)}${a.builtin ? ' · 内置' : ''}${a.bound ? ' · 已绑定路由' : ''}</span></div><span class="ac-status ${a.status === 'ENABLED' ? 'on' : 'off'}">${a.status === 'ENABLED' ? '启用' : '停用'}</span><button class="ac-btn" data-act="appConfigEdit" data-id="${a.id}">编辑</button><button class="ac-btn" data-act="appConfigToggle" data-id="${a.id}">${a.status === 'ENABLED' ? '停用' : '启用'}</button></div>`).join('') || '<p style="font-size:12px;color:#9aa2b2">暂无登记应用。</p>';
+      const sel = $('#appConfigAppSelect');
+      sel.innerHTML = items.map(a => `<option value="${a.id}">${esc(a.name)} (${esc(a.appCode)})</option>`).join('');
+      renderAppConfigPolicies();
+    });
+  }
+
+  async function renderAppConfigPolicies() {
+    const appId = Number($('#appConfigAppSelect').value);
+    if (!appId) { $('#appConfigPolicies').innerHTML = ''; return; }
+    const res = await api.get('/admin-api/auth/app/loginPolicies', { appId });
+    handleResult(res, list => {
+      $('#appConfigPolicies').innerHTML = (list || []).map(p => `<div class="ac-resource-row"><div class="ac-resource-icon">⌘</div><div class="ac-member-info"><b>${esc(p.name)}</b><span>${esc(p.code)} · ${esc(p.authType)} / ${esc(p.identityType)} · 访问 ${p.accessTokenTtl}s · 刷新 ${p.refreshTokenTtl}s</span></div><span class="ac-status ${p.status === 'ENABLED' ? 'on' : 'off'}">${p.status === 'ENABLED' ? '启用' : '停用'}</span></div>`).join('') || '<p style="font-size:12px;color:#9aa2b2">该应用暂无登录策略。</p>';
+    });
+  }
+
+  function openAppConfigModal(app) {
+    appConfigEditing = app || null;
+    byId('appConfigModalTitle').textContent = app ? '编辑应用' : '登记应用';
+    byId('appConfigModalBody').innerHTML = app
+      ? `<div class="ac-field"><label>应用编码</label><input value="${esc(app.appCode)}" disabled style="background:#f6f7fa;color:#9aa2b2"></div><div class="ac-field"><label>应用名称 <span style="color:#e05c68">*</span></label><input id="appCfgName" maxlength="128" value="${esc(app.name)}"></div><div class="ac-field"><label>应用说明</label><textarea id="appCfgDesc" maxlength="500">${esc(app.description || '')}</textarea></div>`
+      : `<div class="ac-field"><label>应用编码 <span style="color:#e05c68">*</span></label><input id="appCfgCode" placeholder="小写字母、数字和连字符，如 my-app" maxlength="64"></div><div class="ac-field"><label>应用名称 <span style="color:#e05c68">*</span></label><input id="appCfgName" placeholder="例如：我的应用" maxlength="128"></div><div class="ac-field"><label>应用说明</label><textarea id="appCfgDesc" placeholder="选填" maxlength="500"></textarea></div>`;
+    byId('appConfigModal').classList.add('show');
+  }
+  function closeAppConfigModal() { byId('appConfigModal').classList.remove('show'); }
+
+  async function submitAppConfig() {
+    const name = byId('appCfgName').value.trim();
+    const description = byId('appCfgDesc').value.trim();
+    if (!name) { acToast('请填写应用名称'); return; }
+    let res;
+    if (appConfigEditing) res = await api.post('/admin-api/auth/app/update', { id: appConfigEditing.id, name, description });
+    else res = await api.post('/admin-api/auth/app/create', { appCode: byId('appCfgCode').value.trim(), name, description });
+    handleResult(res, () => { closeAppConfigModal(); acToast('应用配置已保存'); renderAppConfig(); });
+  }
+
+  async function toggleAppConfig(id) {
+    const app = appConfigApps.find(a => a.id === Number(id));
+    if (!app) return;
+    const status = app.status === 'ENABLED' ? 'DISABLED' : 'ENABLED';
+    const res = await api.post('/admin-api/auth/app/updateStatus', { id: app.id, status });
+    handleResult(res, () => { acToast('应用状态已更新'); renderAppConfig(); });
+  }
+
   async function submitLogin() {
     const seq = ++loginSeq;
     const account = $('#loginAccount').value.trim();
     const password = $('#loginPassword').value;
-    if (!account) { acToast('请填写邮箱或手机号'); $('#loginAccount').focus(); return; }
+    if (!account) { acToast('请填写账号'); $('#loginAccount').focus(); return; }
     if (loginMode === 'forgot') { acToast('如果账号存在，重置指引将发送至对应联系方式（演示）'); closeLogin(); return; }
     if (password.length < 6) { acToast('密码至少需要 6 位'); $('#loginPassword').focus(); return; }
     if (loginMode === 'register' && password !== $('#loginConfirm').value) { acToast('两次输入的密码不一致'); return; }
     const btn = $('#loginSubmit');
     btn.disabled = true; btn.textContent = '请求中…';
-    const path = loginMode === 'register' ? '/api/auth/register' : '/api/auth/login';
-    const res = await api.post(path, { account, password });
-    if (seq !== loginSeq) return;
-    btn.disabled = false;
-    handleResult(res, async d => {
-      state.user = d.user;
-      save();
-      setAuthUI();
-      closeLogin();
-      acToast(loginMode === 'register' ? '账号创建成功，欢迎来到 MileDock' : '登录成功，欢迎回来');
-      await loadAll();
-    }, { auth: true });
-    renderLoginMode();
+    try {
+      if (byId('loginModeSelect').value === 'server') {
+        const d = await api.backendLogin({ username: account, password });
+        if (seq !== loginSeq) return;
+        const info = await api.backendUserInfo().catch(() => ({
+          id: 0, name: account, account, subjectId: account, subjectSource: 'MILEDOCK', subjectScope: 'DEFAULT', subjectType: 'ACCOUNT'
+        }));
+        state.user = info;
+        save();
+        setAuthUI();
+        closeLogin();
+        acToast('登录成功，欢迎回来');
+        await loadAll();
+        return;
+      }
+      api.setAccessMode('mock');
+      const path = loginMode === 'register' ? '/api/auth/register' : '/api/auth/login';
+      const res = await api.post(path, { account, password });
+      if (seq !== loginSeq) return;
+      handleResult(res, async d => {
+        state.user = d.user;
+        save();
+        setAuthUI();
+        closeLogin();
+        acToast(loginMode === 'register' ? '账号创建成功，欢迎来到 MileDock' : '登录成功，欢迎回来');
+        await loadAll();
+      }, { auth: true });
+    } catch (e) {
+      if (seq === loginSeq) acToast(e.message || '登录失败，请检查账号密码或后端服务');
+    } finally {
+      btn.disabled = false;
+      renderLoginMode();
+    }
   }
 
   function navigate(page) {
@@ -324,10 +429,11 @@
     $('#accountPage').classList.toggle('active', page === 'account');
     $('#preferencesPage').classList.toggle('active', page === 'preferences');
     $('#discoverPage').classList.toggle('active', page === 'discover');
-    const labels = { apps: '我的应用', account: '账号与安全', preferences: '偏好设置', discover: '发现灵感' };
+    const labels = { apps: '我的应用', account: '账号与安全', preferences: '偏好设置', discover: '发现灵感', appConfig: '应用配置' };
     $('#pageCrumb').innerHTML = '应用中心&nbsp; / &nbsp;<b>' + labels[page] + '</b>';
     if (page === 'account') loadAccountData();
     if (page === 'preferences') syncPrefs();
+    if (page === 'appConfig') renderAppConfig();
   }
 
   let accountSessions = [];
@@ -476,6 +582,11 @@
         if (act === 'saveProfile') { saveProfile(); return; }
         if (act === 'openLogin') { openLogin(); return; }
         if (act === 'savePrefs') { savePrefs(); return; }
+        if (act === 'appConfigCreate') { openAppConfigModal(null); return; }
+        if (act === 'appConfigEdit') { openAppConfigModal(appConfigApps.find(a => a.id === Number(actEl.dataset.id))); return; }
+        if (act === 'appConfigToggle') { toggleAppConfig(actEl.dataset.id); return; }
+        if (act === 'appConfigClose') { closeAppConfigModal(); return; }
+        if (act === 'appConfigSubmit') { submitAppConfig(); return; }
         if (act === 'useTemplate') { showModal({ name: actEl.dataset.name, desc: actEl.dataset.desc }); return; }
       }
       const nav = e.target.closest('.ac-nav-item');
@@ -495,6 +606,7 @@
       if (e.target === byId('createModal')) hideModal();
       if (e.target === byId('drawerMask')) closeDetail();
       if (e.target === byId('loginBackdrop')) closeLogin();
+      if (e.target === byId('appConfigModal')) closeAppConfigModal();
       if (!e.target.closest('#profileMenu') && !e.target.closest('#topUserBtn')) byId('profileMenu').classList.remove('show');
     });
     byId('drawerMask').onclick = closeDetail;
@@ -505,6 +617,8 @@
     byId('sideProfileBtn').onclick = () => { if (state.user) navigate('account'); else openLogin(); };
     byId('topUserBtn').onclick = () => byId('profileMenu').classList.toggle('show');
     byId('loginSubmit').onclick = submitLogin;
+    byId('loginModeSelect').onchange = renderLoginMode;
+    byId('appConfigAppSelect').onchange = renderAppConfigPolicies;
     byId('loginPassword').addEventListener('keydown', e => { if (e.key === 'Enter') submitLogin(); });
     byId('loginAccount').addEventListener('keydown', e => { if (e.key === 'Enter' && loginMode === 'forgot') submitLogin(); });
     byId('searchInput').addEventListener('input', filterApps);
@@ -542,7 +656,9 @@
   }
 
   async function logout() {
-    await api.post('/api/auth/logout', {});
+    if (api.getAccessMode() === 'server') await api.backendLogout();
+    else await api.post('/api/auth/logout', {});
+    api.setAccessMode('mock');
     state.user = null;
     global.MileStore.reset();
     save();
@@ -564,7 +680,8 @@
       await loadAll();
     }
     if (route) navigate(route);
-    if (root && !state.user && $('#loginBackdrop') && !$('#loginBackdrop').classList.contains('show')) openLogin(true);
+    const logged = api.getAccessMode() === 'server' ? !!api.getToken() : !!state.user;
+    if (root && !logged && $('#loginBackdrop') && !$('#loginBackdrop').classList.contains('show')) openLogin(true);
   }
 
   global.MileAppCenter = { mount, navigate, toast: acToast, refreshWorkspace, refreshApps, setAuthUI, openLogin };
