@@ -53,4 +53,4 @@ Auth 的应用范围检查位于登录和方法鉴权之间。`system` 是内置
 
 ## 后续规划
 
-miledock-module-space 个人空间、miledock-module-app 应用与版本、miledock-module-market 工具集、miledock-module-share 分享与访问控制、miledock-module-statistics 统计、miledock-module-open 开放 API、miledock-module-cloud 云数据、miledock-module-mcp 工具接入。miledock-storage 负责文件存储。预留 /open-api/**。本期不创建这些模块。
+miledock-module-space 个人空间、miledock-module-app 应用与版本、miledock-module-market 工具集、miledock-module-share 分享与访问控制、miledock-module-statistics 统计、miledock-module-open 开放 API、miledock-module-cloud 云数据、miledock-module-mcp 工具接入。miledock-storage 负责文件存储。前端位于仓库根目录 `mileweb/`，纯静态独立运行，通过 Nginx 同源代理或 CORS 对接后端。预留 /open-api/**。本期不创建这些模块。

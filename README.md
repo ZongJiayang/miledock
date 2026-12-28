@@ -25,6 +25,7 @@ pom.xml                       父 POM、聚合、依赖和构建插件
 miledock-framework/           common web mybatis redis satoken knife4j log
 miledock-modules/             user system auth
 miledock-server/              应用入口、配置、测试
+mileweb/                      纯静态前端原型（独立运行，不参与 Maven 聚合）
 sql/                          schema.sql、data.sql 和 Auth 应用升级脚本
 deploy/                       Compose、Dockerfile、.env.example
 docs/                         架构、数据字典、开发约定和接口权限表
@@ -91,6 +92,8 @@ mvn -pl miledock-server spring-boot:run
 ```sh
 docker compose -f deploy/docker-compose.yml --profile app up -d --build server
 ```
+
+前端 `mileweb/` 为纯静态站点，随 `web` 服务一起启动，访问 http://localhost:8081；Nginx 将 `/client-api/`、`/admin-api/`、`/open-api/` 和文档路径反向代理到后端 `server:8080`，单条 Compose 命令即可同时拉起前后端。仅需后端容器时仍可只启动 `server`。当前 `mileweb/js/api.js` 使用浏览器本地 Mock 数据；接入真实后端时按其 README 替换 `request()`，并使用请求头 `miledock-token`（不加 Bearer）。
 
 ### 3. 登录调试
 

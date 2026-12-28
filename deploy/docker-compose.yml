@@ -46,6 +46,16 @@ services:
       MILEDOCK_BOOTSTRAP_USERNAME: ${MILEDOCK_BOOTSTRAP_USERNAME:-root}
       MILEDOCK_BOOTSTRAP_PASSWORD: ${MILEDOCK_BOOTSTRAP_PASSWORD:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-}
+  web:
+    image: nginx:1.27-alpine
+    profiles: ["app"]
+    ports: ["8081:80"]
+    volumes:
+      - ../mileweb:/usr/share/nginx/html:ro
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - server
+
   test-pg:
     profiles: ["test"]
     image: postgres:16
