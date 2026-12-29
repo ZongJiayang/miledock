@@ -23,14 +23,24 @@ const remember = ref(false)
 const busy = ref(false)
 const error = ref('')
 
+const ADMIN_ROUTES = new Set([
+  '/appAccess',
+  '/systemUsers',
+  '/systemRoles',
+  '/systemPermissions',
+  '/systemMenus',
+])
+
 const subtitle = computed(() => {
   if (ui.redirect === '/profile') {
     return mode.value === 'guest'
       ? '编辑个人信息需要账密登录，游客仅可浏览与使用工具'
       : '登录后继续编辑个人信息'
   }
-  if (ui.redirect.split('?')[0] === '/appcenter') return '登录后继续进入应用中心'
-  if (ui.redirect.split('?')[0] === '/appAccess') return '应用接入管理需要使用有权限的账号登录'
+  const targetPath = ui.redirect.split('?')[0]
+  if (targetPath === '/appcenter') return '登录后继续进入应用中心'
+  if (targetPath === '/appAccess') return '应用接入管理需要使用有权限的账号登录'
+  if (ADMIN_ROUTES.has(targetPath)) return '系统管理需要使用有权限的账号登录'
   return mode.value === 'guest'
     ? '无需账号密码，立即以游客身份体验'
     : '使用账号密码登录，或切换至游客登录'
@@ -92,8 +102,13 @@ function submitGuest() {
   ui.redirect = ''
   store.loginGuest()
   ui.close()
-  if (target === '/profile' || target.split('?')[0] === '/appAccess') {
-    ui.toast(target === '/profile' ? '游客模式暂不支持编辑个人信息，请使用账密登录' : '请使用有权限的账号进入应用接入管理')
+  const targetPath = target.split('?')[0]
+  if (target === '/profile' || ADMIN_ROUTES.has(targetPath)) {
+    ui.toast(
+      target === '/profile'
+        ? '游客模式暂不支持编辑个人信息，请使用账密登录'
+        : '请使用有权限的账号进入系统管理页面',
+    )
     return
   }
   if (target && target !== route.fullPath) void router.push(target)

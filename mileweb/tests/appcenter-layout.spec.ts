@@ -12,7 +12,7 @@ test('应用中心各菜单正文等宽，短视口仅滚动内部区域', async
   const center = page.locator('.app-center-page')
   const menu = center.getByRole('navigation', { name: '应用中心菜单' })
   const scroll = center.getByRole('main')
-  const heading = scroll.getByRole('heading', { level: 1 })
+  const heading = center.getByRole('heading', { level: 1 })
   const panel = scroll.locator('.apps-panel, .settings-panel-card')
   const initial = await panel.boundingBox()
   expect(initial).not.toBeNull()

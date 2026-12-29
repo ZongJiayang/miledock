@@ -316,7 +316,7 @@ function switchSettingsTab(tab: string) {
       <div class="center-main">
         <header class="topbar">
           <div class="crumb">
-            应用中心&nbsp; / &nbsp;<b>{{ crumb }}</b>
+            应用中心&nbsp; / &nbsp;<h1 ref="heading" tabindex="-1">{{ crumb }}</h1>
           </div>
           <div class="top-actions">
             <button
@@ -353,14 +353,57 @@ function switchSettingsTab(tab: string) {
         <main ref="scroll" class="center-scroll">
           <div class="center-content">
             <template v-if="page === 'apps'">
-              <div class="page-head">
-                <div>
-                  <h1 ref="heading" tabindex="-1">把灵感，变成自己的小应用。</h1>
-                  <p>学习、创作、实验，想做什么就从这里开始。</p>
+              <div class="bar-row">
+                <div class="bar-filters">
+                  <label class="center-search">
+                    <Icon name="search" :size="15" />
+                    <input
+                      id="searchInput"
+                      v-model="query"
+                      type="search"
+                      aria-label="搜索我的应用"
+                      placeholder="找找你的应用…"
+                    />
+                  </label>
+                  <select
+                    v-model="statusFilter"
+                    class="filter"
+                    id="statusFilter"
+                    aria-label="按状态筛选"
+                  >
+                    <option value="ALL">全部状态</option>
+                    <option value="ENABLED">运行中</option>
+                    <option value="DISABLED">已停用</option>
+                  </select>
+                  <select id="sortBtn" v-model="sort" class="filter" aria-label="排序方式">
+                    <option v-for="option in sortOptions" :key="option">{{ option }}</option>
+                  </select>
                 </div>
-                <button type="button" class="btn btn-primary" id="createBtn" @click="askCreate">
-                  <Icon name="plus" :size="17" /> 创建应用
-                </button>
+                <div class="bar-actions">
+                  <div class="view-toggle">
+                    <button
+                      type="button"
+                      :aria-pressed="view === 'grid'"
+                      aria-label="卡片视图"
+                      title="卡片视图"
+                      @click="view = 'grid'"
+                    >
+                      <Icon name="grid" :size="16" />
+                    </button>
+                    <button
+                      type="button"
+                      :aria-pressed="view === 'list'"
+                      aria-label="列表视图"
+                      title="列表视图"
+                      @click="view = 'list'"
+                    >
+                      <Icon name="list" :size="16" />
+                    </button>
+                  </div>
+                  <button type="button" class="btn btn-primary" id="createBtn" @click="askCreate">
+                    <Icon name="plus" :size="15" /> 创建应用
+                  </button>
+                </div>
               </div>
               <section class="center-stats">
                 <div class="stat">
@@ -397,58 +440,7 @@ function switchSettingsTab(tab: string) {
                 </div>
               </section>
 
-              <section class="apps-panel">
-                <div class="panel-head">
-                  <div>
-                    <h2 class="panel-title">我的应用</h2>
-                    <div class="panel-sub">每个应用，都是一个可以继续长大的小作品。</div>
-                  </div>
-                  <select id="sortBtn" v-model="sort" class="filter" aria-label="排序方式">
-                    <option v-for="option in sortOptions" :key="option">{{ option }}</option>
-                  </select>
-                </div>
-                <div class="toolbar">
-                  <label class="center-search">
-                    <Icon name="search" :size="16" />
-                    <input
-                      id="searchInput"
-                      v-model="query"
-                      type="search"
-                      aria-label="搜索我的应用"
-                      placeholder="找找你的应用…"
-                    />
-                  </label>
-                  <select
-                    v-model="statusFilter"
-                    class="filter"
-                    id="statusFilter"
-                    aria-label="按状态筛选"
-                  >
-                    <option value="ALL">全部状态</option>
-                    <option value="ENABLED">运行中</option>
-                    <option value="DISABLED">已停用</option>
-                  </select>
-                  <div class="view-toggle">
-                    <button
-                      type="button"
-                      :aria-pressed="view === 'grid'"
-                      aria-label="卡片视图"
-                      title="卡片视图"
-                      @click="view = 'grid'"
-                    >
-                      <Icon name="grid" :size="16" />
-                    </button>
-                    <button
-                      type="button"
-                      :aria-pressed="view === 'list'"
-                      aria-label="列表视图"
-                      title="列表视图"
-                      @click="view = 'list'"
-                    >
-                      <Icon name="list" :size="16" />
-                    </button>
-                  </div>
-                </div>
+              <section class="apps-panel" aria-label="我的应用">
                 <div class="app-grid" :class="{ 'as-list': view === 'list' }" id="appGrid">
                   <article
                     v-for="app in visible"
@@ -520,17 +512,12 @@ function switchSettingsTab(tab: string) {
             </template>
 
             <AppAccessPage v-else-if="page === 'access'" />
-
             <UsersPage v-else-if="page === 'systemUsers'" />
             <RolesPage v-else-if="page === 'systemRoles'" />
             <PermissionsPage v-else-if="page === 'systemPermissions'" />
             <MenusPage v-else-if="page === 'systemMenus'" />
 
             <div v-else-if="page === 'discover'">
-              <div class="page-head">
-                <h1 ref="heading" tabindex="-1">发现灵感</h1>
-                <p>从一些小而有趣的方向开始，找到下一个想做的应用。</p>
-              </div>
               <section class="settings-panel-card">
                 <h2>灵感正在生长</h2>
                 <p class="sub">这里将逐步收录应用模板、创作案例与入门指南。</p>
@@ -554,10 +541,6 @@ function switchSettingsTab(tab: string) {
             </div>
 
             <div v-else-if="page === 'account'">
-              <div class="page-head">
-                <h1 ref="heading" tabindex="-1">账号与安全</h1>
-                <p>管理你的个人资料、登录方式与账号安全。</p>
-              </div>
               <div class="settings-layout">
                 <nav class="settings-nav">
                   <button
@@ -644,10 +627,6 @@ function switchSettingsTab(tab: string) {
             </div>
 
             <div v-else>
-              <div class="page-head">
-                <h1 ref="heading" tabindex="-1">偏好设置</h1>
-                <p>调整 MileDock 的使用体验，让工作区更符合你的习惯。</p>
-              </div>
               <section class="settings-panel-card">
                 <h2>界面偏好</h2>
                 <p class="sub">这些设置仅影响当前原型体验。</p>

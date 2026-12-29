@@ -4,10 +4,12 @@ import { appAccessApi, type AccessApp, type AppStatus } from '@/api/appAccess'
 import { ApiError } from '@/api/auth'
 import AppDialog from '@/components/AppDialog.vue'
 import Icon from '@/components/Icon.vue'
+import { useMenu } from '@/stores/menu'
 import { useUi } from '@/stores/ui'
 import LoginPoliciesDialog from './LoginPoliciesDialog.vue'
 
 const ui = useUi()
+const menu = useMenu()
 const apps = ref<AccessApp[]>([])
 const total = ref(0)
 const page = ref(1)
@@ -20,6 +22,10 @@ const error = ref('')
 const needsLogin = ref(false)
 const saving = ref(false)
 const selected = ref<AccessApp>()
+const detail = ref<AccessApp | null>(null)
+const detailLoading = ref(false)
+const detailError = ref('')
+
 const nextStatus = computed<AppStatus>(() =>
   selected.value?.status === 'ENABLED' ? 'DISABLED' : 'ENABLED',
 )
@@ -28,6 +34,22 @@ const statusAction = computed(() =>
 )
 const formError = ref('')
 const form = ref({ appCode: '', name: '', description: '' })
+const keyword = ref('')
+const statusFilter = ref<'ALL' | AppStatus>('ALL')
+
+const canCreate = computed(() => menu.canWrite('auth:app:create'))
+const canUpdate = computed(() => menu.canWrite('auth:app:update'))
+const canUpdateStatus = computed(() => menu.canWrite('auth:app:update-status'))
+
+const filteredApps = computed(() => {
+  const key = keyword.value.trim().toLowerCase()
+  return apps.value.filter(
+    (app) =>
+      (!key || `${app.name} ${app.appCode} ${app.description ?? ''}`.toLowerCase().includes(key)) &&
+      (statusFilter.value === 'ALL' || app.status === statusFilter.value),
+  )
+})
+
 const dateFormat = new Intl.DateTimeFormat('zh-CN', {
   dateStyle: 'medium',
   timeStyle: 'short',
@@ -52,6 +74,21 @@ async function load(targetPage = page.value) {
       cause instanceof ApiError ? cause.message : '无法加载应用，请稍后重试'
   } finally {
     loading.value = false
+  }
+}
+
+async function openDetail(app: AccessApp) {
+  selected.value = app
+  detail.value = app
+  detailError.value = ''
+  detailLoading.value = true
+  ui.open('appAccessDetail')
+  try {
+    detail.value = await appAccessApi.get(app.id)
+  } catch (cause) {
+    detailError.value = cause instanceof ApiError ? cause.message : '无法加载应用详情'
+  } finally {
+    detailLoading.value = false
   }
 }
 
@@ -136,96 +173,146 @@ onMounted(() => void load())
 </script>
 
 <template>
-  <div class="access-page">
-    <header class="page-head">
-      <div>
-        <h1 tabindex="-1">应用接入管理</h1>
-        <p>登记接入认证中心的应用，管理启停状态和登录策略。</p>
+  <div class="access-page sys-page">
+    <form class="bar-row" @submit.prevent="load()">
+      <div class="bar-filters">
+        <label class="center-search">
+          <Icon name="search" :size="15" />
+          <input
+            v-model="keyword"
+            type="search"
+            placeholder="按应用名称或编码搜索…"
+            aria-label="搜索应用"
+          />
+        </label>
+        <select v-model="statusFilter" class="filter" aria-label="应用状态">
+          <option value="ALL">全部状态</option>
+          <option value="ENABLED">已启用</option>
+          <option value="DISABLED">已停用</option>
+        </select>
+        <button
+          v-if="keyword || statusFilter !== 'ALL'"
+          type="button"
+          class="btn"
+          @click="keyword = ''; statusFilter = 'ALL'"
+        >
+          重置
+        </button>
       </div>
-      <button
-        class="btn btn-primary"
-        :disabled="!loaded || loading || saving"
-        @click="openEditor()"
-      >
-        <Icon name="plus" :size="17" /> 登记应用
-      </button>
-    </header>
-
-    <section
-      class="apps-panel"
-      aria-labelledby="access-list-heading"
-      :aria-busy="loading"
-    >
-      <header class="panel-head">
-        <h2 id="access-list-heading" class="panel-title">接入应用</h2>
-        <button class="btn" :disabled="loading || saving" @click="load()">
+      <div class="bar-actions">
+        <button type="button" class="btn" :disabled="loading || saving" @click="load()">
           刷新
         </button>
-      </header>
+        <button
+          type="button"
+          class="btn btn-primary"
+          :disabled="!loaded || loading || saving || !canCreate"
+          :title="canCreate ? '' : '需要 auth:app:create 权限'"
+          @click="openEditor()"
+        >
+          <Icon name="plus" :size="15" /> 登记应用
+        </button>
+      </div>
+    </form>
+
+    <section class="apps-panel" aria-label="接入应用" :aria-busy="loading">
       <p v-if="loading && !loaded" class="empty" role="status">正在加载应用…</p>
-      <div v-else-if="error" class="empty access-error-state">
+      <div v-else-if="error" class="empty sys-error-state access-error-state">
         <p role="alert">{{ error }}</p>
         <button v-if="needsLogin" class="btn" @click="ui.open('login')">
           重新登录
         </button>
       </div>
-      <p v-else-if="!apps.length" class="empty">暂无接入应用</p>
-      <div v-else class="app-grid">
-        <article v-for="app in apps" :key="app.id" class="app-card access-card">
-          <div class="app-card-top">
-            <span class="app-logo" :class="{ 'logo-blue': !app.bound }">
-              <Icon :name="app.builtin ? 'layers' : 'box'" :size="21" />
-            </span>
-            <div class="app-main">
-              <h3>{{ app.name }}</h3>
-              <div class="app-code" :title="app.appCode">{{ app.appCode }}</div>
-            </div>
-            <span v-if="app.builtin" class="access-tag">内置</span>
-          </div>
-          <p v-if="app.description" class="app-desc">{{ app.description }}</p>
-          <div class="app-meta">
-            <span
-              class="status"
-              :class="app.status === 'ENABLED' ? 'on' : 'off'"
-            >
-              {{ app.status === 'ENABLED' ? '已启用' : '已停用' }}
-            </span>
-            <span class="access-tag">{{
-              app.bound ? '路由已绑定' : '路由未绑定'
-            }}</span>
-          </div>
-          <div v-if="app.updateTime || app.createTime" class="app-meta-right">
-            <span
-              ><Icon name="clock" :size="13" />
-              {{ timeLabel(app.updateTime || app.createTime) }}</span
-            >
-          </div>
-          <div class="access-actions">
-            <button
-              class="btn"
-              :disabled="loading || saving"
-              @click="openEditor(app)"
-            >
-              编辑
-            </button>
-            <button
-              class="btn"
-              :disabled="loading || saving"
-              @click="openPolicies(app)"
-            >
-              登录策略
-            </button>
-            <button
-              class="btn"
-              :disabled="loading || saving || !!statusBlock(app)"
-              @click="confirmStatus(app)"
-            >
-              {{ app.status === 'ENABLED' ? '停用' : '启用' }}
-            </button>
-          </div>
-          <p v-if="statusBlock(app)" class="app-desc">{{ statusBlock(app) }}</p>
-        </article>
+      <p v-else-if="!filteredApps.length" class="empty">
+        {{ apps.length ? '没有匹配的接入应用' : '暂无接入应用' }}
+      </p>
+
+      <div v-else class="sys-table-wrap">
+        <table class="sys-table">
+          <thead>
+            <tr>
+              <th>应用名称</th>
+              <th>应用编码</th>
+              <th>状态</th>
+              <th>路由绑定</th>
+              <th>会话版本</th>
+              <th>应用说明</th>
+              <th>更新时间</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="app in filteredApps" :key="app.id">
+              <td>
+                <div class="sys-tree-name">
+                  <span class="sys-tree-icon">
+                    <Icon :name="app.builtin ? 'layers' : 'box'" :size="14" />
+                  </span>
+                  <span>{{ app.name }}</span>
+                  <span v-if="app.builtin" class="sys-badge accent">内置</span>
+                </div>
+              </td>
+              <td><span class="sys-code">{{ app.appCode }}</span></td>
+              <td>
+                <span class="status" :class="app.status === 'ENABLED' ? 'on' : 'off'">
+                  {{ app.status === 'ENABLED' ? '已启用' : '已停用' }}
+                </span>
+              </td>
+              <td>
+                <span class="sys-badge" :class="{ accent: app.bound }">
+                  {{ app.bound ? '路由已绑定' : '路由未绑定' }}
+                </span>
+              </td>
+              <td>
+                <span v-if="app.sessionVersion !== undefined" class="sys-code">
+                  v{{ app.sessionVersion }}
+                </span>
+                <span v-else class="sys-muted">—</span>
+              </td>
+              <td class="sys-wrap-cell sys-muted">{{ app.description || '—' }}</td>
+              <td class="sys-muted">{{ timeLabel(app.updateTime || app.createTime) }}</td>
+              <td>
+                <div class="sys-row-actions">
+                  <button
+                    type="button"
+                    class="btn"
+                    :disabled="loading || saving"
+                    @click="openDetail(app)"
+                  >
+                    详情
+                  </button>
+                  <button
+                    type="button"
+                    class="btn"
+                    :disabled="loading || saving || !canUpdate"
+                    @click="openEditor(app)"
+                  >
+                    编辑
+                  </button>
+                  <button
+                    type="button"
+                    class="btn"
+                    :disabled="loading || saving"
+                    @click="openPolicies(app)"
+                  >
+                    登录策略
+                  </button>
+                  <button
+                    type="button"
+                    class="btn"
+                    :disabled="loading || saving || !canUpdateStatus || !!statusBlock(app)"
+                    :title="statusBlock(app)"
+                    @click="confirmStatus(app)"
+                  >
+                    {{ app.status === 'ENABLED' ? '停用' : '启用' }}
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
+
       <div v-if="loaded" class="app-footer">
         <span aria-live="polite">共 {{ total }} 个应用</span>
         <nav v-if="pages > 1" class="pagination" aria-label="应用列表分页">
@@ -247,6 +334,37 @@ onMounted(() => void load())
         </nav>
       </div>
     </section>
+
+    <AppDialog
+      v-if="ui.dialog === 'appAccessDetail' && detail"
+      class="center-modal access-dialog wide"
+      :title="`应用详情 · ${detail.name}`"
+    >
+      <p v-if="detailLoading" class="empty">正在查询应用详情…</p>
+      <p v-else-if="detailError" class="access-error" role="alert">{{ detailError }}</p>
+      <div v-else class="sys-perm-preview">
+        <div class="sys-assign-group">
+          <div class="kv"><span>应用主键</span><b>{{ detail.id }}</b></div>
+          <div class="kv"><span>应用编码</span><b class="sys-code">{{ detail.appCode }}</b></div>
+          <div class="kv"><span>应用名称</span><b>{{ detail.name }}</b></div>
+          <div class="kv">
+            <span>状态</span>
+            <span class="status" :class="detail.status === 'ENABLED' ? 'on' : 'off'">
+              {{ detail.status === 'ENABLED' ? '已启用' : '已停用' }}
+            </span>
+          </div>
+          <div class="kv"><span>内置应用</span><b>{{ detail.builtin ? '是' : '否' }}</b></div>
+          <div class="kv"><span>路由绑定</span><b>{{ detail.bound ? '已绑定' : '未绑定' }}</b></div>
+          <div class="kv"><span>会话版本</span><b>{{ detail.sessionVersion ?? '—' }}</b></div>
+          <div class="kv"><span>应用说明</span><b>{{ detail.description || '—' }}</b></div>
+          <div class="kv"><span>创建时间</span><b>{{ timeLabel(detail.createTime) }}</b></div>
+          <div class="kv"><span>更新时间</span><b>{{ timeLabel(detail.updateTime) }}</b></div>
+        </div>
+      </div>
+      <div class="dialogFoot8">
+        <button class="btn btn-primary" @click="ui.close()">关闭</button>
+      </div>
+    </AppDialog>
 
     <AppDialog
       v-if="ui.dialog === 'appAccessEditor'"
@@ -335,4 +453,5 @@ onMounted(() => void load())
   </div>
 </template>
 
+<style src="../system/system.scss" lang="scss"></style>
 <style src="./appAccess.scss" lang="scss"></style>

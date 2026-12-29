@@ -1,7 +1,7 @@
 -- ============================================================
 -- RBAC 一批数据：与 mileweb 当前前端菜单/路由完全对齐
 -- 前置：已执行 sql/miledock.sql 建 auth_* 表、rbac 建 sys_user/sys_role/sys_permission/sys_user_role/sys_role_permission。
--- 本脚本自包含：sys_menu/sys_role_menu 不存在时自动建表并插入 14 项菜单种子，可独立幂等执行，
+-- 本脚本自包含：sys_menu/sys_role_menu 不存在时自动建表并插入 18 项菜单种子，可独立幂等执行，
 -- 不再依赖先执行 sql/sys_menu_postgresql.sql（该脚本保留为菜单表 DDL + 种子的单独入口）。
 -- 本脚本幂等：角色/权限/菜单按编码 ON CONFLICT DO NOTHING，关联用 NOT EXISTS 防重复。
 --
@@ -9,7 +9,7 @@
 --  1) 角色 3 个（内置）：super_admin 超级管理员、admin 管理员、user 普通用户
 --  2) 权限 27 个：system:user(5) + system:role(5) + system:permission(7) + system:menu(5) + auth:app(5)
 --  3) 角色权限：super_admin=27 全部；admin=日常管理子集(20)；user=无管理权限(0，靠前端 requiresAccount/游客兜底)
---  4) 角色菜单：super_admin=14 全部；admin=14 全部；user=11 公开项（排除 requires_account 或带 permission_code 的项）
+--  4) 角色菜单：super_admin=18 全部；admin=18 全部；user=11 公开项（排除 requires_account 或带 permission_code 的项）
 --  5) 示例用户 3 个：按 auth_account.id=1/6/7 绑定（不存在时自动跳过，不建假账号），分别授 super_admin/admin/user
 -- ============================================================
 
@@ -60,7 +60,7 @@ CREATE TABLE IF NOT EXISTS "public"."sys_role_menu" (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS "uk_sys_role_menu_role_menu" ON "public"."sys_role_menu" ("role_id","menu_id") WHERE "deleted" = false;
 
--- 14 项工作台菜单种子（与 sql/sys_menu_postgresql.sql、前端 FALLBACK_MENUS 一致）
+-- 18 项工作台菜单种子（与 sql/sys_menu_postgresql.sql、前端 FALLBACK_MENUS 一致）
 INSERT INTO public.sys_menu (parent_id,code,name,path,icon,permission_code,placement,group_name,requires_account,visible,sort,status) VALUES
   (0,'top-home','个人空间','/home','grid',NULL,'TOP',NULL,false,true,10,'ENABLED'),
   (0,'top-appcenter','应用中心','/appcenter','box',NULL,'TOP',NULL,false,true,20,'ENABLED'),
@@ -75,8 +75,17 @@ INSERT INTO public.sys_menu (parent_id,code,name,path,icon,permission_code,place
   (0,'center-discover','发现灵感','/appcenter?section=discover','compass',NULL,'APPCENTER','探索与创造',false,true,20,'ENABLED'),
   (0,'center-account','账号与安全','/appcenter?section=account','user',NULL,'APPCENTER','个人设置',false,true,10,'ENABLED'),
   (0,'center-preferences','偏好设置','/appcenter?section=preferences','gear',NULL,'APPCENTER','个人设置',false,true,20,'ENABLED'),
-  (0,'center-access','应用接入管理','/appAccess','gear','auth:app:query','APPCENTER',NULL,true,true,30,'ENABLED')
+  (0,'center-access','应用接入管理','/appAccess','gear','auth:app:query','APPCENTER','系统管理',true,true,10,'ENABLED'),
+  (0,'center-system-users','用户管理','/systemUsers','user','system:user:query','APPCENTER','系统管理',true,true,20,'ENABLED'),
+  (0,'center-system-roles','角色管理','/systemRoles','layers','system:role:query','APPCENTER','系统管理',true,true,30,'ENABLED'),
+  (0,'center-system-permissions','权限管理','/systemPermissions','shield','system:permission:query','APPCENTER','系统管理',true,true,40,'ENABLED'),
+  (0,'center-system-menus','菜单管理','/systemMenus','menu','system:menu:query','APPCENTER','系统管理',true,true,50,'ENABLED')
 ON CONFLICT DO NOTHING;
+
+-- 存量库升级：把已有的应用接入管理归入“系统管理”分组
+UPDATE public.sys_menu
+SET group_name = '系统管理', sort = 10, update_time = CURRENT_TIMESTAMP
+WHERE code = 'center-access' AND NOT deleted AND (group_name IS DISTINCT FROM '系统管理' OR sort <> 10);
 
 -- ---------- 1. 角色 sys_role ----------
 INSERT INTO public.sys_role (code, name, status, remark) VALUES
@@ -146,15 +155,19 @@ WHERE r.code = 'admin' AND NOT r.deleted
 
 -- user：不授予任何管理权限（工作台公开菜单由前端 requiresAccount 与游客兜底控制）
 
--- ---------- 4. 角色菜单 sys_role_menu（与前端 14 项菜单对齐）----------
+-- ---------- 4. 角色菜单 sys_role_menu（与前端 18 项菜单对齐）----------
 -- 前端菜单清单（code / 路由 / 可见条件）：
 --   TOP:      top-home /home, top-appcenter /appcenter
 --   ACCOUNT:  account-profile /profile(账密), account-space /space, account-appcenter /appcenter,
 --             account-app-access /appAccess(账密+auth:app:query), account-fav /fav, account-history /history, account-data /data
 --   APPCENTER:center-apps /appcenter, center-discover /appcenter?section=discover,
 --             center-account /appcenter?section=account, center-preferences /appcenter?section=preferences,
---             center-access /appAccess(账密+auth:app:query)
--- super_admin / admin：全部 14 项
+--             center-access /appAccess(系统管理,账密+auth:app:query),
+--             center-system-users /systemUsers(系统管理,账密+system:user:query),
+--             center-system-roles /systemRoles(系统管理,账密+system:role:query),
+--             center-system-permissions /systemPermissions(系统管理,账密+system:permission:query),
+--             center-system-menus /systemMenus(系统管理,账密+system:menu:query)
+-- super_admin / admin：全部 18 项
 INSERT INTO public.sys_role_menu (role_id, menu_id)
 SELECT r.id, m.id FROM public.sys_role r
 JOIN public.sys_menu m ON NOT m.deleted AND m.status = 'ENABLED' AND m.visible = true
@@ -199,4 +212,4 @@ COMMIT;
 -- LEFT JOIN public.sys_role_menu rm ON rm.role_id = r.id AND NOT rm.deleted
 -- WHERE r.code IN ('super_admin','admin','user') AND NOT r.deleted
 -- GROUP BY r.code ORDER BY r.code;
--- 期望：super_admin 27/14，admin 20/14，user 0/11
+-- 期望：super_admin 27/18，admin 20/18，user 0/11

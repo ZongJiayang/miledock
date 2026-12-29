@@ -1,6 +1,14 @@
 .app-center-page {
+  .access-head-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+  }
+
   .access-page .panel-head {
-    margin-bottom: 12px;
+    margin-bottom: 10px;
   }
 
   .access-error-state .btn,
@@ -144,6 +152,25 @@
   .access-error {
     margin-top: 8px;
     color: var(--danger);
+  }
+
+  .access-dialog .kv {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 7px 0;
+    border-bottom: 1px solid var(--center-line);
+    font-size: 13px;
+
+    &:last-child {
+      border-bottom: 0;
+    }
+
+    span:first-child {
+      color: var(--center-muted);
+      flex: none;
+    }
   }
 }
 

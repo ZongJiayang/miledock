@@ -15,9 +15,11 @@ const ui = useUi()
 const root = ref<HTMLElement>()
 const open = ref(false)
 const menu = useMenu()
-// 账号菜单由配置驱动；requiresAccount 项仅账密账号可见，后端授权结果为准。
+// 账号菜单由配置驱动；跳过无路径的目录项，requiresAccount 项仅账密账号可见，后端授权结果为准。
 const items = computed(() =>
-  menu.list('ACCOUNT').filter((item) => !item.requiresAccount || store.isAccount),
+  menu
+    .list('ACCOUNT')
+    .filter((item) => !!item.path?.trim() && (!item.requiresAccount || store.isAccount)),
 )
 
 function switchToAccount() {

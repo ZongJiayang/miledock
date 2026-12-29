@@ -23,8 +23,8 @@ const market = computed(() => !!route.meta.market)
 const work = useWorkBar(header, edge, () => desk.value)
 
 const menu = useMenu()
-// 顶部导航由系统菜单配置驱动，授权过滤由后端完成；未拉取完成时使用本地兜底项。
-const nav = computed(() => menu.list('TOP'))
+// 顶部导航由系统菜单配置驱动，授权过滤由后端完成；跳过无路径的目录项。
+const nav = computed(() => menu.list('TOP').filter((item) => !!item.path?.trim()))
 
 watch(
   () => store.isAccount,

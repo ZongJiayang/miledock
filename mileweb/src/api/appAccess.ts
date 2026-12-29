@@ -15,6 +15,7 @@ export interface AccessApp extends AppDetails {
   status: AppStatus;
   builtin: boolean;
   bound: boolean;
+  sessionVersion?: number;
   createTime: string | null;
   updateTime: string | null;
 }
@@ -42,6 +43,12 @@ export const appAccessApi = {
       scope,
       path: base + "/page",
       query: { pageNo, pageSize },
+    }),
+  get: (id: AccessApp["id"]) =>
+    request<AccessApp>({
+      scope,
+      path: base + "/get",
+      query: { id },
     }),
   create: (body: AppDetails & { appCode: string }) =>
     request<AccessApp["id"]>({

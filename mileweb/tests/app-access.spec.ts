@@ -43,6 +43,9 @@ test('管理接入应用和登录策略时使用认证中心接口与会话', as
           pageSize: '20',
         })
         return respond({ list: apps, total: apps.length })
+      case 'get':
+        expect(request.method()).toBe('GET')
+        return respond(apps.find((a) => String(a.id) === url.searchParams.get('id')) ?? null)
       case 'create': {
         expect(request.method()).toBe('POST')
         const details = {
@@ -121,24 +124,27 @@ test('管理接入应用和登录策略时使用认证中心接口与会话', as
   await dialog.getByLabel('应用说明').fill('应用说明')
   await dialog.getByRole('button', { name: '保存', exact: true }).click()
 
-  const card = page.getByRole('article').filter({ hasText: 'test-app' })
+  const row = page.getByRole('row').filter({ hasText: 'test-app' })
   await expect(
-    card.getByRole('button', { name: '启用', exact: true }),
+    row.getByRole('button', { name: '启用', exact: true }),
   ).toBeDisabled()
-  await card.getByRole('button', { name: '编辑', exact: true }).click()
+  await row.getByRole('button', { name: '详情', exact: true }).click()
+  await expect(dialog).toContainText('test-app')
+  await dialog.getByRole('button', { name: '关闭', exact: true }).first().click()
+  await row.getByRole('button', { name: '编辑', exact: true }).click()
   await expect(dialog.getByLabel('应用编码')).toHaveAttribute('readonly', '')
   await dialog.getByLabel('应用名称').fill('更新后的应用')
   await dialog.getByLabel('应用说明').clear()
   await dialog.getByRole('button', { name: '保存', exact: true }).click()
-  await expect(card).toContainText('更新后的应用')
+  await expect(row).toContainText('更新后的应用')
 
-  const boundApp = page.getByRole('article').filter({ hasText: 'bound-app' })
+  const boundApp = page.getByRole('row').filter({ hasText: 'bound-app' })
   await boundApp.getByRole('button', { name: '停用', exact: true }).click()
   await expect(dialog).toContainText('撤销')
   await dialog.getByRole('button', { name: '停用', exact: true }).click()
   await expect(boundApp).toContainText('已停用')
 
-  await card.getByRole('button', { name: '登录策略' }).click()
+  await row.getByRole('button', { name: '登录策略' }).click()
   await dialog.getByRole('button', { name: '新增策略' }).click()
   await dialog.getByLabel('策略编码').fill('email-otp')
   await dialog.getByLabel('登录方式名称').fill('邮件验证码')
@@ -162,5 +168,5 @@ test('应用接入查询被拒绝时展示后端提示并禁用登记', async ({
   await login(page, account)
   await expect(page.getByRole('alert')).toHaveText('没有应用接入查询权限')
   await expect(page.getByRole('button', { name: '登记应用' })).toBeDisabled()
-  await expect(page.getByRole('article')).toHaveCount(0)
+  await expect(page.getByRole('table')).toHaveCount(0)
 })
