@@ -3,10 +3,14 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Icon from '@/components/Icon.vue'
 import AppAccessPage from '@/modules/appaccess/AppAccessPage.vue'
+import UsersPage from '@/modules/system/UsersPage.vue'
+import RolesPage from '@/modules/system/RolesPage.vue'
+import PermissionsPage from '@/modules/system/PermissionsPage.vue'
+import MenusPage from '@/modules/system/MenusPage.vue'
 import { useUi } from '@/stores/ui'
 import { useWorkspace } from '@/stores/workspace'
 import { useMenu } from '@/stores/menu'
-import type { MenuItem } from '@/api/menu'
+import { isMenuRouteActive, type MenuItem } from '@/api/menu'
 import { generateAppCode, loadCenterApps, saveCenterApps, type CenterApp } from '@/api/appCenter'
 
 // 应用中心各菜单共用一个内容滚动区，侧栏和顶栏始终保留。
@@ -49,12 +53,22 @@ function toggleGlassTheme() {
   glassTheme.value = glassTheme.value === 'dark' ? 'light' : 'dark'
 }
 
-type Page = 'apps' | 'discover' | 'account' | 'preferences' | 'access'
+type Page =
+  | 'apps'
+  | 'discover'
+  | 'account'
+  | 'preferences'
+  | 'access'
+  | 'systemUsers'
+  | 'systemRoles'
+  | 'systemPermissions'
+  | 'systemMenus'
 const menu = useMenu()
-// 侧栏由系统菜单配置驱动；requiresAccount 项仅账密账号可见，分组按配置顺序保留。
+// 侧栏由系统菜单配置驱动；跳过无路径的目录项，requiresAccount 项仅账密账号可见，分组按配置顺序保留。
 const centerGroups = computed(() => {
   const groups: { label: string | null; items: MenuItem[] }[] = []
   for (const item of menu.list('APPCENTER')) {
+    if (!item.path?.trim()) continue
     if (item.requiresAccount && !store.isAccount) continue
     const label = item.groupName
     const group = groups.find((g) => g.label === label)
@@ -63,17 +77,22 @@ const centerGroups = computed(() => {
   }
   return groups
 })
-function pageOf(item: MenuItem): Page {
-  if (!item.path || item.path.startsWith('/appAccess')) return 'access'
-  const section = new URLSearchParams(item.path.split('?')[1] ?? '').get('section')
-  return section === 'discover' || section === 'account' || section === 'preferences' ? section : 'apps'
+const currentSection = computed(() =>
+  typeof route.query.section === 'string' ? route.query.section : null,
+)
+function isActiveItem(item: MenuItem): boolean {
+  return isMenuRouteActive(item.path, route.path, currentSection.value)
 }
 function goItem(item: MenuItem): void {
   if (item.path) void router.push(item.path)
 }
 const page = computed<Page>(() => {
   if (route.path === '/appAccess') return 'access'
-  const section = route.query.section
+  if (route.path === '/systemUsers') return 'systemUsers'
+  if (route.path === '/systemRoles') return 'systemRoles'
+  if (route.path === '/systemPermissions') return 'systemPermissions'
+  if (route.path === '/systemMenus') return 'systemMenus'
+  const section = currentSection.value
   return section === 'discover' || section === 'account' || section === 'preferences'
     ? section
     : 'apps'
@@ -98,12 +117,21 @@ const settingsTab = ref('profile')
 const prefView = ref('卡片视图')
 const prefLang = ref('简体中文')
 
-const crumb = computed(
-  () =>
-    ({ apps: '我的应用', discover: '发现灵感', account: '账号与安全', preferences: '偏好设置', access: '应用接入管理' })[
-      page.value
-    ],
-)
+const defaultCrumbs: Record<Page, string> = {
+  apps: '我的应用',
+  discover: '发现灵感',
+  account: '账号与安全',
+  preferences: '偏好设置',
+  access: '应用接入管理',
+  systemUsers: '用户管理',
+  systemRoles: '角色管理',
+  systemPermissions: '权限管理',
+  systemMenus: '菜单管理',
+}
+const crumb = computed(() => {
+  const active = menu.list('APPCENTER').find((item) => isActiveItem(item))
+  return active?.name || defaultCrumbs[page.value]
+})
 const filtered = computed(() => {
   const key = query.value.trim().toLowerCase()
   const list = apps.value.filter(
@@ -151,9 +179,15 @@ function appIcon(app: CenterApp) {
   return appIcons[app.glyph] ?? 'box'
 }
 function go(next: Page) {
-  void router.push(
-    next === 'access' ? '/appAccess' : { path: '/appcenter', query: next === 'apps' ? {} : { section: next } },
-  )
+  const routeMap: Partial<Record<Page, string>> = {
+    access: '/appAccess',
+    systemUsers: '/systemUsers',
+    systemRoles: '/systemRoles',
+    systemPermissions: '/systemPermissions',
+    systemMenus: '/systemMenus',
+  }
+  const direct = routeMap[next]
+  void router.push(direct ?? { path: '/appcenter', query: next === 'apps' ? {} : { section: next } })
 }
 function backHome() {
   void router.push('/home')
@@ -245,7 +279,7 @@ function switchSettingsTab(tab: string) {
               type="button"
               class="nav-item"
               :aria-label="item.name"
-              :aria-current="page === pageOf(item) ? 'page' : undefined"
+              :aria-current="isActiveItem(item) ? 'page' : undefined"
               :title="item.name"
               @click="goItem(item)"
             >
@@ -486,6 +520,11 @@ function switchSettingsTab(tab: string) {
             </template>
 
             <AppAccessPage v-else-if="page === 'access'" />
+
+            <UsersPage v-else-if="page === 'systemUsers'" />
+            <RolesPage v-else-if="page === 'systemRoles'" />
+            <PermissionsPage v-else-if="page === 'systemPermissions'" />
+            <MenusPage v-else-if="page === 'systemMenus'" />
 
             <div v-else-if="page === 'discover'">
               <div class="page-head">
