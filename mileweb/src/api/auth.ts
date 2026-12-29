@@ -90,7 +90,17 @@ export interface UserInfo {
 export const USERNAME_PATTERN = /^[a-zA-Z0-9_.-]{3,64}$/
 export const PASSWORD_MAX = 128
 
+export interface RegisterResult {
+  userId: number
+}
+
 export const authApi = {
+  register: (username: string, password: string, displayName?: string) =>
+    request<RegisterResult>({
+      method: 'POST',
+      path: '/auth/register',
+      body: { username, password, displayName },
+    }),
   login: (username: string, password: string) =>
     request<LoginResult>({
       method: 'POST',

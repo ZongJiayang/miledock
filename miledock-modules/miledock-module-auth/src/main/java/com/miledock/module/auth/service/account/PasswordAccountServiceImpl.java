@@ -51,6 +51,23 @@ public class PasswordAccountServiceImpl implements PasswordAccountService {
     }
 
     @Override
+    @Transactional
+    public long registerPlatformUser(String username, String password, String displayName) {
+        String normalized = LoginIdentityType.USERNAME.normalize(username);
+        if (normalized == null || password == null || password.isBlank()
+                || password.length() < 12 || password.length() > 128) {
+            throw exception(HTTP_400);
+        }
+        // 明文仅在服务端内存中哈希，数据库函数只接收哈希，符合升级脚本“禁止传明文”约束。
+        String hash = hasher.hash(password);
+        String name = displayName == null ? null : displayName.strip();
+        if (name != null && (name.isEmpty() || name.length() > 64)) {
+            name = null;
+        }
+        return passwords.registerPlatformUser(normalized, hash, name);
+    }
+
+    @Override
     public AccountSubjectDTO authenticate(SubjectKeyDTO key, String username, String password) {
         if (!validInput(username, password)) {
             return null;

@@ -9,6 +9,8 @@ import com.miledock.module.auth.controller.client.auth.vo.LoginChallengeRespVO;
 import com.miledock.module.auth.controller.client.auth.vo.LoginReqVO;
 import com.miledock.module.auth.controller.client.auth.vo.LoginRespVO;
 import com.miledock.module.auth.controller.client.auth.vo.RefreshTokenReqVO;
+import com.miledock.module.auth.controller.client.auth.vo.RegisterReqVO;
+import com.miledock.module.auth.controller.client.auth.vo.RegisterRespVO;
 import com.miledock.module.auth.controller.client.auth.vo.UserInfoRespVO;
 import com.miledock.module.auth.service.auth.AppSessionService;
 import com.miledock.module.auth.service.auth.LoginService;
@@ -48,6 +50,14 @@ public class ClientAuthController {
             @RequestBody @Valid LoginReqVO request, HttpServletRequest servletRequest) {
         LoginRespVO session = login.login(request, servletRequest);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(success(session));
+    }
+
+    @PostMapping("/register")
+    @Operation(summary = "平台用户名注册")
+    public ResponseEntity<CommonResult<RegisterRespVO>> register(
+            @RequestBody @Valid RegisterReqVO request, HttpServletRequest servletRequest) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(success(login.register(request, servletRequest)));
     }
 
     @PostMapping("/refresh")

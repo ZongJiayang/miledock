@@ -1,6 +1,7 @@
 package com.miledock.module.auth.service.auth;
 
 import static com.miledock.framework.common.constant.GlobalErrorCodeConstants.HTTP_403;
+import static com.miledock.framework.common.constant.GlobalErrorCodeConstants.HTTP_409;
 import static com.miledock.framework.common.util.ServiceExceptionUtil.exception;
 
 import com.miledock.framework.common.exception.ErrorCode;
@@ -11,6 +12,8 @@ import com.miledock.module.auth.controller.client.auth.vo.LoginChallengeRespVO;
 import com.miledock.module.auth.controller.client.auth.vo.LoginReqVO;
 import com.miledock.module.auth.controller.client.auth.vo.LoginRespVO;
 import com.miledock.module.auth.controller.client.auth.vo.RefreshTokenReqVO;
+import com.miledock.module.auth.controller.client.auth.vo.RegisterReqVO;
+import com.miledock.module.auth.controller.client.auth.vo.RegisterRespVO;
 import com.miledock.module.auth.dal.dataobject.LoginLogDO;
 import com.miledock.module.auth.dal.dataobject.LoginPolicyDO;
 import com.miledock.module.auth.dal.mapper.AuthSessionMapper;
@@ -18,9 +21,11 @@ import com.miledock.module.auth.dal.mapper.LoginPolicyMapper;
 import com.miledock.module.auth.dal.redis.LoginAttemptDAO;
 import com.miledock.module.auth.enums.LoginAuthType;
 import com.miledock.module.auth.service.account.AuthenticatedSubject;
+import com.miledock.module.auth.service.account.PasswordAccountService;
 import com.miledock.module.auth.service.app.AppService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.MDC;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
 import java.time.OffsetDateTime;
@@ -40,15 +45,18 @@ public class LoginServiceImpl implements LoginService {
     private final LoginAttemptDAO attempts;
     private final AppSessionService sessions;
     private final AuthSessionMapper sessionLogs;
+    private final PasswordAccountService passwords;
     private final Map<String, LoginStrategy> strategies;
 
     public LoginServiceImpl(AppService apps, LoginPolicyMapper policies, LoginAttemptDAO attempts,
-                            AppSessionService sessions, AuthSessionMapper sessionLogs, List<LoginStrategy> strategies) {
+                            AppSessionService sessions, AuthSessionMapper sessionLogs,
+                            PasswordAccountService passwords, List<LoginStrategy> strategies) {
         this.apps = apps;
         this.policies = policies;
         this.attempts = attempts;
         this.sessions = sessions;
         this.sessionLogs = sessionLogs;
+        this.passwords = passwords;
         this.strategies = strategies.stream()
                 .collect(Collectors.toUnmodifiableMap(strategy -> strategy.authType().name(), Function.identity()));
     }
@@ -84,6 +92,21 @@ public class LoginServiceImpl implements LoginService {
         }
         SelectedLogin selected = select(request.getAppCode(), request.getPolicyCode(), null);
         return selected.strategy().prepare(selected.app(), selected.policy(), request);
+    }
+
+    @Override
+    public RegisterRespVO register(RegisterReqVO request, HttpServletRequest servletRequest) {
+        String sourceAddress = servletRequest == null ? "" : servletRequest.getRemoteAddr();
+        if (!attempts.reserveRegister(sourceAddress, request.username())) {
+            throw exception(RATE_LIMITED);
+        }
+        try {
+            // 服务端统一哈希后调用 md_register，用户名唯一冲突归一为 409，不泄露底层约束细节。
+            long userId = passwords.registerPlatformUser(request.username(), request.password(), request.displayName());
+            return new RegisterRespVO(userId);
+        } catch (DuplicateKeyException ex) {
+            throw exception(HTTP_409);
+        }
     }
 
     @Override

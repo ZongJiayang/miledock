@@ -39,6 +39,13 @@ public class LoginAttemptDAO {
                 && (identifier == null || belowLimit(prefix + "target:" + identifier.toLowerCase(Locale.ROOT), 3));
     }
 
+    /** 限制同一来源与目标用户名的注册尝试，防止批量开户与用户名枚举。 */
+    public boolean reserveRegister(String sourceAddress, String identifier) {
+        String prefix = KEY_PREFIX + "register:";
+        return belowLimit(prefix + "source:" + sourceAddress, 20)
+                && (identifier == null || belowLimit(prefix + "target:" + identifier.toLowerCase(Locale.ROOT), 3));
+    }
+
     /** 限制同一来源的续签请求，独立于登录和验证码额度。 */
     public boolean reserveRefresh(String sourceAddress) {
         return belowLimit(KEY_PREFIX + "refresh:" + sourceAddress, SOURCE_LIMIT);

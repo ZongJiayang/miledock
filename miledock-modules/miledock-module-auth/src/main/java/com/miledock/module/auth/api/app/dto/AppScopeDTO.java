@@ -8,5 +8,7 @@ package com.miledock.module.auth.api.app.dto;
  * @param subjectSource 业务身份来源
  * @param subjectScope 业务身份命名空间
  * @param subjectType 业务身份类型
+ * @param sessionVersion 应用会话版本，签发与校验会话时须与令牌携带版本一致
  */
-public record AppScopeDTO(long id, String appCode, String subjectSource, String subjectScope, String subjectType) {}
+public record AppScopeDTO(long id, String appCode, String subjectSource, String subjectScope, String subjectType,
+                          long sessionVersion) {}

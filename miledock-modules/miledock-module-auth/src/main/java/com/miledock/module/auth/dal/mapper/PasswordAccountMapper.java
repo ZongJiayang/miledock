@@ -16,6 +16,10 @@ public interface PasswordAccountMapper {
 
     void revokeAccountSessions(@Param("accountId") long accountId, @Param("actor") Long actor);
 
+    /** 调用 md_register 原子创建账号、平台用户与 user 角色绑定，返回平台用户主键。禁止传入明文。 */
+    long registerPlatformUser(@Param("username") String username, @Param("passwordHash") String passwordHash,
+                              @Param("displayName") String displayName);
+
     PasswordCandidateDO findPassword(@Param("key") SubjectKeyDTO key, @Param("username") String username);
 
     List<PasswordCandidateDO> findLoginCandidates(@Param("source") String source, @Param("scope") String scope,

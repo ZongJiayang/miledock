@@ -50,9 +50,10 @@ public class RefreshTokenDAO {
      * @param accountSubjectId 账号身份关联主键
      * @param accountVersion 账号会话版本
      * @param subjectVersion 身份会话版本
+     * @param appVersion 签发时应用会话版本，应用停用后版本递增，旧刷新状态失效
      * @param issuedAt 首次签发时间，纪元秒
      * @param expiresAt 刷新会话截止时间，纪元秒
      */
     public record State(long policyId, long policyVersion, long accountId, long accountSubjectId,
-                        long accountVersion, long subjectVersion, long issuedAt, long expiresAt) {}
+                        long accountVersion, long subjectVersion, long appVersion, long issuedAt, long expiresAt) {}
 }

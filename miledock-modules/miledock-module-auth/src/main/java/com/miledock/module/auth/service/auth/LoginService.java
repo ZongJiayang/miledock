@@ -5,6 +5,8 @@ import com.miledock.module.auth.controller.client.auth.vo.LoginChallengeRespVO;
 import com.miledock.module.auth.controller.client.auth.vo.LoginReqVO;
 import com.miledock.module.auth.controller.client.auth.vo.LoginRespVO;
 import com.miledock.module.auth.controller.client.auth.vo.RefreshTokenReqVO;
+import com.miledock.module.auth.controller.client.auth.vo.RegisterReqVO;
+import com.miledock.module.auth.controller.client.auth.vo.RegisterRespVO;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -18,4 +20,7 @@ public interface LoginService {
 
     /** 消费刷新令牌，复核会话权限并签发新的令牌。 */
     LoginRespVO refresh(RefreshTokenReqVO request, String sourceAddress);
+
+    /** 平台用户名注册：服务端哈希后调用 md_register 建号并绑定 user 角色。 */
+    RegisterRespVO register(RegisterReqVO request, HttpServletRequest servletRequest);
 }

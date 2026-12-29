@@ -29,4 +29,6 @@ public class AppDO extends BaseDO {
     private String lifecycleManager;
     /** 应用启停状态。 */
     private CommonStatusEnum status;
+    /** 应用会话版本，停用或删除应用时由数据库触发器递增，旧版本会话签发后失效。 */
+    private Long sessionVersion;
 }

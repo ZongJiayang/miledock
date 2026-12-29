@@ -10,7 +10,8 @@ import org.apache.ibatis.annotations.Param;
 public interface AuthSessionMapper {
     int insertSession(@Param("session") AuthSessionDO session);
 
-    boolean isActive(@Param("sessionId") String sessionId);
+    /** 会话仍有效且签发版本与应用当前会话版本一致时才视为活跃。 */
+    boolean isActive(@Param("sessionId") String sessionId, @Param("appVersion") long appVersion);
 
     int revokeSession(@Param("sessionId") String sessionId, @Param("reason") String reason, @Param("actor") Long actor);
 

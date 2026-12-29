@@ -11,11 +11,15 @@
             #{session.accountId}, #{session.accountId})
     </insert>
 
+    <!-- 应用会话版本低于当前版本（应用停用或删除触发递增）时，历史会话直接失效。 -->
     <select id="isActive" resultType="boolean">
         SELECT EXISTS (
-            SELECT 1 FROM auth_session
-            WHERE session_id = #{sessionId} AND status = 'ACTIVE' AND NOT deleted
-              AND (access_token_expire_at IS NULL OR access_token_expire_at &gt; now())
+            SELECT 1 FROM auth_session s
+            WHERE s.session_id = #{sessionId} AND s.status = 'ACTIVE' AND NOT s.deleted
+              AND s.app_version = #{appVersion}
+              AND EXISTS (SELECT 1 FROM auth_app a
+                          WHERE a.id = s.app_id AND a.session_version = #{appVersion} AND NOT a.deleted)
+              AND (s.access_token_expire_at IS NULL OR s.access_token_expire_at &gt; now())
         )
     </select>
 

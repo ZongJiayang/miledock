@@ -34,6 +34,9 @@ public class AppRespVO {
     @Schema(description = "是否已绑定服务端路由")
     private final boolean bound;
 
+    @Schema(description = "应用会话版本")
+    private final Long sessionVersion;
+
     @Schema(description = "创建时间")
     private final OffsetDateTime createTime;
 

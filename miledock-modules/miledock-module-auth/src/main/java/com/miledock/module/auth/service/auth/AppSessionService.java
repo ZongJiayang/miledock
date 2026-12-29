@@ -38,6 +38,7 @@ public class AppSessionService {
     private static final String SUBJECT_ID = "auth.subjectId";
     private static final String SUBJECT_VERSION = "auth.subjectVersion";
     private static final String ACCOUNT_VERSION = "auth.accountVersion";
+    private static final String APP_VERSION = "auth.appVersion";
     private static final String POLICY_ID = "auth.policyId";
     private static final String POLICY_VERSION = "auth.policyVersion";
     private static final String AUTH_TYPE = "auth.authType";
@@ -73,7 +74,7 @@ public class AppSessionService {
         long now = Instant.now().getEpochSecond();
         RefreshTokenDAO.State state = new RefreshTokenDAO.State(policy.id(), policy.policyVersion(),
                 association.accountId(), association.accountSubjectId(), association.accountSessionVersion(),
-                association.subjectSessionVersion(), now, now + policy.refreshTokenTtl());
+                association.subjectSessionVersion(), app.sessionVersion(), now, now + policy.refreshTokenTtl());
         return issuePair(app, policy, subject, state, policy.refreshTokenTtl());
     }
 
@@ -90,12 +91,16 @@ public class AppSessionService {
         LoginPolicyDO policy = policies.findEnabledById(app.id(), state.policyId());
         SessionSubjectDO subject = accountMapper.findSessionSubject(state.accountSubjectId(),
                 state.accountVersion(), state.subjectVersion());
-        boolean sessionActive = sessions.isActive(currentSessionId());
+        // 应用会话版本已递增（停用或删除）时旧刷新状态失效，须重新登录。
+        if (state.appVersion() != app.sessionVersion()
+                || !sessions.isActive(currentSessionId(), state.appVersion())) {
+            throw exception(HTTP_403);
+        }
         if (policy == null || policy.policyVersion() != state.policyVersion()
                 || subject == null || state.accountId() != subject.accountId()
                 || !app.subjectSource().equals(subject.subjectSource())
                 || !app.subjectScope().equals(subject.subjectScope())
-                || !app.subjectType().equals(subject.subjectType()) || !sessionActive) {
+                || !app.subjectType().equals(subject.subjectType())) {
             throw exception(HTTP_403);
         }
         long expiresAt = Math.min(state.expiresAt(), state.issuedAt() + policy.refreshTokenTtl());
@@ -105,7 +110,7 @@ public class AppSessionService {
         }
         RefreshTokenDAO.State next = new RefreshTokenDAO.State(state.policyId(), state.policyVersion(),
                 state.accountId(), state.accountSubjectId(), state.accountVersion(), state.subjectVersion(),
-                state.issuedAt(), expiresAt);
+                state.appVersion(), state.issuedAt(), expiresAt);
         return issuePair(app, policy, subject, next, remaining);
     }
 
@@ -120,9 +125,10 @@ public class AppSessionService {
         OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
         sessions.insertSession(new AuthSessionDO(0, state.accountId(), app.id(), state.accountSubjectId(),
                 state.policyId(), sessionId, "ACTIVE", state.accountVersion(), state.subjectVersion(),
-                state.policyVersion(), now.plusSeconds(timeout), now.plusSeconds(refreshExpiresIn), null, null));
+                state.appVersion(), now.plusSeconds(timeout), now.plusSeconds(refreshExpiresIn), null, null));
         String token = logic.createLoginSession(userId,
                 subjectParameters(app, sessionId, state.accountSubjectId(), state.accountVersion(), state.subjectVersion())
+                        .setTerminalExtra(APP_VERSION, state.appVersion())
                         .setTimeout(timeout)
                         .setTerminalExtra(POLICY_ID, policy.id())
                         .setTerminalExtra(POLICY_VERSION, policy.policyVersion())
@@ -179,7 +185,9 @@ public class AppSessionService {
         }
         if (policyId != null) {
             SessionSubjectDO subject = policySubject(terminal, app);
-            return subject != null && sessions.isActive(sessionId(terminal));
+            Long appVersion = positiveLong(terminal.getExtra(APP_VERSION));
+            return subject != null && appVersion != null && appVersion == app.sessionVersion()
+                    && sessions.isActive(sessionId(terminal), appVersion);
         }
         return !hasSubject || positiveNumber(subjectId) && positiveNumber(subjectVersion) && positiveNumber(accountVersion)
                 && accounts.allowsSession(((Number) subjectId).longValue(),
@@ -194,7 +202,10 @@ public class AppSessionService {
         }
         SaTerminalInfo terminal = logic.getTerminalInfoByToken(token);
         AppScopeDTO app = currentApp();
-        if (terminal == null || !matchesApp(terminal, app) || !sessions.isActive(sessionId(terminal))) {
+        Long appVersion = terminal == null ? null : positiveLong(terminal.getExtra(APP_VERSION));
+        // 应用版本须与当前应用版本一致，停用递增后旧令牌立即失效。
+        if (terminal == null || app == null || appVersion == null || appVersion != app.sessionVersion()
+                || !matchesApp(terminal, app) || !sessions.isActive(sessionId(terminal), appVersion)) {
             throw exception(HTTP_403);
         }
         SessionSubjectDO subject = policySubject(terminal, app);
@@ -231,6 +242,10 @@ public class AppSessionService {
                 || !positiveNumber(accountVersion) || !positiveNumber(subjectVersion)) {
             return null;
         }
+        Long appVersion = positiveLong(terminal.getExtra(APP_VERSION));
+        if (appVersion == null || appVersion != app.sessionVersion()) {
+            return null;
+        }
         SessionSubjectDO subject = accountMapper.findSessionSubject(((Number) subjectId).longValue(),
                 ((Number) accountVersion).longValue(), ((Number) subjectVersion).longValue());
         return subject != null && policies.isEnabled(app.id(), ((Number) policyId).longValue(),
@@ -238,9 +253,9 @@ public class AppSessionService {
     }
 
     private long principal(SessionSubjectDO subject) {
-        // 平台身份沿用业务主键，其他身份使用负数账号主键，避免与平台 RBAC 主体重叠。
+        // 平台身份（PLATFORM_USER）沿用 sys_user 主键，其他身份使用负数账号主键，避免与平台 RBAC 主体重叠。
         if (AppService.BUILTIN_APP_KEY.equals(subject.subjectSource()) && "DEFAULT".equals(subject.subjectScope())
-                && "ACCOUNT".equals(subject.subjectType())) {
+                && "PLATFORM_USER".equals(subject.subjectType())) {
             try {
                 long platformUserId = Long.parseLong(subject.subjectId());
                 if (platformUserId > 0 && Long.toString(platformUserId).equals(subject.subjectId())) {
@@ -276,6 +291,10 @@ public class AppSessionService {
     }
 
     private boolean positiveNumber(Object value) {
-        return (value instanceof Integer || value instanceof Long) && ((Number) value).longValue() > 0;
+        return positiveLong(value) != null;
+    }
+
+    private Long positiveLong(Object value) {
+        return value instanceof Number number && number.longValue() > 0 ? number.longValue() : null;
     }
 }

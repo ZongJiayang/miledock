@@ -53,8 +53,9 @@ public class AppServiceImpl implements AppService {
         app.setDescription(request.getDescription());
         app.setSubjectSource("MILEDOCK");
         app.setSubjectScope("DEFAULT");
-        app.setSubjectType("ACCOUNT");
+        app.setSubjectType("PLATFORM_USER");
         app.setLifecycleManager("AUTH");
+        app.setSessionVersion(1L);
         app.setStatus(CommonStatusEnum.DISABLED);
         apps.insert(app);
         return app.getId();
@@ -140,8 +141,10 @@ public class AppServiceImpl implements AppService {
         }
         AppDO app = apps.selectOne(Wrappers.<AppDO>lambdaQuery()
                 .eq(AppDO::getAppKey, appCode).eq(AppDO::getStatus, CommonStatusEnum.ENABLED));
+        Long sessionVersion = app == null ? null : app.getSessionVersion();
         return app == null ? null : new AppScopeDTO(app.getId(), app.getAppKey(),
-                app.getSubjectSource(), app.getSubjectScope(), app.getSubjectType());
+                app.getSubjectSource(), app.getSubjectScope(), app.getSubjectType(),
+                sessionVersion == null ? 1L : sessionVersion);
     }
 
     private AppDO requireApp(AppDO app) {
@@ -154,6 +157,7 @@ public class AppServiceImpl implements AppService {
     private AppRespVO toResponse(AppDO app) {
         String code = app.getAppKey();
         return new AppRespVO(app.getId(), code, app.getName(), app.getDescription(), app.getStatus(),
-                BUILTIN_APP_KEY.equals(code), AuthAppRoutes.isBound(code), app.getCreateTime(), app.getUpdateTime());
+                BUILTIN_APP_KEY.equals(code), AuthAppRoutes.isBound(code), app.getSessionVersion(),
+                app.getCreateTime(), app.getUpdateTime());
     }
 }

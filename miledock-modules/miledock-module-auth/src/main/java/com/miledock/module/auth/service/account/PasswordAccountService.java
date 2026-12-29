@@ -12,6 +12,9 @@ public interface PasswordAccountService {
     /** 创建或更换账号级密码，成功后撤销该账号的会话。 */
     void replacePassword(long accountId, String password);
 
+    /** 平台用户名注册：服务端哈希密码后调用 md_register 原子建号，返回平台用户主键。 */
+    long registerPlatformUser(String username, String password, String displayName);
+
     /** 验证指定业务身份、用户名和密码，失败统一返回空。 */
     AccountSubjectDTO authenticate(SubjectKeyDTO key, String username, String password);
 
