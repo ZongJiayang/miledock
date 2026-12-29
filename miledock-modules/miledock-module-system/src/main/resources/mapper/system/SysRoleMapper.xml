@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.miledock.module.system.dal.mapper.SysRoleMapper">
+    <select id="lockById" resultType="com.miledock.module.system.dal.dataobject.SysRoleDO">
+        SELECT * FROM sys_role WHERE id = #{id} AND NOT deleted FOR UPDATE
+    </select>
+    <select id="lockByCode" resultType="com.miledock.module.system.dal.dataobject.SysRoleDO">
+        SELECT * FROM sys_role WHERE code = #{code} AND NOT deleted FOR UPDATE
+    </select>
+</mapper>

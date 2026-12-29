@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.miledock.module.system.dal.mapper.SysMenuMapper">
+    <select id="lockById" resultType="com.miledock.module.system.dal.dataobject.SysMenuDO">
+        SELECT * FROM sys_menu WHERE id = #{id} AND NOT deleted FOR UPDATE
+    </select>
+
+    <!-- 仅启用且对用户端可见、且经启用角色授予的菜单。父级停用导致整棵子树不可见由服务层组树时处理。 -->
+    <sql id="grantedColumns">
+        SELECT DISTINCT m.*
+        FROM sys_user u
+        JOIN sys_user_role ur ON ur.user_id = u.id AND NOT ur.deleted
+        JOIN sys_role r ON r.id = ur.role_id AND NOT r.deleted AND r.status = 'ENABLED'
+        JOIN sys_role_menu rm ON rm.role_id = r.id AND NOT rm.deleted
+        JOIN sys_menu m ON m.id = rm.menu_id AND NOT m.deleted AND m.status = 'ENABLED' AND m.visible = true
+    </sql>
+    <select id="listByUserId" resultType="com.miledock.module.system.dal.dataobject.SysMenuDO">
+        <include refid="grantedColumns"/>
+        WHERE u.id = #{userId} AND NOT u.deleted AND u.status = 'ENABLED'
+        ORDER BY m.sort, m.id
+    </select>
+    <select id="listByAccountId" resultType="com.miledock.module.system.dal.dataobject.SysMenuDO">
+        <include refid="grantedColumns"/>
+        WHERE u.account_id = #{accountId} AND NOT u.deleted AND u.status = 'ENABLED'
+        ORDER BY m.sort, m.id
+    </select>
+</mapper>

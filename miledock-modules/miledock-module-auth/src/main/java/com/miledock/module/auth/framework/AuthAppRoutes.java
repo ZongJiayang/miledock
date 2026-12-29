@@ -46,6 +46,7 @@ public final class AuthAppRoutes {
         routes.add(new Route("MILEDOCK", PARSER.parse("/adminApi/system/**")));
         routes.add(new Route("MILEDOCK", PARSER.parse("/clientApi/auth/**")));
         routes.add(new Route("MILEDOCK", PARSER.parse("/clientApi/user/profile/**")));
+        routes.add(new Route("MILEDOCK", PARSER.parse("/clientApi/system/**")));
         return List.copyOf(routes);
     }
 

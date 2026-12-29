@@ -3,7 +3,7 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import Icon from './Icon.vue'
 import { useUi } from '@/stores/ui'
 
-defineProps<{ title: string; wide?: boolean; fullscreen?: boolean }>()
+const props = defineProps<{ title: string; wide?: boolean; fullscreen?: boolean; busy?: boolean }>()
 const ui = useUi()
 const dialog = ref<HTMLDialogElement>()
 onMounted(() => {
@@ -15,6 +15,10 @@ onMounted(() => {
 })
 onBeforeUnmount(() => dialog.value?.close())
 
+function close() {
+  if (!props.busy) ui.close()
+}
+
 // 仅点击原生遮罩时关闭，点击窗口内边距仍保留正在填写的内容。
 function backdrop(event: MouseEvent) {
   if (event.target !== dialog.value) return
@@ -25,7 +29,7 @@ function backdrop(event: MouseEvent) {
     event.clientY < rect.top ||
     event.clientY > rect.bottom
   )
-    ui.close()
+    close()
 }
 </script>
 <template>
@@ -33,7 +37,7 @@ function backdrop(event: MouseEvent) {
     ref="dialog"
     :aria-label="title"
     :class="{ wide, fullscreen }"
-    @cancel.prevent="ui.close"
+    @cancel.prevent="close"
     @click="backdrop"
   >
     <div class="dlg-head">
@@ -41,7 +45,7 @@ function backdrop(event: MouseEvent) {
         <h2 class="cut">{{ title }}</h2>
       </slot>
       <div class="row">
-        <slot name="actions" /><button aria-label="关闭" @click="ui.close">
+        <slot name="actions" /><button aria-label="关闭" :disabled="busy" @click="close">
           <Icon name="x" />
         </button>
       </div>

@@ -8,12 +8,14 @@ import { useWorkspace } from '@/stores/workspace'
  */
 // 兼容直接粘贴原型的 #home 等地址，统一转换到 Vue Router 的 #/home 格式。
 if (/^#[a-z]+$/.test(location.hash)) history.replaceState(null, '', '#/' + location.hash.slice(1))
+const appCenterPage = () => import('@/modules/appcenter/AppCenterPage.vue')
 const router = createRouter({
   history: createWebHashHistory(),
   routes: [
     { path: '/', redirect: '/home' },
     { path: '/home', component: () => import('@/modules/desktop/DesktopPage.vue'), meta: { desk: true } },
-    { path: '/appcenter', component: () => import('@/modules/appcenter/AppCenterPage.vue'), meta: { appCenter: true, requiresSession: true } },
+    { path: '/appcenter', component: appCenterPage, meta: { appCenter: true, requiresSession: true } },
+    { path: '/appAccess', component: appCenterPage, meta: { appCenter: true, auth: true, requiresSession: true } },
     { path: '/games', component: () => import('@/modules/marketplace/MarketPage.vue'), props: { section: 'games' }, meta: { market: true } },
     { path: '/fav', component: () => import('@/modules/marketplace/MarketPage.vue'), props: { section: 'fav' }, meta: { market: true } },
     { path: '/space', component: () => import('@/modules/profile/SpacePage.vue'), meta: { personal: true } },

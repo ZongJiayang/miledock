@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.miledock.module.system.dal.mapper.SysUserMapper">
+    <select id="lockById" resultType="com.miledock.module.system.dal.dataobject.SysUserDO">
+        SELECT * FROM sys_user WHERE id = #{id} AND NOT deleted FOR UPDATE
+    </select>
+    <select id="findByAccountId" resultType="com.miledock.module.system.dal.dataobject.SysUserDO">
+        SELECT * FROM sys_user WHERE account_id = #{accountId} AND NOT deleted
+    </select>
+    <select id="accountExists" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM auth_account WHERE id = #{accountId} AND NOT deleted)
+    </select>
+    <!-- 锁定超级管理员角色行后统计，保证并发移除时最后一名管理员的检查串行执行。 -->
+    <select id="countEnabledSuperAdmins" resultType="long">
+        SELECT COUNT(DISTINCT u.id)
+        FROM sys_user u
+        JOIN sys_user_role ur ON ur.user_id = u.id AND NOT ur.deleted
+        JOIN sys_role r ON r.id = ur.role_id AND NOT r.deleted AND r.status = 'ENABLED' AND r.code = 'super_admin'
+        WHERE NOT u.deleted AND u.status = 'ENABLED'
+    </select>
+</mapper>

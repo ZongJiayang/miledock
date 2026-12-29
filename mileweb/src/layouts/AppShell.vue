@@ -6,6 +6,7 @@ import { useWorkspace } from '@/stores/workspace'
 import { useUi } from '@/stores/ui'
 import AccountMenu from './AccountMenu.vue'
 import { useWorkBar } from '@/composables/useWorkBar'
+import { useMenu } from '@/stores/menu'
 
 const route = useRoute()
 const router = useRouter()
@@ -21,11 +22,18 @@ const desk = computed(() => !!route.meta.desk)
 const market = computed(() => !!route.meta.market)
 const work = useWorkBar(header, edge, () => desk.value)
 
-// 旧工作台入口统一收拢到应用中心，收藏、小游戏和个人资料继续使用当前外壳。
-const nav = [
-  { label: '个人空间', path: '/home' },
-  { label: '应用中心', path: '/appcenter' },
-]
+const menu = useMenu()
+// 顶部导航由系统菜单配置驱动，授权过滤由后端完成；未拉取完成时使用本地兜底项。
+const nav = computed(() => menu.list('TOP'))
+
+watch(
+  () => store.isAccount,
+  (isAccount) => {
+    if (isAccount) void menu.load(true)
+    else menu.clear()
+  },
+  { immediate: true },
+)
 
 watch(
   desk,
@@ -36,11 +44,11 @@ watch(
   { immediate: true },
 )
 
-// 退出或登录态失效时，已打开的应用中心也要退回桌面。
+// 退出或登录态失效时，受限页面也要退回桌面。
 watch(
-  () => [store.signed, route.meta.requiresSession],
-  ([signed, requiresSession]) => {
-    if (!signed && requiresSession) void router.replace('/home')
+  () => route.meta.requiresSession && (route.meta.auth ? !store.isAccount : !store.signed),
+  (needsSession) => {
+    if (needsSession) void router.replace('/home')
   },
 )
 
@@ -105,12 +113,12 @@ onBeforeUnmount(() => document.removeEventListener('keydown', shortcut))
       <nav id="nav" aria-label="主导航">
         <button
           v-for="item in nav"
-          :key="item.path"
-          :class="{ chosen: route.path === item.path }"
-          :aria-current="route.path === item.path ? 'page' : undefined"
-          @click="router.push(item.path)"
+          :key="item.code"
+          :class="{ chosen: route.path === (item.path ?? '').split('?')[0] }"
+          :aria-current="route.path === (item.path ?? '').split('?')[0] ? 'page' : undefined"
+          @click="item.path && router.push(item.path)"
         >
-          {{ item.label }}
+          {{ item.name }}
         </button>
       </nav>
       <button

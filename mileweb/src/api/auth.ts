@@ -1,8 +1,8 @@
 import { getToken } from './storage'
 
 /**
- * 后端 client-api 客户端。所有接口返回统一信封 { code, msg, data }，code 为零表示成功。
- * 开发环境经 Vite 代理把 /clientApi 转发到后端，避免跨域；生产环境需由网关做同样的转发，
+ * 后端用户端和管理端客户端。所有接口返回统一信封 { code, msg, data }，code 为零表示成功。
+ * 开发环境经 Vite 代理把 /clientApi 和 /adminApi 转发到后端，生产环境需由网关做同样的转发，
  * 或通过 VITE_API_BASE 指定完整地址。
  */
 interface ApiResponse<T> {
@@ -27,9 +27,10 @@ export class ApiError extends Error {
 /** 未登录或登录失效时的业务码，调用方据此清理本地会话。 */
 export const UNAUTHORIZED = 401
 
-const BASE = (import.meta.env.VITE_API_BASE ?? '').replace(/\/+$/, '') + '/clientApi'
+const BASE = (import.meta.env.VITE_API_BASE ?? '').replace(/\/+$/, '')
 
 interface RequestOptions {
+  scope?: 'clientApi' | 'adminApi'
   path: string
   method?: 'GET' | 'POST'
   body?: unknown
@@ -37,12 +38,13 @@ interface RequestOptions {
 }
 
 export async function request<T>({
+  scope = 'clientApi',
   path,
   method = 'GET',
   body,
   query,
 }: RequestOptions): Promise<T> {
-  const url = new URL(BASE + path, location.origin)
+  const url = new URL(`${BASE}/${scope}${path}`, location.origin)
   for (const [key, value] of Object.entries(query ?? {})) url.searchParams.set(key, String(value))
   const token = getToken()
   const response = await fetch(url, {

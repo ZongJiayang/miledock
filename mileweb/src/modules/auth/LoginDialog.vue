@@ -30,6 +30,7 @@ const subtitle = computed(() => {
       : '登录后继续编辑个人信息'
   }
   if (ui.redirect.split('?')[0] === '/appcenter') return '登录后继续进入应用中心'
+  if (ui.redirect.split('?')[0] === '/appAccess') return '应用接入管理需要使用有权限的账号登录'
   return mode.value === 'guest'
     ? '无需账号密码，立即以游客身份体验'
     : '使用账号密码登录，或切换至游客登录'
@@ -91,8 +92,8 @@ function submitGuest() {
   ui.redirect = ''
   store.loginGuest()
   ui.close()
-  if (target === '/profile') {
-    ui.toast('游客模式暂不支持编辑个人信息，请使用账密登录')
+  if (target === '/profile' || target.split('?')[0] === '/appAccess') {
+    ui.toast(target === '/profile' ? '游客模式暂不支持编辑个人信息，请使用账密登录' : '请使用有权限的账号进入应用接入管理')
     return
   }
   if (target && target !== route.fullPath) void router.push(target)

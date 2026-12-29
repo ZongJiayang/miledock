@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Icon from '@/components/Icon.vue'
 import UserAvatar from '@/modules/profile/UserAvatar.vue'
 import { useWorkspace } from '@/stores/workspace'
 import { useUi } from '@/stores/ui'
+import { useMenu } from '@/stores/menu'
 
 const props = defineProps<{ compact?: boolean }>()
 const route = useRoute()
@@ -13,22 +14,11 @@ const store = useWorkspace()
 const ui = useUi()
 const root = ref<HTMLElement>()
 const open = ref(false)
-const accountItems = [
-  ['edit', '个人信息', '/profile'],
-  ['compass', '作品主页', '/space'],
-  ['grid', '应用中心', '/appcenter'],
-  ['heart', '我的收藏', '/fav'],
-  ['clock', '使用记录', '/history'],
-  ['box', '数据与备份', '/data'],
-] as const
-
-const guestItems = [
-  ['compass', '作品主页', '/space'],
-  ['grid', '应用中心', '/appcenter'],
-  ['heart', '我的收藏', '/fav'],
-  ['clock', '使用记录', '/history'],
-  ['box', '数据与备份', '/data'],
-] as const
+const menu = useMenu()
+// 账号菜单由配置驱动；requiresAccount 项仅账密账号可见，后端授权结果为准。
+const items = computed(() =>
+  menu.list('ACCOUNT').filter((item) => !item.requiresAccount || store.isAccount),
+)
 
 function switchToAccount() {
   open.value = false
@@ -113,11 +103,11 @@ onBeforeUnmount(() => {
           <Icon name="edit" />切换账密登录
         </button>
         <button
-          v-for="[icon, label, path] in store.isGuest ? guestItems : accountItems"
-          :key="label"
-          @click="go(path)"
+          v-for="item in items"
+          :key="item.code"
+          @click="go(item.path ?? '/home')"
         >
-          <Icon :name="icon" />{{ label }}
+          <Icon :name="item.icon ?? 'box'" />{{ item.name }}
         </button>
         <button class="danger" @click="signOut">
           <Icon name="undo" />{{ store.isGuest ? '退出游客模式' : '退出登录' }}

@@ -2,8 +2,11 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Icon from '@/components/Icon.vue'
+import AppAccessPage from '@/modules/appaccess/AppAccessPage.vue'
 import { useUi } from '@/stores/ui'
 import { useWorkspace } from '@/stores/workspace'
+import { useMenu } from '@/stores/menu'
+import type { MenuItem } from '@/api/menu'
 import { generateAppCode, loadCenterApps, saveCenterApps, type CenterApp } from '@/api/appCenter'
 
 // 应用中心各菜单共用一个内容滚动区，侧栏和顶栏始终保留。
@@ -46,19 +49,30 @@ function toggleGlassTheme() {
   glassTheme.value = glassTheme.value === 'dark' ? 'light' : 'dark'
 }
 
-type Page = 'apps' | 'discover' | 'account' | 'preferences'
-const menuItems = [
-  [
-    { id: 'apps', icon: 'grid', label: '我的应用' },
-    { id: 'discover', icon: 'compass', label: '发现灵感' },
-  ],
-  [
-    { id: 'account', icon: 'user', label: '账号与安全' },
-    { id: 'preferences', icon: 'gear', label: '偏好设置' },
-  ],
-] as const
-const menuLabels = ['探索与创造', '个人设置']
+type Page = 'apps' | 'discover' | 'account' | 'preferences' | 'access'
+const menu = useMenu()
+// 侧栏由系统菜单配置驱动；requiresAccount 项仅账密账号可见，分组按配置顺序保留。
+const centerGroups = computed(() => {
+  const groups: { label: string | null; items: MenuItem[] }[] = []
+  for (const item of menu.list('APPCENTER')) {
+    if (item.requiresAccount && !store.isAccount) continue
+    const label = item.groupName
+    const group = groups.find((g) => g.label === label)
+    if (group) group.items.push(item)
+    else groups.push({ label, items: [item] })
+  }
+  return groups
+})
+function pageOf(item: MenuItem): Page {
+  if (!item.path || item.path.startsWith('/appAccess')) return 'access'
+  const section = new URLSearchParams(item.path.split('?')[1] ?? '').get('section')
+  return section === 'discover' || section === 'account' || section === 'preferences' ? section : 'apps'
+}
+function goItem(item: MenuItem): void {
+  if (item.path) void router.push(item.path)
+}
 const page = computed<Page>(() => {
+  if (route.path === '/appAccess') return 'access'
   const section = route.query.section
   return section === 'discover' || section === 'account' || section === 'preferences'
     ? section
@@ -86,7 +100,7 @@ const prefLang = ref('简体中文')
 
 const crumb = computed(
   () =>
-    ({ apps: '我的应用', discover: '发现灵感', account: '账号与安全', preferences: '偏好设置' })[
+    ({ apps: '我的应用', discover: '发现灵感', account: '账号与安全', preferences: '偏好设置', access: '应用接入管理' })[
       page.value
     ],
 )
@@ -120,7 +134,8 @@ watch(page, async () => {
   closeDetail()
   await nextTick()
   if (scroll.value) scroll.value.scrollTop = 0
-  heading.value?.focus({ preventScroll: true })
+  const title = heading.value ?? scroll.value?.querySelector('h1')
+  title?.focus({ preventScroll: true })
 })
 
 const appIcons: Record<string, string> = {
@@ -136,7 +151,9 @@ function appIcon(app: CenterApp) {
   return appIcons[app.glyph] ?? 'box'
 }
 function go(next: Page) {
-  void router.push({ path: '/appcenter', query: next === 'apps' ? {} : { section: next } })
+  void router.push(
+    next === 'access' ? '/appAccess' : { path: '/appcenter', query: next === 'apps' ? {} : { section: next } },
+  )
 }
 function backHome() {
   void router.push('/home')
@@ -220,21 +237,21 @@ function switchSettingsTab(tab: string) {
           <div class="workspace-info"><strong>个人工作区</strong><span>我的创作空间</span></div>
         </div>
         <nav class="center-nav" aria-label="应用中心菜单">
-          <div v-for="(items, index) in menuItems" :key="menuLabels[index]" class="nav-group">
-            <div class="nav-label">{{ menuLabels[index] }}</div>
+          <div v-for="group in centerGroups" :key="group.label ?? '__none'" class="nav-group">
+            <div v-if="group.label" class="nav-label">{{ group.label }}</div>
             <button
-              v-for="item in items"
-              :key="item.id"
+              v-for="item in group.items"
+              :key="item.code"
               type="button"
               class="nav-item"
-              :aria-label="item.label"
-              :aria-current="page === item.id ? 'page' : undefined"
-              :title="item.label"
-              @click="go(item.id)"
+              :aria-label="item.name"
+              :aria-current="page === pageOf(item) ? 'page' : undefined"
+              :title="item.name"
+              @click="goItem(item)"
             >
-              <Icon :name="item.icon" :size="17" />
-              <span class="nav-text">{{ item.label }}</span>
-              <span v-if="item.id === 'apps'" class="nav-count">{{ apps.length }}</span>
+              <Icon :name="item.icon ?? 'box'" :size="17" />
+              <span class="nav-text">{{ item.name }}</span>
+              <span v-if="item.code === 'center-apps'" class="nav-count">{{ apps.length }}</span>
             </button>
           </div>
         </nav>
@@ -467,6 +484,8 @@ function switchSettingsTab(tab: string) {
                 </div>
               </section>
             </template>
+
+            <AppAccessPage v-else-if="page === 'access'" />
 
             <div v-else-if="page === 'discover'">
               <div class="page-head">
