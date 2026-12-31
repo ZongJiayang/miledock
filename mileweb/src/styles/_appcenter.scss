@@ -1058,10 +1058,11 @@
 }
 
 // 主内容复用 main 地标，但不继承桌面旧外壳的宽度、间距与滚动设置。
-#pageScroll9 .app-center-page .center-scroll {
+#pageScroll9 .app-center-page :is(.center-scroll, .workspace-main) {
   display: block;
   width: 100%;
   max-width: none;
+  min-width: 0;
   min-height: 0;
   margin: 0;
   padding: 0;
@@ -1360,21 +1361,15 @@
     flex: none;
   }
 
-  .workspace-main {
-    min-width: 0;
-    min-height: 0;
-    overflow: auto;
-    overscroll-behavior: contain;
-  }
-
   .workspace-content {
     width: min(100%, 1640px);
-    margin-inline: auto;
     padding: clamp(14px, 2vw, 28px);
   }
 
   .workspace-page-heading {
-    margin-bottom: 14px;
+    margin-bottom: 18px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--center-line);
   }
 
   .workspace-page-heading h2 {
@@ -1384,6 +1379,18 @@
 
   .detail-card {
     backdrop-filter: none;
+  }
+
+  // 概览卡片高度由各自内容决定，文件说明较多时不会把应用信息卡拉成长块空白。
+  .workspace-overview {
+    align-items: start;
+    gap: 16px;
+  }
+
+  .html-file-card .file-help {
+    margin-top: 10px;
+    color: var(--center-muted);
+    font-size: 12px;
   }
 
   // 工作台独立于原生弹窗，表单控件在页面中也有清晰的边界和输入状态。

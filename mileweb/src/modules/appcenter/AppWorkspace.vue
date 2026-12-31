@@ -213,7 +213,7 @@ function runDetail(appCode: string) {
 
           <div
             v-if="section.id === 'overview' || section.id === 'resources'"
-            :class="{ 'detail-grid': section.id === 'overview' }"
+            :class="{ 'detail-grid workspace-overview': section.id === 'overview' }"
           >
             <section v-if="section.id === 'overview'" class="detail-card">
               <h3>应用信息</h3>
@@ -247,12 +247,8 @@ function runDetail(appCode: string) {
                     <small>{{ Math.ceil(detailFile.size / 1024) }} KiB · 仅自己可见</small>
                   </div>
                 </div>
-                <p v-if="detailFile" role="status">已添加到「我的空间」。替换文件会覆盖当前网页。</p>
+                <p v-if="detailFile" role="status">已添加到「我的空间」。</p>
                 <p v-else>上传后，「我的空间」会显示名为「{{ app.name }}」的应用，仅自己可见。</p>
-                <p>
-                  支持单个 HTML、文件夹或 ZIP。文件夹和 ZIP 需包含入口 index.html， 可用相对路径引用 CSS
-                  和 JS。应用包最多 40 个文件，解压后最大 1 MiB。
-                </p>
                 <input
                   ref="htmlPicker"
                   type="file"
@@ -305,6 +301,10 @@ function runDetail(appCode: string) {
                     </button>
                   </template>
                 </div>
+                <p class="file-help">
+                  {{ detailFile ? '替换会覆盖当前网页。' : '' }}支持 HTML、文件夹或 ZIP。应用包需包含
+                  index.html，最多 40 个文件，解压后最大 1 MiB。
+                </p>
               </template>
             </section>
           </div>

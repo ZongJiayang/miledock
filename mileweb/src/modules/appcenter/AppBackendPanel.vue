@@ -234,7 +234,7 @@ async function test() {
       </template>
     </template>
   </section>
-  <AppDataTablesTab v-else-if="section === 'tables'" class="detail-card" :center-code="centerCode" :app-name="appName" />
+  <AppDataTablesTab v-else-if="section === 'tables'" :center-code="centerCode" :app-name="appName" />
   <AppDataEndpointsTab v-else-if="section === 'endpoints'" :center-code="centerCode" :app-name="appName" />
   <AppDataPreviewTab v-else class="detail-card" :center-code="centerCode" />
 </template>
