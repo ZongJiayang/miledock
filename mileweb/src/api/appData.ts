@@ -88,7 +88,15 @@ export interface AppDataClearResult {
   clearedCount: number
 }
 
+/** AI 配置导入后可查看的数据表和接口草稿。 */
+export interface AppDataBundleImportResult {
+  tableCodes: string[]
+  endpointCodes: string[]
+}
+
 export const appDataApi = {
+  importBundle: (body: { centerCode: string; appName?: string; bundleJson: string }) =>
+    request<AppDataBundleImportResult>({ path: '/appData/bundle/import', method: 'POST', body }),
   tableList: (centerCode: string) =>
     request<AppDataTable[]>({ path: '/appData/table/list', query: { centerCode } }),
   tableGet: (centerCode: string, tableCode: string) =>

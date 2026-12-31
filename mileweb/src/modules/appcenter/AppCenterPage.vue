@@ -5,6 +5,7 @@ import Icon from '@/components/Icon.vue'
 import AppTileIcon from '@/components/AppTileIcon.vue'
 import AppIconPicker from './AppIconPicker.vue'
 import AppBackendPanel from './AppBackendPanel.vue'
+import AppDataAiImport from './data/AppDataAiImport.vue'
 import HtmlRunner from '@/runtime/HtmlRunner.vue'
 import { useHtmlApps } from '@/composables/useHtmlApps'
 import { htmlAppApi } from '@/api/htmlApp'
@@ -1024,12 +1025,22 @@ function switchSettingsTab(tab: string) {
             <p v-else-if="store.isAccount" role="status">正在验证账号…</p>
             <button v-else type="button" class="btn btn-primary" @click="openLogin">登录后管理函数</button>
           </section>
-          <div v-else class="detail-card">
-            <h3>{{ detailTab === 'access' ? 'AI 连接' : '应用设置' }}</h3>
-            <p class="sub">
-              这里将展示{{ detail.name }}的{{ detailTab === 'access' ? '接入配置' : '运行设置' }}。
-            </p>
-          </div>
+          <AppDataAiImport
+            v-else-if="detailTab === 'access' && ownerId !== null && detail.status === 'ENABLED'"
+            :key="`${ownerId}:${detail.appCode}`"
+            :center-code="detail.appCode"
+            :app-name="detail.name"
+          />
+          <section v-else-if="detailTab === 'access'" class="detail-card">
+            <h3>AI 连接</h3>
+            <p v-if="detail.status !== 'ENABLED'">应用已停用。</p>
+            <p v-else-if="store.isAccount" role="status">正在验证账号…</p>
+            <button v-else type="button" class="btn btn-primary" @click="openLogin">登录后导入配置</button>
+          </section>
+          <section v-else class="detail-card">
+            <h3>应用设置</h3>
+            <p class="sub">这里将展示{{ detail.name }}的运行设置。</p>
+          </section>
         </div>
       </template>
     </dialog>

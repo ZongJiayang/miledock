@@ -95,6 +95,8 @@ node deploy/function-runtime/server.mjs
 
 HTML 应用在隔离沙箱中运行时由外层注入 `window.MileDock.invoke(endpointCode, data)`，调用通过 `postMessage` 桥接代理到 `/clientApi/appData/invoke`，服务端固定使用 PROD 环境并按用户、应用、接口状态及发布快照校验。本地工具预览不启用数据桥接。
 
+需要用 AI 生成配置时，打开应用详情的「AI 连接」，复制生成规则并附上业务描述。将生成的 JSON 粘贴到同一页，数据表和接口草稿会在同一事务中导入。可以引用本应用已有数据表，同名同定义可重复导入。导入后在「后端服务」测试接口，再按需发布。
+
 ### 2. 配置管理员和服务
 
 本地 JVM 不读取 Compose 的 .env。在 IDEA 运行配置或当前终端注入环境变量。开发默认连接 localhost:5432/miledock 和 localhost:6379。
