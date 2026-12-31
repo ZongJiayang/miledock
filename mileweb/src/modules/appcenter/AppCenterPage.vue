@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import Icon from '@/components/Icon.vue'
 import AppTileIcon from '@/components/AppTileIcon.vue'
 import AppIconPicker from './AppIconPicker.vue'
+import AppBackendPanel from './AppBackendPanel.vue'
 import HtmlRunner from '@/runtime/HtmlRunner.vue'
 import { useHtmlApps } from '@/composables/useHtmlApps'
 import { htmlAppApi, type HtmlApp } from '@/api/htmlApp'
@@ -823,6 +824,7 @@ function switchSettingsTab(tab: string) {
               v-for="tab in [
                 ['overview', '概览'],
                 ['resources', '资料与文件'],
+                ['backend', '后端服务'],
                 ['access', 'AI 连接'],
                 ['settings', '设置'],
               ]"
@@ -972,6 +974,18 @@ function switchSettingsTab(tab: string) {
               </div>
             </div>
           </template>
+          <AppBackendPanel
+            v-else-if="detailTab === 'backend' && ownerId !== null && detail.status === 'ENABLED'"
+            :key="`${ownerId}:${detail.appCode}`"
+            :center-code="detail.appCode"
+            :app-name="detail.name"
+          />
+          <section v-else-if="detailTab === 'backend'" class="detail-card">
+            <h3>后端服务</h3>
+            <p v-if="detail.status !== 'ENABLED'">应用已停用。</p>
+            <p v-else-if="store.isAccount" role="status">正在验证账号…</p>
+            <button v-else type="button" class="btn btn-primary" @click="openLogin">登录后管理函数</button>
+          </section>
           <div v-else class="detail-card">
             <h3>{{ detailTab === 'access' ? 'AI 连接' : '应用设置' }}</h3>
             <p class="sub">

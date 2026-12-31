@@ -1,0 +1,17 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.miledock</groupId>
+        <artifactId>miledock-modules</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+    <artifactId>miledock-module-app-backend</artifactId>
+    <name>MileDock 应用后端服务</name>
+    <description>应用函数管理、发布配置和数据访问权限所属的业务模块</description>
+    <dependencies>
+        <dependency>
+            <groupId>com.miledock</groupId>
+            <artifactId>miledock-module-system</artifactId>
+        </dependency>
+    </dependencies>
+</project>

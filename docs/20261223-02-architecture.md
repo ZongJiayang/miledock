@@ -47,7 +47,7 @@ flowchart TD
 
 业务路由拦截器建立登录约束，独立的 Sa-Token 注解拦截器执行类和方法的声明。System 的 StpInterface 通过 UserApi 验证有效身份，再使用自身 Mapper 读取角色或菜单授权。Redis 保存会话和登录限流计数。开发环境的权限扫描读取 MVC 映射和 `sys_menu`，结果用于校验配置。
 
-Auth 的应用范围检查位于登录和方法鉴权之间。`system` 是内置应用，令牌按服务端绑定的路由隔离。 [Auth 模块架构](auth-architecture.md)
+Auth 的应用范围检查位于登录和方法鉴权之间。`system` 是内置应用，令牌按服务端绑定的路由隔离。 [Auth 模块架构](20261224-01-auth-architecture.md)
 
 日志切面在 MVC 完成鉴权和参数绑定后包围 Controller 调用，从 OpenAPI 注解取得审计名称。系统模块通过 OperationHandler 接收摘要并独立提交日志事务。业务错误响应与 Controller 异常均计为失败。
 

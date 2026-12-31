@@ -74,6 +74,19 @@ psql -h localhost -U miledock -d miledock -v ON_ERROR_STOP=1 -f sql/app_html_pos
 
 首次打开时，浏览器将 HTML 和包内资源按账号缓存在 IndexedDB。刷新后仍需登录并读取应用列表。打开时如果缓存版本一致，会直接使用本地资源。重新上传后，下次打开会下载新版。清除站点数据或浏览器存储不可用时，也会重新下载。
 
+#### 启用 JavaScript 函数调试
+
+在已有的应用数据库中先执行 `sql/app_html_postgresql.sql`，再执行 `sql/app_function_postgresql.sql`。在有 Linux 容器能力的 Docker 执行机上构建运行镜像。如果用于多人环境，执行机应独立部署，主服务由内网访问，不向互联网公开执行端口，也不挂载 Docker 套接字到主服务或函数容器。
+
+```sh
+docker build -t miledock/function-runtime:local deploy/function-runtime
+node deploy/function-runtime/server.mjs
+```
+
+启动执行服务前，在环境变量中设置 `MILEDOCK_FUNCTION_RUNTIME_TOKEN`（至少 32 个随机字符）。执行服务默认监听 `127.0.0.1:8095`。主服务使用同一个内部令牌，并将 `MILEDOCK_FUNCTION_RUNTIME_URL` 设为 `http://127.0.0.1:8095/run`。如果两者分开部署，请通过内网 HTTPS 地址连接，配置执行服务的监听地址并限制端口访问范围。常规 Docker Compose 主服务也可以使用这两个变量连接已部署的执行服务。
+
+登录后打开应用详情的「后端服务」，创建函数。在编辑器内定义 `async function handler(event)`，保存后输入一个 JSON 对象并测试。源码上限 32 KiB，参数上限 16 KiB，结果上限 64 KiB。草稿只有应用所有者可读写和测试，本阶段没有发布入口。
+
 ### 2. 配置管理员和服务
 
 本地 JVM 不读取 Compose 的 .env。在 IDEA 运行配置或当前终端注入环境变量。开发默认连接 localhost:5432/miledock 和 localhost:6379。
@@ -124,8 +137,8 @@ docker compose -f deploy/docker-compose.yml --profile app up -d --build server
 访问 [Knife4j](http://localhost:8080/doc.html)，在默认文档中调用 POST /clientApi/auth/login，JSON 字段为 username 和 password，可选 appCode，省略时使用内置应用 MILEDOCK。复制返回的 data.token，在全局参数或授权框设置请求头 `miledock-token`，值直接填令牌，不加 Bearer。调用 GET /clientApi/auth/getUserInfo 和 GET /admin-api/system/user/page 测试授权。超级管理员可通过应用管理接口登记后续应用。退出调用 POST /clientApi/auth/logout。生产关闭文档与静态资源。
 
 - [OpenAPI JSON](http://localhost:8080/v3/api-docs)
-- [系统管理接口和权限](docs/rbac.md#接口清单) · [Auth 应用管理接口](docs/auth-architecture.md#管理接口)
-- [架构与扩展](docs/architecture.md) · [数据字典](docs/database.md) · [开发约定](docs/development.md)
+- [系统管理接口和权限](docs/20261223-04-rbac.md#接口清单) · [Auth 应用管理接口](docs/20261224-01-auth-architecture.md#管理接口)
+- [架构与扩展](docs/20261223-02-architecture.md) · [数据字典](docs/20261223-01-database.md) · [开发约定](docs/20261223-03-development.md)
 
 ## 集成测试
 
