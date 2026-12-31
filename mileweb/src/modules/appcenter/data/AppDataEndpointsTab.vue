@@ -11,6 +11,9 @@ import {
 
 const props = defineProps<{ centerCode: string; appName: string }>()
 
+// 接口标识与保存接口的校验规则一致。
+const endpointCodePattern = /^[a-z][A-Za-z0-9]{0,47}$/
+
 const endpoints = ref<AppDataEndpoint[]>([])
 const tables = ref<AppDataTable[]>([])
 const selectedCode = ref('')
@@ -197,13 +200,31 @@ function startCreate() {
     name: '',
     tableCode: tables.value[0]?.tableCode ?? '',
     op,
-    configText: JSON.stringify(opTemplate(op), null, 2),
+    configText: '{}',
   }
+  // 先写入关联表，模板才能读取新表的字段和索引。
+  applyTemplate()
   testResult.value = undefined
   versions.value = []
 }
 
 async function save() {
+  notice.value = ''
+  const endpointCode = form.value.endpointCode.trim()
+  const name = form.value.name.trim()
+  if (!endpointCodePattern.test(endpointCode)) {
+    error.value = '接口标识须以小写英文字母开头，仅含英文字母和数字，最多 48 个字符'
+    return
+  }
+  if (!name || name.length > 80) {
+    error.value = '请输入接口名称，最多 80 个字符'
+    return
+  }
+  if (!table.value) {
+    error.value = '请选择关联数据表'
+    return
+  }
+
   let parsed: unknown
   try {
     parsed = JSON.parse(form.value.configText || '{}')
@@ -219,8 +240,8 @@ async function save() {
     const saved = await appDataApi.endpointSave({
       centerCode: props.centerCode,
       appName: props.appName,
-      endpointCode: form.value.endpointCode.trim(),
-      name: form.value.name.trim(),
+      endpointCode,
+      name,
       tableCode: form.value.tableCode,
       op: form.value.op,
       config: parsed as Record<string, unknown>,
@@ -377,9 +398,11 @@ onMounted(load)
             v-model="form.endpointCode"
             :disabled="busy || !creating"
             maxlength="48"
-            pattern="[a-z][A-Za-z0-9]{0,47}"
+            :pattern="endpointCodePattern.source"
+            aria-describedby="endpoint-code-hint"
             placeholder="例如 saveOrders"
           />
+          <span id="endpoint-code-hint" class="hint">小写英文字母开头，仅含英文字母和数字</span>
         </label>
         <label>
           接口名称

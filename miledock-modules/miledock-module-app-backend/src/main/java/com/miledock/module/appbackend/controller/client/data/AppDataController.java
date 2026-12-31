@@ -1,8 +1,11 @@
 package com.miledock.module.appbackend.controller.client.data;
 
+import static com.miledock.framework.common.constant.GlobalErrorCodeConstants.HTTP_400;
 import static com.miledock.framework.common.result.CommonResult.success;
 
 import cn.dev33.satoken.annotation.SaCheckLogin;
+import com.miledock.framework.common.exception.ErrorCode;
+import com.miledock.framework.common.exception.ServiceException;
 import com.miledock.framework.common.result.CommonResult;
 import com.miledock.module.appbackend.controller.client.data.vo.AppDataClearRespVO;
 import com.miledock.module.appbackend.controller.client.data.vo.AppDataEndpointRefReqVO;
@@ -33,6 +36,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -129,10 +133,24 @@ public class AppDataController {
         return privateResponse(endpointService.get(centerCode, endpointCode));
     }
 
+    /**
+     * 保存当前应用的接口草稿，供调试或后续发布。成功返回 HTTP 200，参数或配置非法时返回 400，
+     * 未登录或无权访问时返回 401 或 403，关联数据表不存在时返回 404。
+     *
+     * @param request JSON 请求体，包含应用、接口、数据表、操作类型和草稿配置
+     * @param validation Spring MVC 对请求体的校验结果
+     * @return 保存后的接口草稿及当前发布信息
+     * @throws ServiceException 请求参数、草稿配置或应用访问校验失败
+     */
     @PostMapping("/endpoint/save")
     @Operation(summary = "保存接口草稿")
     public ResponseEntity<CommonResult<AppDataEndpointRespVO>> endpointSave(
-            @RequestBody @Valid AppDataEndpointSaveReqVO request) {
+            @RequestBody @Valid AppDataEndpointSaveReqVO request, BindingResult validation) {
+        if (validation.hasErrors()) {
+            // 只返回约束定义中的提示，不返回提交的字段值。
+            String message = validation.getAllErrors().getFirst().getDefaultMessage();
+            throw new ServiceException(new ErrorCode(HTTP_400.code(), message));
+        }
         return privateResponse(endpointService.save(request));
     }
 
