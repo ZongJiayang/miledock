@@ -48,7 +48,7 @@ test('应用中心各菜单正文等宽，短视口仅滚动内部区域', async
   }
 })
 
-test('窄屏保留应用中心菜单，详情支持键盘开关并还原焦点', async ({ page }) => {
+test('窄屏应用工作台支持键盘进入、独立地址及返回焦点', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 640 })
   await openAppCenter(page)
   const center = page.locator('.app-center-page')
@@ -57,15 +57,24 @@ test('窄屏保留应用中心菜单，详情支持键盘开关并还原焦点',
   await expect(center.getByRole('heading', { level: 1 })).toHaveText('偏好设置')
   await menu.getByRole('button', { name: '我的应用' }).click()
 
-  const app = center.getByRole('button', { name: '知识库助手' })
+  const app = center.getByRole('link', { name: '知识库助手' })
   await app.focus()
   await page.keyboard.press('Enter')
-  const detail = center.getByRole('dialog', { name: '知识库助手' })
-  await expect(detail).toBeVisible()
-  await detail.getByRole('button', { name: '文件' }).first().click()
-  await expect(detail.getByRole('heading', { name: '资料与文件' })).toBeVisible()
-  await page.keyboard.press('Escape')
-  await expect(detail).toBeHidden()
+  const workspace = center.locator('.app-workspace')
+  await expect(page).toHaveURL(/#\/appcenter\/apps\/knowledge-hub$/)
+  await expect(workspace.getByRole('heading', { name: '知识库助手' })).toBeVisible()
+  await expect(page.locator('dialog[open]')).toHaveCount(0)
+  await workspace.getByRole('link', { name: '资料与文件' }).click()
+  await page.reload()
+  await expect(workspace.getByRole('heading', { name: '资料与文件' })).toBeVisible()
+  await expect(workspace.getByRole('link', { name: '资料与文件' })).toHaveAttribute('aria-current', 'page')
+  await expect(workspace.getByRole('link', { name: '概览' })).not.toHaveAttribute('aria-current', 'page')
+  const navigation = await workspace.getByRole('navigation', { name: '应用功能' }).boundingBox()
+  const content = await workspace.getByRole('main').boundingBox()
+  expect((navigation?.y ?? 0) + (navigation?.height ?? 0)).toBeLessThanOrEqual(content?.y ?? 0)
+  expect(await workspace.locator('main').evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+  await workspace.getByRole('link', { name: '返回我的应用' }).click()
+  await expect(workspace).toBeHidden()
   await expect(app).toBeFocused()
 
   expect(
@@ -102,7 +111,7 @@ test('桌面搜索建议位于图标上方，游客登录后继续前往发现�
   await expect(page.getByRole('heading', { name: '发现灵感', exact: true })).toBeVisible()
 })
 
-test('应用中心默认暗色毛玻璃，主题切换持久化并与详情抽屉一致', async ({ page }) => {
+test('应用中心默认暗色毛玻璃，主题切换持久化并与工作台一致', async ({ page }) => {
   await openAppCenter(page)
   const center = page.locator('.app-center-page')
   await expect(center).toHaveAttribute('data-glass', 'dark')
@@ -118,15 +127,14 @@ test('应用中心默认暗色毛玻璃，主题切换持久化并与详情抽�
   await page.reload()
   await expect(center).toHaveAttribute('data-glass', 'light')
 
-  await center.getByRole('button', { name: '知识库助手' }).click()
-  const drawer = center.locator('#detailDrawer')
-  await expect(drawer).toBeVisible()
-  expect(await drawer.evaluate((el) => getComputedStyle(el).backdropFilter)).toBe('blur(24px)')
-  expect(await drawer.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(
-    'rgba(255, 255, 255, 0.68)',
-  )
-  await page.keyboard.press('Escape')
-  await expect(drawer).toBeHidden()
+  await center.getByRole('link', { name: '知识库助手' }).click()
+  const workspace = center.locator('.app-workspace')
+  await expect(workspace).toHaveAttribute('data-theme', 'light')
+  await expect(workspace).toHaveCSS('background-color', 'rgb(244, 247, 250)')
+  await workspace.getByRole('button', { name: '切换到深色主题' }).click()
+  await expect(workspace).toHaveAttribute('data-theme', 'dark')
+  await page.goBack()
+  await expect(center).toHaveAttribute('data-glass', 'dark')
 })
 
 test('旧工具集和工作台地址回到桌面，应用中心仍可从 Dock 打开', async ({ page }) => {

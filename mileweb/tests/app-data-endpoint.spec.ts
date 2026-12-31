@@ -33,10 +33,9 @@ test('接口草稿提示标识格式并按关联表生成新增模板', async ({
     })
   })
 
-  await page.locator('#appGrid').getByRole('button', { name: '知识库助手' }).click()
-  const detail = page.getByRole('dialog', { name: '知识库助手' })
-  await detail.getByRole('button', { name: '后端服务' }).click()
-  await detail.getByRole('tab', { name: '接口配置', exact: true }).click()
+  await page.locator('#appGrid').getByRole('link', { name: '知识库助手' }).click()
+  const detail = page.locator('.app-workspace')
+  await detail.getByRole('link', { name: '接口配置', exact: true }).click()
   const panel = detail.getByRole('region', { name: '接口配置' })
   const code = panel.getByRole('textbox', { name: '接口标识' })
   const name = panel.getByRole('textbox', { name: '接口名称' })
@@ -65,4 +64,55 @@ test('接口草稿提示标识格式并按关联表生成新增模板', async ({
     op: 'INSERT_MANY',
     config: { inputField: 'rows', maxRows: 50, allowFields: ['quantity'], defaults: {}, computed: {} },
   }])
+})
+
+test('接口目录按表分组且可搜索，切换配置与调试保留草稿', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openAppCenter(page)
+  const tables = [
+    { tableCode: 'orders', name: '订单', schema: { fields: [{ name: 'quantity', type: 'INTEGER' }] }, indexes: [] },
+    { tableCode: 'customers', name: '客户', schema: { fields: [{ name: 'quantity', type: 'INTEGER' }] }, indexes: [] },
+  ]
+  const endpoints = tables.flatMap(({ tableCode, name }) =>
+    Array.from({ length: 9 }, (_, index) => ({
+      tableCode, endpointCode: tableCode + index, name: name + '查询 ' + (index + 1),
+      op: 'FIND', draftConfig: { select: ['quantity'], defaultPageSize: 20 },
+      publishedVersion: index === 0 ? 1 : null, status: index === 0 ? 'PUBLISHED' : 'DRAFT',
+    })),
+  )
+  await page.route('**/clientApi/appData/**', (route) => {
+    const url = new URL(route.request().url())
+    const data = url.pathname.endsWith('/table/list') ? tables
+      : url.pathname.endsWith('/endpoint/list') ? endpoints
+      : url.pathname.endsWith('/endpoint/get') ? endpoints.find((entry) => entry.endpointCode === url.searchParams.get('endpointCode'))
+      : []
+    return route.fulfill({ json: { code: 0, data } })
+  })
+  await page.locator('#appGrid').getByRole('link', { name: '知识库助手' }).click()
+  const workspace = page.locator('.app-workspace')
+  await workspace.getByRole('link', { name: '接口配置' }).click()
+  const catalog = workspace.getByRole('complementary', { name: '接口目录' })
+  const panel = workspace.getByRole('region', { name: '接口配置' })
+  await expect(catalog.getByRole('heading', { name: '订单', exact: true })).toBeVisible()
+  await expect(catalog.getByRole('heading', { name: '客户', exact: true })).toBeVisible()
+  expect(await catalog.locator('.catalog-list').evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true)
+
+  const search = catalog.getByRole('searchbox', { name: '搜索接口' })
+  await search.fill('customers8')
+  await expect(catalog.locator('.endpoint-link')).toHaveCount(1)
+  await catalog.getByRole('button', { name: /客户查询 9/ }).click()
+  await expect(panel.getByRole('heading', { name: '客户查询 9' })).toBeVisible()
+  await panel.getByRole('textbox', { name: '接口名称' }).fill('客户查询草稿')
+  await panel.getByRole('button', { name: '接口调试' }).click()
+  await expect(panel.getByRole('button', { name: '测试运行' })).toBeDisabled()
+  await panel.getByRole('button', { name: '草稿配置' }).click()
+  await expect(panel.getByRole('textbox', { name: '接口名称' })).toHaveValue('客户查询草稿')
+
+  page.once('dialog', (dialog) => dialog.dismiss())
+  await workspace.getByRole('link', { name: '数据表', exact: true }).click()
+  await expect(page).toHaveURL(/section=endpoints$/)
+  await expect(panel.getByRole('textbox', { name: '接口名称' })).toHaveValue('客户查询草稿')
+
+  await page.setViewportSize({ width: 390, height: 700 })
+  expect(await workspace.locator('main').evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0)
 })

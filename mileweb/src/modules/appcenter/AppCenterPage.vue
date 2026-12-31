@@ -4,11 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import Icon from '@/components/Icon.vue'
 import AppTileIcon from '@/components/AppTileIcon.vue'
 import AppIconPicker from './AppIconPicker.vue'
-import AppBackendPanel from './AppBackendPanel.vue'
-import AppDataAiImport from './data/AppDataAiImport.vue'
-import HtmlRunner from '@/runtime/HtmlRunner.vue'
-import { useHtmlApps } from '@/composables/useHtmlApps'
-import { htmlAppApi } from '@/api/htmlApp'
+import AppWorkspace from './AppWorkspace.vue'
 import { ApiError } from '@/api/auth'
 import AppAccessPage from '@/modules/appaccess/AppAccessPage.vue'
 import UsersPage from '@/modules/system/UsersPage.vue'
@@ -122,23 +118,16 @@ const pageSize = 6
 
 const createDialog = ref<HTMLDialogElement>()
 const createOpen = ref(false)
-const detailDrawer = ref<HTMLDialogElement>()
 const newName = ref('')
 const newDesc = ref('')
 const defaultAppearance: AppAppearance = { type: 'symbol', icon: 'box', background: '#d8ccff' }
 const newAppearance = ref<AppAppearance | null>(defaultAppearance)
-const detail = ref<CenterApp | null>(null)
-const detailTab = ref('overview')
-const { ownerId, htmlApps, loading: loadingHtml, loadError: htmlLoadError, load: loadHtml, appLabel } = useHtmlApps()
-const runner = ref<InstanceType<typeof HtmlRunner>>()
-const uploadingHtml = ref(false)
-const htmlBusy = computed(() => uploadingHtml.value || !!runner.value?.opening)
-const htmlPicker = ref<HTMLInputElement>()
-const folderPicker = ref<HTMLInputElement>()
-const htmlError = ref('')
-const detailFile = computed(() =>
-  detail.value && htmlApps.value.find((app) => app.centerCode === detail.value?.appCode),
+// 管理页与列表共用应用缓存，返回时保留列表筛选和分页。
+const ownerId = computed(() => store.isAccount ? store.accountId : null)
+const workspaceCode = computed(() =>
+  route.name === 'appWorkspace' && typeof route.params.appCode === 'string' ? route.params.appCode : '',
 )
+const workspaceApp = computed(() => apps.value.find((app) => app.appCode === workspaceCode.value))
 // 切换账号或离开页面后丢弃尚未返回的应用请求。
 async function loadApps() {
   if (ownerId.value === null) return
@@ -164,8 +153,6 @@ watch(ownerId, (owner, _previous, onCleanup) => {
   newName.value = ''
   newDesc.value = ''
   pageNo.value = 1
-  uploadingHtml.value = false
-  closeDetail()
   createDialog.value?.close()
   if (owner !== null) void loadApps()
   onCleanup(() => {
@@ -219,12 +206,16 @@ watch([query, statusFilter, sort], () => (pageNo.value = 1))
 watch(pages, (count) => { pageNo.value = Math.min(pageNo.value, count) })
 
 // 路由记录菜单位置，支持从桌面直达，也支持浏览器前进和后退。
-watch(page, async () => {
-  closeDetail()
+watch([page, workspaceCode], async (_current, [, previousCode]) => {
+  if (workspaceCode.value) return
   await nextTick()
   if (scroll.value) scroll.value.scrollTop = 0
-  const title = heading.value ?? scroll.value?.querySelector('h1')
-  title?.focus({ preventScroll: true })
+  // 从详情返回时恢复到打开该应用的链接，便于连续使用键盘浏览。
+  const appLink = previousCode
+    ? scroll.value?.querySelector<HTMLElement>('[data-code="' + CSS.escape(previousCode) + '"] .app-open')
+    : null
+  const target = appLink ?? heading.value ?? scroll.value?.querySelector('h1')
+  target?.focus({ preventScroll: true })
 })
 
 const appDate = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })
@@ -247,7 +238,6 @@ function backHome() {
   void router.push('/home')
 }
 function openLogin() {
-  if (detail.value) closeDetail()
   ui.open('login')
 }
 function askCreate() {
@@ -290,63 +280,6 @@ async function confirmCreate() {
     if (scope === accountScope) creatingApp.value = false
   }
 }
-async function openDetail(app: CenterApp) {
-  detail.value = app
-  htmlError.value = ''
-  detailTab.value = 'overview'
-  await nextTick()
-  detailDrawer.value?.showModal()
-}
-function closeDetail() {
-  detailDrawer.value?.close()
-  detail.value = null
-}
-async function uploadDetailFile(event: Event) {
-  const input = event.currentTarget as HTMLInputElement
-  const app = detail.value
-  const owner = ownerId.value
-  const files = Array.from(input.files ?? [])
-  if (!files.length || app?.status !== 'ENABLED' || owner === null || htmlBusy.value) return
-  input.value = ''
-  htmlError.value = ''
-  const folder = !!files[0].webkitRelativePath
-  if (!folder && !/\.(?:html?|zip)$/i.test(files[0].name)) {
-    htmlError.value = '请选择 HTML 或 ZIP 文件'
-    return
-  }
-  if (!folder && !files[0].size) {
-    htmlError.value = '请选择非空的文件'
-    return
-  }
-  if (files.length > 40 || files.reduce((bytes, file) => bytes + file.size, 0) > 1024 * 1024) {
-    htmlError.value = '应用包最多包含 40 个文件，大小不得超过 1 MiB'
-    return
-  }
-  const activeRunner = runner.value
-  uploadingHtml.value = true
-  try {
-    const uploaded = await htmlAppApi.upload(files, { centerCode: app.appCode, name: app.name })
-    if (runner.value !== activeRunner || ownerId.value !== owner) return
-    activeRunner?.stopApp(uploaded.appCode)
-    htmlApps.value = [uploaded, ...htmlApps.value.filter((item) => item.appCode !== uploaded.appCode)]
-    void loadApps()
-  } catch (cause) {
-    if (runner.value === activeRunner && ownerId.value === owner && detail.value === app) {
-      htmlError.value = cause instanceof ApiError ? cause.message : '上传失败，请重试'
-    }
-  } finally {
-    if (ownerId.value === owner) uploadingHtml.value = false
-  }
-}
-function runDetail(appCode: string) {
-  htmlError.value = ''
-  void runner.value?.openApp(appCode)
-}
-function switchTab(tab: string) {
-  detailTab.value = tab
-  const content = detailDrawer.value?.querySelector('#drawerContent')
-  if (content) content.scrollTop = 0
-}
 function switchSettingsTab(tab: string) {
   settingsTab.value = tab
 }
@@ -354,11 +287,21 @@ function switchSettingsTab(tab: string) {
 
 <template>
   <div class="app-center-page" :data-glass="glassTheme" aria-label="应用中心">
-    <div class="glass-wallpaper" aria-hidden="true">
+    <AppWorkspace
+      v-if="workspaceCode"
+      :key="workspaceCode"
+      :app="workspaceApp"
+      :loading="loadingApps || (store.isAccount && ownerId === null)"
+      :error="appsError"
+      :theme="glassTheme"
+      @reload="loadApps"
+      @toggle-theme="toggleGlassTheme"
+    />
+    <div v-else class="glass-wallpaper" aria-hidden="true">
       <img src="@/assets/desktop-alpine-lake.jpg" alt="" :style="{ filter: wallFilter }" />
     </div>
-    <div class="glass-scrim" aria-hidden="true"></div>
-    <div class="center-shell">
+    <div v-if="!workspaceCode" class="glass-scrim" aria-hidden="true"></div>
+    <div v-if="!workspaceCode" class="center-shell">
       <aside class="sidebar">
         <button type="button" class="brand-home" title="返回个人桌面" @click="backHome">
           <span class="brand-mark">M</span>
@@ -552,9 +495,9 @@ function switchSettingsTab(tab: string) {
                       <AppTileIcon class="app-logo" :appearance="readAppAppearance(app.appearanceJson)" :size="21" />
                       <div class="app-main">
                         <h3>
-                          <button class="app-open" type="button" @click="openDetail(app)">
+                          <RouterLink class="app-open" :to="{ name: 'appWorkspace', params: { appCode: app.appCode } }">
                             <span>{{ app.name }}</span>
-                          </button>
+                          </RouterLink>
                         </h3>
                         <div class="app-code">{{ app.appCode }}</div>
                       </div>
@@ -776,6 +719,7 @@ function switchSettingsTab(tab: string) {
     </div>
 
     <dialog
+      v-if="!workspaceCode"
       id="createModal"
       ref="createDialog"
       class="center-modal"
@@ -826,232 +770,5 @@ function switchSettingsTab(tab: string) {
         </div>
       </form>
     </dialog>
-
-    <dialog
-      id="detailDrawer"
-      ref="detailDrawer"
-      class="center-drawer"
-      aria-labelledby="detailName"
-      @click.self="closeDetail"
-      @close="detail = null"
-    >
-      <template v-if="detail">
-        <div class="drawer-top">
-          <button type="button" class="drawer-back" @click="closeDetail">
-            <Icon name="arrowLeft" :size="16" />返回我的应用
-          </button>
-          <div class="drawer-app">
-            <AppTileIcon id="detailLogo" class="app-logo" :appearance="readAppAppearance(detail.appearanceJson)" :size="23" />
-            <div class="drawer-heading">
-              <h2 id="detailName">{{ detail.name }}</h2>
-              <p id="detailCode">{{ detail.appCode }} · 我的应用</p>
-            </div>
-            <span class="status" :class="detail.status === 'ENABLED' ? 'on' : 'off'">{{
-              detail.status === 'ENABLED' ? '已启用' : '已停用'
-            }}</span>
-            <button
-              type="button"
-              class="btn"
-              aria-label="更多操作"
-              @click="ui.toast('更多操作即将开放')"
-            >
-              <Icon name="more" :size="17" />
-            </button>
-          </div>
-          <div class="drawer-tabs">
-            <button
-              v-for="tab in [
-                ['overview', '概览'],
-                ['resources', '资料与文件'],
-                ['backend', '后端服务'],
-                ['access', 'AI 连接'],
-                ['settings', '设置'],
-              ]"
-              :key="tab[0]"
-              type="button"
-              :aria-pressed="detailTab === tab[0]"
-              @click="switchTab(tab[0])"
-            >
-              {{ tab[1] }}
-            </button>
-          </div>
-        </div>
-        <div class="drawer-content" id="drawerContent">
-          <template v-if="detailTab === 'overview' || detailTab === 'resources'">
-            <div :class="{ 'detail-grid': detailTab === 'overview' }">
-              <div v-if="detailTab === 'overview'" class="detail-card">
-                <h3>应用信息</h3>
-                <div class="kv">
-                  <span>应用名称</span><b id="infoName">{{ detail.name }}</b>
-                </div>
-                <div class="kv">
-                  <span>应用编码</span><b id="infoCode">{{ detail.appCode }}</b>
-                </div>
-                <div class="kv">
-                  <span>创建时间</span><b>{{ formatAppDate(detail.createdAt) }}</b>
-                </div>
-                <div class="kv">
-                  <span>应用描述</span><b id="infoDesc">{{ detail.description }}</b>
-                </div>
-                <div class="detail-actions">
-                  <button type="button" class="btn" @click="ui.toast('编辑功能即将开放')">
-                    编辑应用信息</button
-                  ><button type="button" class="btn" @click="ui.toast('暂无活动记录')">
-                    查看活动记录
-                  </button>
-                </div>
-              </div>
-              <section class="detail-card html-file-card" aria-label="HTML 入口文件">
-                <h3>
-                  {{ detailTab === 'overview' ? 'HTML 入口文件' : '资料与文件' }}
-                </h3>
-                <p v-if="detail.status !== 'ENABLED'">应用已停用，暂时无法上传网页。</p>
-                <template v-else-if="!store.isAccount">
-                  <p>登录后可上传 HTML，在「我的空间」运行此应用。</p>
-                  <button type="button" class="btn btn-primary" @click="openLogin">
-                    登录后上传 HTML
-                  </button>
-                </template>
-                <p v-else-if="ownerId === null || loadingHtml" role="status">正在加载文件…</p>
-                <template v-else-if="htmlLoadError">
-                  <p role="alert">{{ htmlLoadError }}</p>
-                  <button type="button" class="btn" @click="loadHtml">重新加载</button>
-                </template>
-                <template v-else>
-                  <div v-if="detailFile" class="html-file-info">
-                    <Icon name="code" :size="20" />
-                    <div>
-                      <b>{{ detailFile.fileName }}</b>
-                      <small>{{ Math.ceil(detailFile.size / 1024) }} KiB · 仅自己可见</small>
-                    </div>
-                  </div>
-                  <p v-if="detailFile" role="status">
-                    已添加到「我的空间」。替换文件会覆盖当前网页。
-                  </p>
-                  <p v-else>
-                    上传后，「我的空间」会显示名为「{{ detail.name }}」的应用，仅自己可见。
-                  </p>
-                  <p>
-                    支持单个 HTML、文件夹或 ZIP。文件夹和 ZIP 需包含入口 index.html，
-                    可用相对路径引用 CSS 和 JS。应用包最多 40 个文件，解压后最大 1 MiB。
-                  </p>
-                  <input
-                    ref="htmlPicker"
-                    type="file"
-                    hidden
-                    accept=".html,.htm,.zip"
-                    aria-label="选择应用 HTML 文件"
-                    @change="uploadDetailFile"
-                  />
-                  <input
-                    ref="folderPicker"
-                    type="file"
-                    hidden
-                    webkitdirectory
-                    aria-label="选择应用文件夹"
-                    @change="uploadDetailFile"
-                  />
-                  <p v-if="htmlError" role="alert">{{ htmlError }}</p>
-                  <div class="detail-actions">
-                    <button
-                      type="button"
-                      class="btn"
-                      :class="{ 'btn-primary': !detailFile }"
-                      :disabled="htmlBusy"
-                      @click="htmlPicker?.click()"
-                    >
-                      <Icon name="share" :size="15" />
-                      {{
-                        uploadingHtml ? '上传中…' : detailFile ? '替换 HTML 或 ZIP' : '上传 HTML 或 ZIP'
-                      }}
-                    </button>
-                    <button
-                      type="button"
-                      class="btn"
-                      :disabled="htmlBusy"
-                      @click="folderPicker?.click()"
-                    >
-                      {{ detailFile ? '用文件夹替换' : '上传文件夹' }}
-                    </button>
-                    <template v-if="detailFile">
-                      <button
-                        type="button"
-                        class="btn"
-                        :disabled="htmlBusy"
-                        @click="runDetail(detailFile.appCode)"
-                      >
-                        运行
-                      </button>
-                      <button
-                        type="button"
-                        class="btn btn-primary"
-                        :disabled="uploadingHtml"
-                        @click="backHome"
-                      >
-                        去我的空间 <Icon name="chevronRight" :size="15" />
-                      </button>
-                    </template>
-                  </div>
-                </template>
-              </section>
-            </div>
-            <div v-if="detailTab === 'overview'" class="detail-card quick-entry">
-              <h3>快速入口</h3>
-              <div class="quick-grid">
-                <button type="button" class="btn" @click="switchTab('resources')">
-                  <Icon name="plus" :size="16" /> 添加资料
-                </button>
-                <button type="button" class="btn" @click="switchTab('resources')">
-                  <Icon name="layers" :size="16" /> 资料与文件
-                </button>
-                <button type="button" class="btn" @click="switchTab('access')">
-                  <Icon name="code" :size="16" /> AI 连接
-                </button>
-                <button type="button" class="btn" @click="switchTab('settings')">
-                  <Icon name="gear" :size="16" /> 应用设置
-                </button>
-              </div>
-            </div>
-          </template>
-          <AppBackendPanel
-            v-else-if="detailTab === 'backend' && ownerId !== null && detail.status === 'ENABLED'"
-            :key="`${ownerId}:${detail.appCode}`"
-            :center-code="detail.appCode"
-            :app-name="detail.name"
-          />
-          <section v-else-if="detailTab === 'backend'" class="detail-card">
-            <h3>后端服务</h3>
-            <p v-if="detail.status !== 'ENABLED'">应用已停用。</p>
-            <p v-else-if="store.isAccount" role="status">正在验证账号…</p>
-            <button v-else type="button" class="btn btn-primary" @click="openLogin">登录后管理函数</button>
-          </section>
-          <AppDataAiImport
-            v-else-if="detailTab === 'access' && ownerId !== null && detail.status === 'ENABLED'"
-            :key="`${ownerId}:${detail.appCode}`"
-            :center-code="detail.appCode"
-            :app-name="detail.name"
-          />
-          <section v-else-if="detailTab === 'access'" class="detail-card">
-            <h3>AI 连接</h3>
-            <p v-if="detail.status !== 'ENABLED'">应用已停用。</p>
-            <p v-else-if="store.isAccount" role="status">正在验证账号…</p>
-            <button v-else type="button" class="btn btn-primary" @click="openLogin">登录后导入配置</button>
-          </section>
-          <section v-else class="detail-card">
-            <h3>应用设置</h3>
-            <p class="sub">这里将展示{{ detail.name }}的运行设置。</p>
-          </section>
-        </div>
-      </template>
-    </dialog>
-    <HtmlRunner
-      v-if="ownerId !== null"
-      :key="ownerId"
-      ref="runner"
-      :owner-id="ownerId"
-      :apps="htmlApps"
-      :app-label="appLabel"
-      @error="htmlError = $event"
-    />
   </div>
 </template>

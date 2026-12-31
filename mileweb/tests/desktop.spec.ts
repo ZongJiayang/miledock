@@ -268,7 +268,7 @@ test('整理桌面时图标右上角出现删除按钮，可移除工具与标�
   await expect(page.locator('#desktopGrid [data-name="GitHub"]')).toHaveCount(0)
 })
 
-test('Dock 进入应用中心，搜索、详情抽屉与返回桌面', async ({ page }) => {
+test('Dock 进入应用中心，搜索、进入应用工作台与返回桌面', async ({ page }) => {
   await openAppCenter(page, '/#/home')
   await expect(page).toHaveURL(/#\/appcenter$/)
   await expect(page.getByRole('heading', { level: 1, name: '我的应用' })).toBeVisible()
@@ -277,12 +277,14 @@ test('Dock 进入应用中心，搜索、详情抽屉与返回桌面', async ({ 
 
   await page.locator('#searchInput').fill('知识库')
   await expect(page.locator('.app-card')).toHaveCount(1)
-  await page.locator('.app-card').getByRole('button', { name: '知识库助手' }).click()
-  await expect(page.getByRole('dialog', { name: '知识库助手' })).toBeVisible()
+  await page.locator('.app-card').getByRole('link', { name: '知识库助手' }).click()
+  await expect(page).toHaveURL(/#\/appcenter\/apps\/knowledge-hub$/)
+  await expect(page.locator('.app-workspace')).toBeVisible()
   await expect(page.locator('#detailName')).toHaveText('知识库助手')
-  await expect(page.locator('#detailDrawer').getByRole('button', { name: '上传 HTML 或 ZIP' })).toBeVisible()
-  await page.locator('.drawer-back').click()
-  await expect(page.locator('#detailDrawer')).toBeHidden()
+  await expect(page.locator('.app-workspace').getByRole('button', { name: '上传 HTML 或 ZIP' })).toBeVisible()
+  await page.getByRole('link', { name: '返回我的应用' }).click()
+  await expect(page.locator('.app-workspace')).toBeHidden()
+  await expect(page.locator('#searchInput')).toHaveValue('知识库')
 
   await page.locator('.brand-home').click()
   await expect(page).toHaveURL(/#\/home$/)

@@ -56,9 +56,15 @@ test('同名网页各自运行，切换保留状态，关闭只销毁选中的�
   await rows.last().click()
   await expect(frames).toHaveCount(2)
   await expect(frames.last()).toHaveAttribute('sandbox', 'allow-scripts')
+  // 离开标题栏的指针遮罩，确保点击落在新切换的网页内。
+  await page.mouse.move(60, 170)
+  await expect(runner.locator('.run-header')).toBeHidden()
   const second = frames.last().contentFrame().getByRole('button')
   await expect(second).toHaveText('0')
-  await second.dblclick()
+  await second.click()
+  await expect(second).toHaveText('1')
+  await second.click()
+  await expect(second).toHaveText('2')
   await page.mouse.move(60, 3)
   await runner.getByRole('navigation').getByRole('button').first().click()
   await expect(first).toHaveText('1')
@@ -115,29 +121,29 @@ test('详情上传和替换绑定同一应用，在我的空间刷新、搜索�
   await login.getByLabel('账号', { exact: true }).fill(account.username)
   await login.getByLabel('密码', { exact: true }).fill(account.password)
   await login.getByRole('button', { name: '账密登录', exact: true }).click()
-  await page.locator('#appGrid').getByRole('button', { name }).click()
-  const drawer = page.getByRole('dialog', { name })
+  await page.locator('#appGrid').getByRole('link', { name }).click()
+  const workspace = page.locator('.app-workspace')
   const send = (fileName: string, version: number) =>
-    drawer.getByLabel('选择应用 HTML 文件').setInputFiles({
+    workspace.getByLabel('选择应用 HTML 文件').setInputFiles({
       name: fileName,
       mimeType: 'text/html',
       buffer: Buffer.from(`<p>私有版本${version}</p>`),
     })
   await send('first.html', 1)
-  await expect(drawer.getByText('first.html')).toBeVisible()
-  await drawer.getByRole('button', { name: '运行', exact: true }).click()
+  await expect(workspace.getByText('first.html', { exact: true })).toBeVisible()
+  await workspace.getByRole('button', { name: '运行', exact: true }).click()
   const frame = page.frameLocator('iframe')
   await expect(frame.locator('p')).toHaveText('私有版本1')
   await page.mouse.move(60, 3)
   await page.getByRole('button', { name: '返回列表', exact: true }).click()
-  await drawer.locator('.drawer-tabs').getByText('资料与文件').click()
+  await workspace.getByRole('link', { name: '资料与文件' }).click()
   await send('invalid.txt', 2)
-  await expect(drawer.getByRole('alert')).toContainText('HTML 或 ZIP 文件')
-  await expect(drawer.getByText('first.html')).toBeVisible()
+  await expect(workspace.getByRole('alert')).toContainText('HTML 或 ZIP 文件')
+  await expect(workspace.getByText('first.html', { exact: true })).toBeVisible()
   await send('second.htm', 2)
-  await expect(drawer.getByText('second.htm')).toBeVisible()
+  await expect(workspace.getByText('second.htm')).toBeVisible()
   await expect(page.locator('iframe')).toHaveCount(0)
-  await drawer.getByRole('button', { name: '去我的空间' }).click()
+  await workspace.getByRole('button', { name: '去我的空间' }).click()
   const icon = page.locator('#desktopGrid').getByRole('button', { name, exact: true })
   await expect(icon).toHaveCount(1)
   await page.reload()
@@ -294,16 +300,16 @@ test('应用详情上传 ZIP 或文件夹，沙箱加载相对路径的样式和
   await login.getByLabel('账号', { exact: true }).fill(account.username)
   await login.getByLabel('密码', { exact: true }).fill(account.password)
   await login.getByRole('button', { name: '账密登录', exact: true }).click()
-  await page.locator('#appGrid').getByRole('button', { name: app.name }).click()
-  const drawer = page.getByRole('dialog', { name: app.name })
-  await drawer.getByLabel('选择应用 HTML 文件').setInputFiles({
+  await page.locator('#appGrid').getByRole('link', { name: app.name }).click()
+  const workspace = page.locator('.app-workspace')
+  await workspace.getByLabel('选择应用 HTML 文件').setInputFiles({
     name: 'demo.zip',
     mimeType: 'application/zip',
     buffer: Buffer.from('mocked zip upload'),
   })
-  await expect(drawer.getByText('demo.zip')).toBeVisible()
+  await expect(workspace.getByText('demo.zip')).toBeVisible()
   // 注入 webkitRelativePath 模拟浏览器原生目录选择的 FileList。
-  await drawer.getByLabel('选择应用文件夹').evaluate((input) => {
+  await workspace.getByLabel('选择应用文件夹').evaluate((input) => {
     const transfer = new DataTransfer()
     for (const path of ['demo/index.html', 'demo/css/main.css']) {
       const file = new File(['test'], path.split('/').at(-1)!)
@@ -314,8 +320,8 @@ test('应用详情上传 ZIP 或文件夹，沙箱加载相对路径的样式和
     picker.files = transfer.files
     picker.dispatchEvent(new Event('change', { bubbles: true }))
   })
-  await expect(drawer.locator('.html-file-info b')).toHaveText('demo')
-  await drawer.getByRole('button', { name: '去我的空间' }).click()
+  await expect(workspace.locator('.html-file-info b')).toHaveText('demo')
+  await workspace.getByRole('button', { name: '去我的空间' }).click()
   const icon = page.locator('#desktopGrid').getByRole('button', { name: app.name })
   await icon.click()
   const frame = page.frameLocator('iframe')
@@ -414,18 +420,18 @@ test('创建应用可选择图标和背景或上传图片，图标随卡片和�
     'src',
     /^data:image\/png;base64,/,
   )
-  await pictureCard.getByRole('button', { name: '图片应用' }).click()
+  await pictureCard.getByRole('link', { name: '图片应用' }).click()
   await expect(page.locator('#detailLogo img')).toBeVisible()
-  await page.keyboard.press('Escape')
+  await page.getByRole('link', { name: '返回我的应用' }).click()
 
-  await card.getByRole('button', { name: '番茄应用' }).click()
-  const drawer = page.getByRole('dialog', { name: '番茄应用' })
-  await drawer.getByLabel('选择应用 HTML 文件').setInputFiles({
+  await card.getByRole('link', { name: '番茄应用' }).click()
+  const workspace = page.locator('.app-workspace')
+  await workspace.getByLabel('选择应用 HTML 文件').setInputFiles({
     name: 'index.html',
     mimeType: 'text/html',
     buffer: Buffer.from('<p>应用</p>'),
   })
-  await drawer.getByRole('button', { name: '去我的空间' }).click()
+  await workspace.getByRole('button', { name: '去我的空间' }).click()
   const tile = page.locator('[data-html-code="linked-site"] .icon-tile')
   await expect(tile).toHaveCSS('background-color', 'rgb(36, 88, 156)')
   await expect(tile.locator('path')).toHaveAttribute('d', /^M21 12a9/)

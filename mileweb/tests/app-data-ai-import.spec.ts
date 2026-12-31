@@ -20,9 +20,9 @@ test('从 AI 连接查看规则并导入数据表和接口草稿', async ({ page
     })
   })
 
-  await page.locator('#appGrid').getByRole('button', { name: '知识库助手' }).click()
-  const detail = page.getByRole('dialog', { name: '知识库助手' })
-  await detail.locator('.drawer-tabs').getByRole('button', { name: 'AI 连接' }).click()
+  await page.locator('#appGrid').getByRole('link', { name: '知识库助手' }).click()
+  const detail = page.locator('.app-workspace')
+  await detail.getByRole('link', { name: 'AI 连接' }).click()
   const panel = detail.getByRole('region', { name: '用 AI 生成数据配置' })
   await panel.getByText('查看生成规则').click()
   await expect(panel.locator('pre')).toContainText('inventory')

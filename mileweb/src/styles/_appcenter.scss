@@ -10,9 +10,8 @@
   --glass-input: rgba(15, 21, 27, 0.48);
   --card-bg: rgba(28, 35, 43, 0.68);
   --card-bg-hover: rgba(38, 47, 57, 0.78);
-  --drawer-bg: rgba(20, 26, 32, 0.66);
   --modal-bg: rgba(24, 31, 38, 0.86);
-  --drawer-backdrop: rgba(12, 16, 20, 0.34);
+  --modal-backdrop: rgba(12, 16, 20, 0.34);
   --glass-soft: rgba(255, 255, 255, 0.08);
   --glass-shadow: 0 18px 48px rgba(4, 9, 14, 0.28);
   --text-primary: #f1f5f9;
@@ -235,8 +234,6 @@
   .top-action-btn:hover,
   .top-user:hover,
   .settings-nav button:hover,
-  .drawer-tabs button:hover,
-  .drawer-back:hover,
   .view-toggle button:hover,
   .close:hover,
   .more:hover {
@@ -608,6 +605,8 @@
     max-width: 100%;
     padding: 0;
     text-align: left;
+    color: inherit;
+    text-decoration: none;
   }
   .app-open span {
     display: block;
@@ -618,7 +617,7 @@
     transform: none;
   }
 
-  // 卡片本身由语义按钮打开，更多操作在覆盖层上方单独接收点击。
+  // 卡片本身通过链接进入应用工作台，更多操作在覆盖层上方单独接收点击。
   .app-open::after {
     content: '';
     position: absolute;
@@ -814,25 +813,19 @@
     margin-top: 14px;
   }
 
-  // 两种浮层共用原生 dialog 的焦点管理和遮罩，抽屉与列表页保持同一套玻璃质感。
-  .center-modal,
-  .center-drawer {
+  // 新建应用沿用原生 dialog 的焦点管理和遮罩。
+  .center-modal {
     padding: 0;
     border: 1px solid var(--glass-border);
-    background: var(--drawer-bg);
+    background: var(--modal-bg);
     color: var(--text-primary);
     backdrop-filter: blur(var(--glass-blur));
     -webkit-backdrop-filter: blur(var(--glass-blur));
     box-shadow: var(--glass-shadow);
   }
 
-  .center-modal {
-    background: var(--modal-bg);
-  }
-
-  .center-modal::backdrop,
-  .center-drawer::backdrop {
-    background: var(--drawer-backdrop);
+  .center-modal::backdrop {
+    background: var(--modal-backdrop);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
   }
@@ -872,66 +865,6 @@
   }
   .required {
     color: var(--danger);
-  }
-
-  .center-drawer {
-    inset: 0 0 0 auto;
-    margin: 0;
-    // 详情抽屉默认占视口 80%，同时保留 824px 的最小操作宽度，窄屏自适应为全宽。
-    width: min(max(824px, 80vw), 100%);
-    max-width: 100%;
-    height: 100%;
-    max-height: 100%;
-    border-radius: 0;
-    overflow: hidden;
-  }
-
-  .center-drawer[open] {
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
-    animation: none;
-  }
-  .drawer-top {
-    padding: 12px var(--center-gutter) 0;
-    border-bottom: 1px solid var(--glass-border);
-  }
-  .drawer-back {
-    color: var(--center-accent);
-    font-size: 13px;
-    padding-inline: 7px;
-  }
-  .drawer-app {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    padding-block: 10px;
-  }
-  .drawer-heading {
-    flex: 1;
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-  .drawer-heading h2 {
-    font-size: 20px;
-  }
-  .drawer-heading p {
-    font-size: 12px;
-    color: var(--center-muted);
-  }
-  .drawer-tabs {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 3px;
-    padding-bottom: 6px;
-  }
-  .drawer-tabs button {
-    font-size: 13px;
-  }
-  .drawer-content {
-    overflow: auto;
-    overscroll-behavior: contain;
-    padding: 16px var(--center-gutter);
-    background: transparent;
   }
 
   .detail-grid {
@@ -997,9 +930,8 @@
   --glass-input: rgba(255, 255, 255, 0.72);
   --card-bg: rgba(255, 255, 255, 0.78);
   --card-bg-hover: rgba(255, 255, 255, 0.9);
-  --drawer-bg: rgba(255, 255, 255, 0.68);
   --modal-bg: rgba(255, 255, 255, 0.88);
-  --drawer-backdrop: rgba(241, 245, 249, 0.35);
+  --modal-backdrop: rgba(241, 245, 249, 0.35);
   --glass-soft: rgba(45, 107, 85, 0.1);
   --glass-shadow: 0 14px 36px rgba(15, 23, 42, 0.08);
   --text-primary: #0f172a;
@@ -1072,8 +1004,7 @@
   .view-toggle,
   .pagination button,
   .status,
-  .center-modal,
-  .center-drawer {
+  .center-modal {
     transition:
       background-color 0.26s ease,
       border-color 0.26s ease,
@@ -1238,5 +1169,294 @@
     .center-search {
       flex-basis: 100%;
     }
+  }
+}
+
+.app-center-page .app-workspace {
+  --workspace-bg: #151a21;
+  --workspace-panel: #1d242d;
+  --workspace-nav: #181f27;
+  --glass-border: #313d4b;
+  --center-line: var(--glass-border);
+  --glass-chip: #27323e;
+  --glass-input: #151c24;
+  --card-bg: var(--workspace-panel);
+  --glass-shadow: none;
+  --center-soft: #233a36;
+  --workspace-blue: #9cc7ff;
+  --workspace-blue-soft: #24364c;
+  --workspace-amber: #f5cc8f;
+  --workspace-amber-soft: #473927;
+  --workspace-red: #ffa6ad;
+  --workspace-red-soft: #472d36;
+  --workspace-purple: #ccb8ff;
+  --workspace-purple-soft: #39304c;
+  --ink2: var(--center-muted);
+  --accent: var(--center-accent);
+  --accent-soft: var(--center-soft);
+
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100%;
+  min-width: 0;
+  background: var(--workspace-bg);
+  color-scheme: dark;
+
+  &[data-theme='light'] {
+    --workspace-bg: #f4f7fa;
+    --workspace-panel: #fff;
+    --workspace-nav: #fbfcfe;
+    --glass-border: #dbe2eb;
+    --glass-chip: #edf2f7;
+    --glass-input: #fff;
+    --center-soft: #e3f2ec;
+    --workspace-blue: #235b9a;
+    --workspace-blue-soft: #e3efff;
+    --workspace-amber: #855215;
+    --workspace-amber-soft: #fbefdc;
+    --workspace-red: #a8394a;
+    --workspace-red-soft: #fae8eb;
+    --workspace-purple: #5e449c;
+    --workspace-purple-soft: #efe8fb;
+    color-scheme: light;
+  }
+
+  .workspace-header {
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: clamp(12px, 2vw, 24px);
+    min-height: 70px;
+    padding: 11px clamp(12px, 2vw, 28px);
+    border-bottom: 1px solid var(--center-line);
+    background: var(--workspace-panel);
+  }
+
+  .workspace-back,
+  .workspace-nav-link {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-radius: 8px;
+    color: var(--center-muted);
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .workspace-back {
+    flex: none;
+    padding: 8px 10px;
+    background: var(--glass-chip);
+  }
+
+  .workspace-back:hover,
+  .workspace-nav-link:hover,
+  .workspace-nav-link[aria-current='page'] {
+    background: var(--center-soft);
+    color: var(--center-accent);
+  }
+
+  .workspace-identity {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+  }
+
+  .workspace-logo {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    background: var(--center-soft);
+    color: var(--center-accent);
+  }
+
+  .workspace-app-name {
+    min-width: 0;
+  }
+
+  .workspace-app-name h1,
+  .workspace-app-name code {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .workspace-app-name h1,
+  .workspace-fallback-title {
+    margin: 0;
+    font-size: clamp(16px, 2vw, 21px);
+    line-height: 1.28;
+  }
+
+  .workspace-app-name code {
+    margin-top: 2px;
+    color: var(--center-muted);
+    font-size: 11px;
+  }
+
+  .workspace-identity .status {
+    flex: none;
+  }
+
+  .workspace-theme {
+    flex: none;
+    margin-inline-start: auto;
+  }
+
+  .workspace-body {
+    display: grid;
+    grid-template-columns: 204px minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .workspace-body.is-loading {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .workspace-nav {
+    display: block;
+    order: 0;
+    width: auto;
+    height: auto;
+    min-height: 0;
+    overflow: auto;
+    padding: 18px 12px;
+    border-inline-end: 1px solid var(--center-line);
+    background: var(--workspace-nav);
+  }
+
+  .workspace-nav-group {
+    display: grid;
+    gap: 3px;
+  }
+
+  .workspace-nav-group + .workspace-nav-group {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--center-line);
+  }
+
+  .workspace-nav-label {
+    padding: 0 9px 4px;
+    color: var(--center-muted);
+    font-size: 12px;
+  }
+
+  .workspace-nav-link {
+    min-height: 36px;
+    padding: 7px 9px;
+    white-space: nowrap;
+  }
+
+  .workspace-nav-link svg,
+  .workspace-back svg {
+    flex: none;
+  }
+
+  .workspace-main {
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  .workspace-content {
+    width: min(100%, 1640px);
+    margin-inline: auto;
+    padding: clamp(14px, 2vw, 28px);
+  }
+
+  .workspace-page-heading {
+    margin-bottom: 14px;
+  }
+
+  .workspace-page-heading h2 {
+    margin: 0;
+    font-size: clamp(20px, 2.2vw, 28px);
+  }
+
+  .detail-card {
+    backdrop-filter: none;
+  }
+
+  // 工作台独立于原生弹窗，表单控件在页面中也有清晰的边界和输入状态。
+  .workspace-content :is(input:not([type='checkbox'], [type='radio'], [type='file'], [type='search']), select, textarea) {
+    min-width: 0;
+    min-height: 36px;
+    padding: 7px 10px;
+    border: 1px solid var(--center-line);
+    border-radius: 7px;
+    background: var(--glass-input);
+  }
+
+  .workspace-content :is(input[type='checkbox'], input[type='radio']) {
+    accent-color: var(--center-accent);
+  }
+
+  .workspace-facts {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 12px 18px;
+    margin: 12px 0 0;
+  }
+
+  .workspace-facts dt,
+  .workspace-empty {
+    color: var(--center-muted);
+  }
+
+  .workspace-facts dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 760px) {
+    .workspace-body {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    .workspace-body.is-loading {
+      grid-template-rows: minmax(0, 1fr);
+    }
+
+    .workspace-nav {
+      display: flex;
+      justify-content: flex-start;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 6px 12px;
+      border-inline-end: 0;
+      border-bottom: 1px solid var(--center-line);
+    }
+
+    .workspace-nav-group,
+    .workspace-nav-group + .workspace-nav-group {
+      display: flex;
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+
+    .workspace-nav-label {
+      display: none;
+    }
+
+    .detail-grid { grid-template-columns: minmax(0, 1fr); }
+  }
+
+  @media (max-width: 480px) {
+    .workspace-header { gap: 8px; min-height: 58px; padding: 8px; }
+    .workspace-back { padding-inline: 6px; font-size: 11px; }
+    .workspace-logo { display: none; }
+    .workspace-identity { gap: 5px; }
+    .workspace-identity .status { display: none; }
   }
 }

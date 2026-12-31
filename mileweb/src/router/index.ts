@@ -17,6 +17,12 @@ const router = createRouter({
     { path: '/run/tool', name: 'runTool', component: () => import('@/runtime/RunPage.vue'), meta: { runPage: true } },
     { path: '/run/html', name: 'runHtml', component: () => import('@/runtime/RunPage.vue'), meta: { runPage: true, auth: true, requiresSession: true } },
     { path: '/appcenter', component: appCenterPage, meta: { appCenter: true, requiresSession: true } },
+    {
+      path: '/appcenter/apps/:appCode',
+      name: 'appWorkspace',
+      component: appCenterPage,
+      meta: { appCenter: true, auth: true, requiresSession: true },
+    },
     { path: '/appAccess', component: appCenterPage, meta: { appCenter: true, auth: true, requiresSession: true } },
     { path: '/systemUsers', component: appCenterPage, meta: { appCenter: true, auth: true, requiresSession: true } },
     { path: '/systemRoles', component: appCenterPage, meta: { appCenter: true, auth: true, requiresSession: true } },

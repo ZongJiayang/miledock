@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
+import Icon from '@/components/Icon.vue'
 import { ApiError } from '@/api/auth'
 import {
   appDataApi,
@@ -17,6 +19,17 @@ const endpointCodePattern = /^[a-z][A-Za-z0-9]{0,47}$/
 const endpoints = ref<AppDataEndpoint[]>([])
 const tables = ref<AppDataTable[]>([])
 const selectedCode = ref('')
+const search = ref('')
+const inspector = ref<'config' | 'test' | 'versions'>('config')
+const inspectorTabs = [
+  { id: 'config', label: '草稿配置' },
+  { id: 'test', label: '接口调试' },
+  { id: 'versions', label: '发布管理' },
+] as const
+const operationLabels: Record<EndpointOp, string> = {
+  INSERT_MANY: '新增', FIND: '查询', UPDATE: '更新', DELETE: '删除', AGGREGATE: '统计',
+}
+
 const versions = ref<AppDataEndpointVersion[]>([])
 const busy = ref(false)
 const error = ref('')
@@ -38,6 +51,20 @@ const selected = computed(() => endpoints.value.find((item) => item.endpointCode
 const table = computed(() => tables.value.find((item) => item.tableCode === form.value.tableCode))
 const fields = computed(() => table.value?.schema.fields ?? [])
 const numericFields = computed(() => fields.value.filter((f) => f.type === 'INTEGER' || f.type === 'NUMBER'))
+// 接口目录按数据表归组，搜索同时匹配名称、编码和所属表。
+const endpointGroups = computed(() => {
+  const groups = new Map<string, { code: string; label: string; items: AppDataEndpoint[] }>()
+  const keyword = search.value.trim().toLowerCase()
+  for (const endpoint of endpoints.value) {
+    const code = endpoint.tableCode
+    const label = tables.value.find((item) => item.tableCode === code)?.name ?? code
+    if (![endpoint.name, endpoint.endpointCode, label, code].some((text) => text.toLowerCase().includes(keyword))) continue
+    const group = groups.get(code)
+    if (group) group.items.push(endpoint)
+    else groups.set(code, { code, label, items: [endpoint] })
+  }
+  return Array.from(groups.values())
+})
 const dirty = computed(() => {
   if (creating.value) return true
   const current = selected.value
@@ -174,11 +201,34 @@ async function load() {
   })
 }
 
+function canLeaveDraft() {
+  return !dirty.value || (creating.value && !form.value.name.trim() && !form.value.endpointCode.trim())
+    || window.confirm('当前草稿有未保存的修改，确定要离开吗？')
+}
+
+// 切换工作台页面或浏览器返回时，先确认是否放弃当前草稿。
+onBeforeRouteLeave(canLeaveDraft)
+onBeforeRouteUpdate((to, from) => to.fullPath === from.fullPath || canLeaveDraft())
+
+function chooseEndpoint(code: string) {
+  if (code === selectedCode.value || !canLeaveDraft()) return
+  void operate(() => selectEndpoint(code))
+}
+
+function createEndpoint() {
+  if (canLeaveDraft()) startCreate()
+}
+
+function refreshEndpoints() {
+  if (canLeaveDraft()) void load()
+}
+
 async function selectEndpoint(code: string) {
   const endpoint = await appDataApi.endpointGet(props.centerCode, code)
   const index = endpoints.value.findIndex((item) => item.endpointCode === code)
   if (index >= 0) endpoints.value[index] = endpoint
   selectedCode.value = code
+  inspector.value = 'config'
   creating.value = false
   form.value = {
     endpointCode: endpoint.endpointCode,
@@ -192,6 +242,7 @@ async function selectEndpoint(code: string) {
 }
 
 function startCreate() {
+  inspector.value = 'config'
   creating.value = true
   selectedCode.value = ''
   const op: EndpointOp = 'INSERT_MANY'
@@ -365,32 +416,72 @@ onMounted(load)
 
 <template>
   <section class="endpoint-panel" aria-label="接口配置">
-    <div class="panel-top">
-      <h4>声明式接口</h4>
-      <div class="panel-actions">
-        <button type="button" class="btn" :disabled="busy" @click="load">刷新</button>
-        <button type="button" class="btn btn-primary" :disabled="busy" @click="startCreate">新建接口</button>
+    <aside class="endpoint-catalog" aria-label="接口目录">
+      <header class="catalog-header">
+        <h3>接口目录 <span>{{ endpoints.length }}</span></h3>
+        <div class="panel-actions">
+          <button type="button" class="btn" aria-label="刷新接口" :disabled="busy" @click="refreshEndpoints">
+            刷新
+          </button>
+          <button type="button" class="btn btn-primary" :disabled="busy" @click="createEndpoint">新建接口</button>
+        </div>
+      </header>
+      <label class="catalog-search">
+        <Icon name="search" :size="16" />
+        <input v-model="search" type="search" aria-label="搜索接口" placeholder="搜索名称、标识或数据表" />
+      </label>
+      <div class="catalog-list">
+        <p v-if="!endpointGroups.length" class="catalog-empty">
+          {{ search.trim() ? '没有匹配的接口' : '暂无接口' }}
+        </p>
+        <section v-for="group in endpointGroups" :key="group.code" class="catalog-group">
+          <h4><Icon name="layers" :size="14" /> {{ group.label }}</h4>
+          <button v-for="endpoint in group.items" :key="endpoint.endpointCode" type="button" class="endpoint-link"
+            :aria-pressed="selectedCode === endpoint.endpointCode" :disabled="busy"
+            @click="chooseEndpoint(endpoint.endpointCode)">
+            <span class="endpoint-method" :data-op="endpoint.op">{{ operationLabels[endpoint.op] }}</span>
+            <span class="endpoint-link-label">
+              <strong>{{ endpoint.name }}</strong>
+              <code>{{ endpoint.endpointCode }}</code>
+            </span>
+            <span class="endpoint-status-dot" :data-status="endpoint.status" :title="statusLabel(endpoint.status)">
+              <span class="endpoint-sr-only">{{ statusLabel(endpoint.status) }}</span>
+            </span>
+          </button>
+        </section>
       </div>
-    </div>
-    <p v-if="error" role="alert">{{ error }}</p>
-    <p v-if="notice" role="status">{{ notice }}</p>
-    <p v-if="busy" role="status">处理中…</p>
+    </aside>
 
-    <div v-if="endpoints.length" class="endpoint-list">
-      <button
-        v-for="endpoint in endpoints"
-        :key="endpoint.endpointCode"
-        type="button"
-        class="endpoint-chip"
-        :aria-pressed="selectedCode === endpoint.endpointCode"
-        @click="selectEndpoint(endpoint.endpointCode)"
-      >
-        {{ endpoint.name }} · {{ endpoint.endpointCode }}
-        <span class="badge">{{ statusLabel(endpoint.status) }}</span>
-      </button>
-    </div>
-
-    <div v-if="creating || selected" class="endpoint-form">
+    <div class="endpoint-editor">
+      <header v-if="creating || selected" class="endpoint-heading">
+        <div class="endpoint-heading-copy">
+          <div class="endpoint-title">
+            <span class="endpoint-method" :data-op="form.op">{{ operationLabels[form.op] }}</span>
+            <h3>{{ creating ? '新建接口' : selected?.name }}</h3>
+          </div>
+          <div v-if="selected && !creating" class="endpoint-meta">
+            <code>{{ selected.endpointCode }}</code>
+            <span class="badge" :data-status="selected.status">{{ statusLabel(selected.status) }}</span>
+            <span>{{ selected.publishedVersion ? '当前版本 v' + selected.publishedVersion : '未发布' }}</span>
+          </div>
+        </div>
+        <div class="panel-actions endpoint-save-actions">
+          <button type="button" class="btn" :disabled="busy || !form.endpointCode" @click="copyExample">复制调用示例</button>
+          <button type="button" class="btn btn-primary" :disabled="busy || !form.endpointCode || !form.name" @click="save">
+            保存草稿
+          </button>
+        </div>
+      </header>
+      <div v-if="error || notice || busy" class="endpoint-feedback">
+        <p v-if="error" role="alert">{{ error }}</p>
+        <p v-if="notice" role="status">{{ notice }}</p>
+        <p v-if="busy" role="status">处理中…</p>
+      </div>
+      <div v-if="selected && !creating" class="inspector-tabs" role="group" aria-label="接口操作">
+        <button v-for="item in inspectorTabs" :key="item.id" type="button"
+          :aria-pressed="inspector === item.id" @click="inspector = item.id">{{ item.label }}</button>
+      </div>
+      <div v-if="creating || selected" v-show="inspector === 'config'" class="endpoint-form">
       <div class="form-grid">
         <label>
           接口标识
@@ -700,33 +791,12 @@ onMounted(load)
         <textarea v-model="form.configText" rows="12" spellcheck="false" :disabled="busy" />
       </label>
 
-      <p v-if="dirty" class="hint">有未保存的修改，保存草稿后可测试或发布。</p>
-      <div class="panel-actions">
-        <button
-          type="button"
-          class="btn btn-primary"
-          :disabled="busy || !form.endpointCode || !form.name"
-          @click="save"
-        >
-          保存草稿
-        </button>
-        <button type="button" class="btn" :disabled="busy" @click="copyExample">复制 HTML 调用示例</button>
-      </div>
-    </div>
-
-    <template v-if="selected && !creating">
-      <div class="status-row">
-        <span>状态：<b>{{ statusLabel(selected.status) }}</b></span>
-        <span>当前版本：<b>{{ selected.publishedVersion ? `v${selected.publishedVersion}` : '未发布' }}</b></span>
-        <button type="button" class="btn btn-primary" :disabled="busy || dirty" @click="publish">
-          发布正式版本
-        </button>
-        <button type="button" class="btn" :disabled="busy || selected.status === 'DISABLED'" @click="disable">
-          禁用接口
-        </button>
+        <p v-if="dirty" class="hint">有未保存的修改，保存草稿后可测试或发布。</p>
       </div>
 
-      <div class="test-block">
+      <template v-if="selected && !creating">
+      <div v-show="inspector === 'test'" class="test-block">
+        <p v-if="dirty" class="hint">保存草稿后即可测试运行。</p>
         <label>
           测试参数（JSON，TEST 环境执行草稿）
           <textarea v-model="testInput" rows="5" spellcheck="false" :disabled="busy" />
@@ -743,8 +813,17 @@ onMounted(load)
         </section>
       </div>
 
-      <div class="versions-block">
-        <h5>发布历史</h5>
+      <div v-show="inspector === 'versions'" class="versions-block">
+        <div class="publish-header">
+          <div>
+            <h4>发布记录</h4>
+            <p v-if="dirty" class="hint">保存草稿后即可发布。</p>
+          </div>
+          <div class="panel-actions">
+            <button type="button" class="btn" :disabled="busy || selected.status === 'DISABLED'" @click="disable">禁用接口</button>
+            <button type="button" class="btn btn-primary" :disabled="busy || dirty" @click="publish">发布正式版本</button>
+          </div>
+        </div>
         <p v-if="!versions.length" class="hint">尚未发布过正式版本。</p>
         <ul v-else class="version-list">
           <li v-for="version in versions" :key="version.version">
@@ -768,60 +847,246 @@ onMounted(load)
           </li>
         </ul>
       </div>
-    </template>
+      </template>
+      <p v-if="!selected && !creating && !busy && !error" class="catalog-empty">请选择一个接口。</p>
+    </div>
   </section>
 </template>
 
 <style scoped>
-.panel-top,
+/* 目录有独立滚动区，接口增多时编辑器仍从同一位置开始。 */
+.endpoint-panel {
+  display: grid;
+  grid-template-columns: minmax(220px, 285px) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+.endpoint-catalog,
+.endpoint-editor {
+  min-width: 0;
+  border: 1px solid var(--center-line);
+  border-radius: 12px;
+  background: var(--workspace-panel);
+}
+.endpoint-editor {
+  container-type: inline-size;
+}
+.endpoint-catalog {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 155px);
+  overflow: hidden;
+}
+.catalog-header,
+.endpoint-heading,
+.publish-header,
 .panel-actions,
-.endpoint-list,
-.status-row,
+.endpoint-title,
+.endpoint-meta,
 .mode-switch,
 .filter-row {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px;
 }
-.panel-top {
+.catalog-header,
+.endpoint-heading,
+.publish-header {
   justify-content: space-between;
 }
-.endpoint-list {
-  margin-top: 12px;
+.catalog-header {
+  padding: 14px;
 }
-.endpoint-chip {
-  padding: 5px 10px;
-  font-size: 13px;
-  color: var(--ink2);
+.catalog-header h3,
+.endpoint-title h3,
+.publish-header h4 {
+  margin: 0;
+  color: var(--center-text);
+}
+.catalog-header h3 {
+  font-size: 14px;
+}
+.catalog-header h3 span {
+  margin-left: 4px;
+  color: var(--center-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.catalog-header .btn {
+  min-height: 32px;
+  padding: 4px 9px;
+  font-size: 12px;
+}
+.catalog-search {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 14px 10px;
+  padding-inline: 10px;
   border: 1px solid var(--center-line);
   border-radius: 8px;
   background: var(--glass-input);
+  color: var(--center-muted);
 }
-.endpoint-chip[aria-pressed='true'] {
-  color: var(--accent);
-  background: var(--accent-soft);
-  border-color: transparent;
+.catalog-search input {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  border: 0;
+  background: transparent;
+  font-size: 12px;
 }
+.catalog-list {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 8px 10px;
+}
+.catalog-group h4 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 12px 8px 5px;
+  color: var(--center-muted);
+  font-size: 12px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.endpoint-link {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 9px;
+  color: var(--center-text);
+  text-align: left;
+}
+.endpoint-link:hover,
+.endpoint-link[aria-pressed='true'] {
+  background: var(--center-soft);
+}
+.endpoint-link[aria-pressed='true'] {
+  box-shadow: inset 3px 0 var(--center-accent);
+}
+.endpoint-link-label {
+  display: grid;
+  min-width: 0;
+}
+.endpoint-link-label strong,
+.endpoint-link-label code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.endpoint-link-label strong {
+  font-size: 13px;
+}
+.endpoint-link-label code,
+.endpoint-meta,
+.catalog-empty {
+  color: var(--center-muted);
+  font-size: 12px;
+}
+.endpoint-method,
 .badge {
-  margin-left: 4px;
-  padding: 1px 6px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--glass-chip);
+  color: var(--center-muted);
   font-size: 11px;
-  border-radius: 999px;
-  background: var(--glass-input);
-  color: var(--ink2);
+  font-weight: 650;
+  white-space: nowrap;
 }
+.endpoint-method[data-op='FIND'] { color: var(--workspace-blue); background: var(--workspace-blue-soft); }
+.endpoint-method[data-op='INSERT_MANY'],
+.badge[data-status='PUBLISHED'] { color: var(--center-accent); background: var(--center-soft); }
+.endpoint-method[data-op='UPDATE'] { color: var(--workspace-amber); background: var(--workspace-amber-soft); }
+.endpoint-method[data-op='DELETE'] { color: var(--workspace-red); background: var(--workspace-red-soft); }
+.endpoint-method[data-op='AGGREGATE'] { color: var(--workspace-purple); background: var(--workspace-purple-soft); }
+.endpoint-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--center-muted);
+}
+.endpoint-status-dot[data-status='PUBLISHED'] { background: var(--center-accent); }
+.endpoint-status-dot[data-status='DISABLED'] { background: var(--workspace-red); }
+.endpoint-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.endpoint-heading,
+.endpoint-feedback,
 .endpoint-form,
 .test-block,
 .versions-block {
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px solid var(--center-line);
+  padding: clamp(14px, 2vw, 24px);
 }
+.endpoint-heading {
+  border-bottom: 1px solid var(--center-line);
+}
+.endpoint-heading-copy {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.endpoint-title h3 {
+  font-size: clamp(16px, 2vw, 21px);
+}
+.endpoint-meta {
+  margin-top: 5px;
+}
+.endpoint-feedback {
+  padding-block: 10px;
+  border-bottom: 1px solid var(--center-line);
+}
+.inspector-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 0 clamp(10px, 2vw, 24px);
+  border-bottom: 1px solid var(--center-line);
+}
+.inspector-tabs button {
+  padding: 11px 10px;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: var(--center-muted);
+}
+.inspector-tabs button[aria-pressed='true'] {
+  border-color: var(--center-accent);
+  background: transparent;
+  color: var(--center-accent);
+}
+.catalog-empty {
+  padding: 12px;
+}
+.publish-header {
+  margin-bottom: 16px;
+}
+
 .form-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
   gap: 10px;
+}
+.endpoint-form > .form-grid:first-child {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@container (min-width: 850px) {
+  .endpoint-form > .form-grid:first-child {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@container (max-width: 480px) {
+  .endpoint-form > .form-grid:first-child {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .form-grid label,
 .config-json,
@@ -876,7 +1141,7 @@ onMounted(load)
   align-items: center;
   gap: 4px;
   font-size: 13px;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .check input {
   width: auto !important;
@@ -889,12 +1154,6 @@ onMounted(load)
 .filter-row > select {
   width: auto;
   flex: 1 1 120px;
-}
-.status-row {
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px solid var(--center-line);
-  font-size: 13px;
 }
 .result-block pre {
   overflow: auto;
@@ -934,5 +1193,9 @@ onMounted(load)
 }
 .endpoint-panel p[role='alert'] {
   color: var(--danger);
+}
+@media (max-width: 900px) {
+  .endpoint-panel { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .endpoint-catalog { position: static; max-height: 290px; }
 }
 </style>
