@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { ApiError } from '@/api/auth'
+import { appDataApi } from '@/api/appData'
 import type { AppAppearance } from '@/api/appCenter'
 import type { HtmlApp, HtmlAppDetail } from '@/api/htmlApp'
 import AppTileIcon from '@/components/AppTileIcon.vue'
@@ -74,6 +75,12 @@ function onClose() {
   if (props.standalone && runner.value) emit('exit')
 }
 
+// 外层代理固定使用当前运行实例绑定的 appCode，iframe 无法自行指定应用或环境。
+function invokeFor(app: HtmlAppDetail) {
+  return (endpointCode: string, data: Record<string, unknown>) =>
+    appDataApi.invoke({ appCode: app.appCode, endpointCode, data })
+}
+
 defineExpose({ openApp, stopApp, opening })
 </script>
 
@@ -126,6 +133,7 @@ defineExpose({ openApp, stopApp, opening })
       :code="app.source"
       :assets="app.assets"
       :title="app.fileName"
+      :invoke="invokeFor(app)"
     />
   </dialog>
 </template>

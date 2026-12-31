@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.miledock.module.appbackend.dal.mapper.AppDataEndpointMapper">
+    <sql id="endpointColumns">
+        e.id, e.app_id, e.table_id, e.endpoint_code, e.name, e.op, e.draft_config::text AS draft_config,
+        e.published_version, e.status, e.create_time, e.update_time
+    </sql>
+
+    <select id="list" resultType="com.miledock.module.appbackend.dal.dataobject.AppDataEndpointDO">
+        SELECT <include refid="endpointColumns"/>
+        FROM app_data_endpoint e
+        WHERE e.app_id = #{appId} AND NOT e.deleted
+        ORDER BY e.id
+    </select>
+
+    <select id="findById" resultType="com.miledock.module.appbackend.dal.dataobject.AppDataEndpointDO">
+        SELECT <include refid="endpointColumns"/>
+        FROM app_data_endpoint e
+        WHERE e.app_id = #{appId} AND e.id = #{id} AND NOT e.deleted
+    </select>
+
+    <select id="findByCode" resultType="com.miledock.module.appbackend.dal.dataobject.AppDataEndpointDO">
+        SELECT <include refid="endpointColumns"/>
+        FROM app_data_endpoint e
+        WHERE e.app_id = #{appId} AND e.endpoint_code = #{endpointCode} AND NOT e.deleted
+    </select>
+
+    <select id="lockById" resultType="com.miledock.module.appbackend.dal.dataobject.AppDataEndpointDO">
+        SELECT <include refid="endpointColumns"/>
+        FROM app_data_endpoint e
+        WHERE e.app_id = #{appId} AND e.id = #{id} AND NOT e.deleted
+        FOR UPDATE
+    </select>
+
+    <select id="insert" affectData="true" flushCache="true" resultType="java.lang.Long">
+        INSERT INTO app_data_endpoint (app_id, table_id, endpoint_code, name, op, draft_config, status,
+                                       creator, updater)
+        VALUES (#{appId}, #{tableId}, #{endpointCode}, #{name}, #{op}, CAST(#{draftConfig} AS jsonb), 'DRAFT',
+                #{operator}, #{operator})
+        RETURNING id
+    </select>
+
+    <update id="updateDraft">
+        UPDATE app_data_endpoint
+        SET table_id = #{tableId}, name = #{name}, op = #{op}, draft_config = CAST(#{draftConfig} AS jsonb),
+            updater = #{operator}, update_time = clock_timestamp()
+        WHERE app_id = #{appId} AND id = #{id} AND NOT deleted
+    </update>
+
+    <select id="insertVersion" affectData="true" flushCache="true" resultType="java.lang.Long">
+        INSERT INTO app_data_endpoint_version (endpoint_id, version, schema_version, config_json,
+                                               publish_by, publish_time, creator, updater)
+        VALUES (#{endpointId}, #{version}, #{schemaVersion}, CAST(#{configJson} AS jsonb),
+                #{operator}, CURRENT_TIMESTAMP, #{operator}, #{operator})
+        RETURNING id
+    </select>
+
+    <select id="listVersions" resultType="com.miledock.module.appbackend.dal.dataobject.AppDataEndpointVersionDO">
+        SELECT v.id, v.endpoint_id, v.version, v.schema_version, v.config_json::text AS config_json,
+               v.publish_by, v.publish_time
+        FROM app_data_endpoint_version v
+        WHERE v.endpoint_id = #{endpointId} AND NOT v.deleted
+        ORDER BY v.version DESC
+    </select>
+
+    <select id="findVersion" resultType="com.miledock.module.appbackend.dal.dataobject.AppDataEndpointVersionDO">
+        SELECT v.id, v.endpoint_id, v.version, v.schema_version, v.config_json::text AS config_json,
+               v.publish_by, v.publish_time
+        FROM app_data_endpoint_version v
+        WHERE v.endpoint_id = #{endpointId} AND v.version = #{version} AND NOT v.deleted
+    </select>
+
+    <update id="updatePublished">
+        UPDATE app_data_endpoint
+        SET published_version = #{publishedVersion}, status = #{status}, updater = #{operator},
+            update_time = clock_timestamp()
+        WHERE app_id = #{appId} AND id = #{id} AND NOT deleted
+    </update>
+
+    <select id="maxVersion" resultType="int">
+        SELECT COALESCE(MAX(version), 0) FROM app_data_endpoint_version
+        WHERE endpoint_id = #{endpointId} AND NOT deleted
+    </select>
+</mapper>

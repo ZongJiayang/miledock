@@ -877,7 +877,8 @@
   .center-drawer {
     inset: 0 0 0 auto;
     margin: 0;
-    width: min(824px, 100%);
+    // 详情抽屉默认占视口 80%，同时保留 824px 的最小操作宽度，窄屏自适应为全宽。
+    width: min(max(824px, 80vw), 100%);
     max-width: 100%;
     height: 100%;
     max-height: 100%;

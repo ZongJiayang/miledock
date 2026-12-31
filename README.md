@@ -87,6 +87,14 @@ node deploy/function-runtime/server.mjs
 
 登录后打开应用详情的「后端服务」，创建函数。在编辑器内定义 `async function handler(event)`，保存后输入一个 JSON 对象并测试。源码上限 32 KiB，参数上限 16 KiB，结果上限 64 KiB。草稿只有应用所有者可读写和测试，本阶段没有发布入口。
 
+#### 启用应用后端数据服务
+
+在已有应用数据库中先执行 `sql/app_html_postgresql.sql`，再执行 `sql/app_data_postgresql.sql`。脚本创建虚拟表、业务记录、类型化索引、声明式接口及发布快照表，可重复执行。
+
+登录后打开应用详情的「后端服务」，切换到「数据表」「接口配置」「数据预览」子模块。数据表通过导入 JSON Schema 创建或更新，支持字段与标量索引定义、TEST/PROD 数据量查看和清空 TEST 数据。接口配置支持五种操作（批量新增、分页查询、更新、删除、统计汇总），草稿可在 TEST 环境调试，发布后生成不可变版本快照，可查看发布历史、回滚或禁用。
+
+HTML 应用在隔离沙箱中运行时由外层注入 `window.MileDock.invoke(endpointCode, data)`，调用通过 `postMessage` 桥接代理到 `/clientApi/appData/invoke`，服务端固定使用 PROD 环境并按用户、应用、接口状态及发布快照校验。本地工具预览不启用数据桥接。
+
 ### 2. 配置管理员和服务
 
 本地 JVM 不读取 Compose 的 .env。在 IDEA 运行配置或当前终端注入环境变量。开发默认连接 localhost:5432/miledock 和 localhost:6379。

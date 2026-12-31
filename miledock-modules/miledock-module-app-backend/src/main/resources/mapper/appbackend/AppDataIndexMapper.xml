@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.miledock.module.appbackend.dal.mapper.AppDataIndexMapper">
+    <insert id="insertBatch">
+        INSERT INTO app_data_index (table_id, record_id, env, index_code, value_type,
+                                    text_val, num_val, bool_val, time_val, creator, updater)
+        VALUES
+        <foreach collection="rows" item="row" separator=",">
+            (#{row.tableId}, #{row.recordId}, #{row.env}, #{row.indexCode}, #{row.valueType},
+             #{row.textVal}, #{row.numVal}, #{row.boolVal}, #{row.timeVal}, #{operator}, #{operator})
+        </foreach>
+    </insert>
+
+    <delete id="deleteByRecordIds">
+        DELETE FROM app_data_index
+        WHERE record_id IN <foreach collection="recordIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </delete>
+
+    <delete id="deleteByTableEnv">
+        DELETE FROM app_data_index WHERE table_id = #{tableId} AND env = #{env}
+    </delete>
+</mapper>
