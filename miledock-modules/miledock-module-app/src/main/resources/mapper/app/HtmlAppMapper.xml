@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.miledock.module.app.dal.mapper.HtmlAppMapper">
+    <sql id="summary">
+        a.app_code, a.center_code, a.name, h.file_name, COALESCE(h.package_size, h.file_size) AS size, a.create_time,
+        (EXTRACT(EPOCH FROM a.update_time) * 1000000)::bigint::text AS version
+    </sql>
+
+    <sql id="ownedApps">
+        FROM app_application a JOIN app_html h ON h.app_id = a.id
+        WHERE a.owner_id = #{ownerId} AND a.status = 'ENABLED' AND NOT a.deleted
+    </sql>
+
+    <!-- 关联应用按用户和应用中心编码原子替换，独立作品始终新增。停用作品没有返回行，正文也不会写入。 -->
+    <select id="save" affectData="true" flushCache="true"
+            resultType="com.miledock.module.app.controller.client.html.vo.HtmlAppRespVO">
+        WITH saved AS (
+            INSERT INTO app_application (owner_id, app_code, center_code, name, creator, updater)
+            VALUES (#{ownerId}, #{appCode}, #{centerCode}, #{name}, #{ownerId}::text, #{ownerId}::text)
+            ON CONFLICT (owner_id, center_code) WHERE NOT deleted AND center_code IS NOT NULL
+            DO UPDATE SET name = EXCLUDED.name, updater = EXCLUDED.updater,
+                          update_time = GREATEST(clock_timestamp(), app_application.update_time + INTERVAL '1 microsecond')
+            WHERE app_application.status = 'ENABLED'
+            RETURNING id, app_code, center_code, name, create_time, update_time
+        ), uploaded AS (
+            INSERT INTO app_html (app_id, file_name, source, assets, package_size)
+            SELECT id, #{fileName}, #{source}, CAST(#{assets} AS jsonb), #{packageSize} FROM saved
+            ON CONFLICT (app_id)
+            DO UPDATE SET file_name = EXCLUDED.file_name, source = EXCLUDED.source,
+                          assets = EXCLUDED.assets, package_size = EXCLUDED.package_size
+            RETURNING app_id, file_name, file_size, package_size
+        )
+        SELECT <include refid="summary"/>, NULL::text AS source, NULL::text AS assets
+        FROM saved a JOIN uploaded h ON h.app_id = a.id
+    </select>
+
+    <select id="listByOwner" resultType="com.miledock.module.app.controller.client.html.vo.HtmlAppRespVO">
+        SELECT <include refid="summary"/>, NULL::text AS source, NULL::text AS assets
+        <include refid="ownedApps"/>
+        ORDER BY a.create_time DESC, a.id DESC
+    </select>
+
+    <select id="findByOwnerAndCode" resultType="com.miledock.module.app.controller.client.html.vo.HtmlAppRespVO">
+        SELECT <include refid="summary"/>, h.source, h.assets::text AS assets
+        <include refid="ownedApps"/>
+        AND a.app_code = #{appCode}
+    </select>
+</mapper>

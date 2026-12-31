@@ -8,14 +8,17 @@ import { useUi } from '@/stores/ui'
 import BuiltinTool from './BuiltinTool.vue'
 import PickerTemplate from './PickerTemplate.vue'
 import HtmlTool from './HtmlTool.vue'
+import RunHeader from './RunHeader.vue'
 
 const store = useWorkspace()
 const ui = useUi()
+const props = defineProps<{ standaloneId?: number }>()
+const emit = defineEmits<{ exit: [] }>()
 
 // 运行内容读取发布快照，收藏、安装与删除始终操作原工具。
 const tool = computed(() => {
-  if (ui.dialog !== 'run') return
-  const base = store.apps[ui.id]
+  if (props.standaloneId === undefined && ui.dialog !== 'run') return
+  const base = store.apps[props.standaloneId ?? ui.id]
   if (base && !base.deleted) return releaseView(base)
 })
 const external = computed(() => safeURL(tool.value?.url))
@@ -26,8 +29,9 @@ const badgeStyle = computed(() => {
 })
 
 function install() {
-  store.addToDesk(ui.id)
-  ui.close()
+  if (!tool.value) return
+  store.addToDesk(tool.value.id)
+  if (props.standaloneId === undefined) ui.close()
 }
 
 function remove() {
@@ -37,43 +41,52 @@ function remove() {
 </script>
 
 <template>
-  <AppDialog v-if="tool" :key="tool.id" :title="tool.name" class="run-dialog" fullscreen>
-    <template #title>
-      <div class="run-title">
-        <span class="run-badge" :style="badgeStyle" aria-hidden="true">
+  <AppDialog
+    v-if="tool"
+    :key="tool.id"
+    :title="tool.name"
+    class="run-dialog"
+    :close-action="standaloneId === undefined ? undefined : () => emit('exit')"
+    fullscreen
+  >
+    <template #header="{ close }">
+      <RunHeader
+        :title="tool.name"
+        :subtitle="`${store.cats[tool.cat] || '工具'} · ${typeName(tool)}`"
+        :badge-style="badgeStyle"
+        :new-tab="standaloneId === undefined ? { toolId: tool.id } : undefined"
+        @close="close"
+      >
+        <template #badge>
           <strong v-if="tool.id === 0">{ }</strong>
           <strong v-else-if="tool.id === 6" class="run-unix">Unix</strong>
           <Icon v-else :name="tool.icon" :size="20" :stroke="1.9" />
-        </span>
-        <div class="run-heading">
-          <h2 class="cut">{{ tool.name }}</h2>
-          <small class="cut">{{ store.cats[tool.cat] || '工具' }} · {{ typeName(tool) }}</small>
-        </div>
-      </div>
-    </template>
-    <template #actions>
-      <button
-        class="run-act heartBtn"
-        :class="{ liked: tool.fav }"
-        :title="tool.fav ? '取消收藏' : '收藏'"
-        :aria-label="tool.fav ? '取消收藏' : '收藏'"
-        @click="store.favorite(tool.id)"
-      >
-        <Icon name="heart" :size="17" />
-      </button>
-      <button v-if="!tool.owned" class="run-act run-add" @click="install">＋ 加入空间</button>
-      <button class="run-act" @click="ui.open('share', tool.id)">
-        <Icon name="share" :size="16" /><span>分享</span>
-      </button>
-      <button
-        v-if="tool.owned"
-        class="run-act run-del"
-        title="从桌面删除"
-        aria-label="删除"
-        @click="remove"
-      >
-        <Icon name="trash" :size="16" /><span>删除</span>
-      </button>
+        </template>
+        <template #actions>
+          <button
+            class="run-act heartBtn"
+            :class="{ liked: tool.fav }"
+            :title="tool.fav ? '取消收藏' : '收藏'"
+            :aria-label="tool.fav ? '取消收藏' : '收藏'"
+            @click="store.favorite(tool.id)"
+          >
+            <Icon name="heart" :size="17" />
+          </button>
+          <button v-if="!tool.owned" class="run-act run-add" @click="install">＋ 加入空间</button>
+          <button class="run-act" @click="ui.open('share', tool.id)">
+            <Icon name="share" :size="16" /><span>分享</span>
+          </button>
+          <button
+            v-if="tool.owned"
+            class="run-act run-del"
+            title="从桌面删除"
+            aria-label="删除"
+            @click="remove"
+          >
+            <Icon name="trash" :size="16" /><span>删除</span>
+          </button>
+        </template>
+      </RunHeader>
     </template>
     <div class="run-inner" :class="{ 'is-html': tool.type === 'html' && tool.source }">
       <BuiltinTool v-if="tool.type === 'builtin'" :id="tool.id" :name="tool.name" />
@@ -95,65 +108,11 @@ function remove() {
 </template>
 
 <style scoped lang="scss">
-.run-title {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  flex: 1;
+strong {
+  font: 700 15px monospace;
 }
-.run-badge {
-  width: 38px;
-  height: 38px;
-  flex: none;
-  border-radius: 11px;
-  color: #fff;
-  display: grid;
-  place-items: center;
-  box-shadow:
-    inset 0 1px 1px #ffffff70,
-    0 4px 12px #14193a24;
-  strong {
-    font: 700 15px monospace;
-    &.run-unix {
-      font-size: 11px;
-    }
-  }
-}
-.run-heading {
-  min-width: 0;
-  h2 {
-    font-size: 17px;
-    line-height: 1.25;
-  }
-  small {
-    display: block;
-    color: var(--muted);
-    font-size: 12px;
-    line-height: 1.3;
-  }
-}
-.run-dialog :deep(.dlg-head) {
-  flex-wrap: wrap;
-  gap: 10px 14px;
-  .row {
-    margin-left: auto;
-    gap: 6px;
-    flex-wrap: wrap;
-  }
-}
-.run-act {
-  gap: 5px;
-  height: 34px;
-  padding: 0 11px;
-  border-radius: 10px;
-  font-size: 13px;
-  background: var(--surface2);
-  color: var(--ink2);
-  &:hover {
-    background: var(--line);
-    color: var(--ink);
-  }
+.run-unix {
+  font-size: 11px;
 }
 .run-act.heartBtn {
   width: 34px;
@@ -197,20 +156,8 @@ function remove() {
   }
 }
 @media (max-width: 520px) {
-  .run-title {
-    flex: 1 1 100%;
-  }
-  .run-badge {
-    width: 34px;
-    height: 34px;
-    border-radius: 10px;
-  }
   .run-act span {
     display: none;
-  }
-  .run-act {
-    padding: 0 9px;
-    min-width: 34px;
   }
 }
 </style>

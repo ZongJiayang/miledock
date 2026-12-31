@@ -20,6 +20,7 @@ const scrolled = ref(false)
 const appCenter = computed(() => !!route.meta.appCenter)
 const desk = computed(() => !!route.meta.desk)
 const market = computed(() => !!route.meta.market)
+const runPage = computed(() => !!route.meta.runPage)
 const work = useWorkBar(header, edge, () => desk.value)
 
 const menu = useMenu()
@@ -93,7 +94,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', shortcut))
 </script>
 
 <template>
-  <header v-show="!appCenter" ref="header" class="top" :class="{ scrolled }">
+  <header v-show="!appCenter && !runPage" ref="header" class="top" :class="{ scrolled }">
     <div class="wrap">
       <button class="brand" aria-label="MileDock 首页" @click="router.push('/home')">
         <svg viewBox="0 0 40 40" aria-hidden="true">
@@ -141,7 +142,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', shortcut))
     </div>
   </header>
   <button
-    v-show="!appCenter"
+    v-show="!appCenter && !runPage"
     ref="edge"
     class="workReveal9"
     aria-label="显示顶部导航栏"
@@ -152,7 +153,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', shortcut))
   </button>
   <div id="pageScroll9" ref="scroll" @scroll.passive="onScroll">
     <RouterView v-slot="{ Component }">
-      <Transition v-if="desk || appCenter" name="desk-route">
+      <component v-if="runPage" :is="Component" :key="route.fullPath" />
+      <Transition v-else-if="desk || appCenter" name="desk-route">
         <component :is="Component" :key="desk ? 'desk' : 'appcenter'" />
       </Transition>
       <template v-else>

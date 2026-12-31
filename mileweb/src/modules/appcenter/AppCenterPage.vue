@@ -2,6 +2,12 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Icon from '@/components/Icon.vue'
+import AppTileIcon from '@/components/AppTileIcon.vue'
+import AppIconPicker from './AppIconPicker.vue'
+import HtmlRunner from '@/runtime/HtmlRunner.vue'
+import { useHtmlApps } from '@/composables/useHtmlApps'
+import { htmlAppApi, type HtmlApp } from '@/api/htmlApp'
+import { ApiError } from '@/api/auth'
 import AppAccessPage from '@/modules/appaccess/AppAccessPage.vue'
 import UsersPage from '@/modules/system/UsersPage.vue'
 import RolesPage from '@/modules/system/RolesPage.vue'
@@ -11,7 +17,7 @@ import { useUi } from '@/stores/ui'
 import { useWorkspace } from '@/stores/workspace'
 import { useMenu } from '@/stores/menu'
 import { isMenuRouteActive, type MenuItem } from '@/api/menu'
-import { generateAppCode, loadCenterApps, saveCenterApps, type CenterApp } from '@/api/appCenter'
+import { generateAppCode, loadCenterApps, saveCenterApps, type AppAppearance, type CenterApp } from '@/api/appCenter'
 
 // 应用中心各菜单共用一个内容滚动区，侧栏和顶栏始终保留。
 const route = useRoute()
@@ -20,7 +26,6 @@ const ui = useUi()
 const store = useWorkspace()
 
 const apps = ref<CenterApp[]>(loadCenterApps())
-watch(apps, (value) => saveCenterApps(value), { deep: true })
 
 // 应用中心沿用个人桌面的壁纸与壁纸色调，从桌面切入时保持同一视觉底色。
 const wallFilter = computed(() =>
@@ -108,11 +113,30 @@ const pageNo = ref(1)
 const pageSize = 6
 
 const createDialog = ref<HTMLDialogElement>()
+const createOpen = ref(false)
 const detailDrawer = ref<HTMLDialogElement>()
 const newName = ref('')
 const newDesc = ref('')
+const defaultAppearance: AppAppearance = { type: 'symbol', icon: 'box', background: '#d8ccff' }
+const newAppearance = ref<AppAppearance | null>(defaultAppearance)
 const detail = ref<CenterApp | null>(null)
 const detailTab = ref('overview')
+const { ownerId, htmlApps, loading: loadingHtml, loadError: htmlLoadError, load: loadHtml, appLabel } = useHtmlApps()
+const runner = ref<InstanceType<typeof HtmlRunner>>()
+const uploadingHtml = ref(false)
+const htmlBusy = computed(() => uploadingHtml.value || !!runner.value?.opening)
+const htmlPicker = ref<HTMLInputElement>()
+const folderPicker = ref<HTMLInputElement>()
+const htmlError = ref('')
+const detailFile = computed(() =>
+  detail.value && htmlApps.value.find((app) => app.centerCode === detail.value?.appCode),
+)
+watch(ownerId, (_owner, previous) => {
+  if (previous === null) return
+  uploadingHtml.value = false
+  closeDetail()
+  createDialog.value?.close()
+})
 const settingsTab = ref('profile')
 const prefView = ref('卡片视图')
 const prefLang = ref('简体中文')
@@ -193,25 +217,20 @@ function backHome() {
   void router.push('/home')
 }
 function openLogin() {
+  if (detail.value) closeDetail()
   ui.open('login')
 }
 function askCreate() {
   // 未登录时按原型直接打开登录窗口，登录后即可继续创建。
   if (!store.isAccount) return openLogin()
+  newAppearance.value = defaultAppearance
+  createOpen.value = true
   createDialog.value?.showModal()
 }
 function confirmCreate() {
   const name = newName.value.trim()
   if (!name) return ui.toast('请填写应用名称')
-  const palette = [
-    'logo-purple',
-    'logo-blue',
-    'logo-green',
-    'logo-orange',
-    'logo-pink',
-    'logo-cyan',
-  ]
-  const glyphs = ['✧', '✦', '▣', '⌘', '⌁', '◇']
+  if (!store.isAccount || !newAppearance.value) return
   const nextId = Math.max(0, ...apps.value.map((a) => a.id)) + 1
   apps.value.unshift({
     id: nextId,
@@ -219,8 +238,9 @@ function confirmCreate() {
     appCode: generateAppCode(apps.value),
     description: newDesc.value.trim() || '一个刚刚开始的小作品。',
     status: 'ENABLED',
-    logo: palette[nextId % palette.length],
-    glyph: glyphs[nextId % glyphs.length],
+    logo: '',
+    glyph: '',
+    appearance: newAppearance.value,
     updated: '刚刚',
     createdAt: new Date().toLocaleString('sv-SE'),
   })
@@ -228,10 +248,11 @@ function confirmCreate() {
   newDesc.value = ''
   createDialog.value?.close()
   go('apps')
-  ui.toast('应用已创建')
+  ui.toast(saveCenterApps(apps.value) ? '应用已创建' : '应用已创建，本地存储不足或不可用，仅本次有效')
 }
 async function openDetail(app: CenterApp) {
   detail.value = app
+  htmlError.value = ''
   detailTab.value = 'overview'
   await nextTick()
   detailDrawer.value?.showModal()
@@ -239,6 +260,49 @@ async function openDetail(app: CenterApp) {
 function closeDetail() {
   detailDrawer.value?.close()
   detail.value = null
+}
+async function uploadDetailFile(event: Event) {
+  const input = event.currentTarget as HTMLInputElement
+  const app = detail.value
+  const owner = ownerId.value
+  const files = Array.from(input.files ?? [])
+  if (!files.length || app?.status !== 'ENABLED' || owner === null || htmlBusy.value) return
+  input.value = ''
+  htmlError.value = ''
+  const folder = !!files[0].webkitRelativePath
+  if (!folder && !/\.(?:html?|zip)$/i.test(files[0].name)) {
+    htmlError.value = '请选择 HTML 或 ZIP 文件'
+    return
+  }
+  if (!folder && !files[0].size) {
+    htmlError.value = '请选择非空的文件'
+    return
+  }
+  if (files.length > 40 || files.reduce((bytes, file) => bytes + file.size, 0) > 1024 * 1024) {
+    htmlError.value = '应用包最多包含 40 个文件，大小不得超过 1 MiB'
+    return
+  }
+  const activeRunner = runner.value
+  uploadingHtml.value = true
+  try {
+    const uploaded = await htmlAppApi.upload(files, { centerCode: app.appCode, name: app.name })
+    if (runner.value !== activeRunner || ownerId.value !== owner) return
+    activeRunner?.stopApp(uploaded.appCode)
+    htmlApps.value = [uploaded, ...htmlApps.value.filter((item) => item.appCode !== uploaded.appCode)]
+  } catch (cause) {
+    if (runner.value === activeRunner && ownerId.value === owner && detail.value === app) {
+      htmlError.value = cause instanceof ApiError ? cause.message : '上传失败，请重试'
+    }
+  } finally {
+    if (ownerId.value === owner) uploadingHtml.value = false
+  }
+}
+function runDetail(appCode: string) {
+  htmlError.value = ''
+  void runner.value?.openApp(appCode)
+}
+function appearanceFor(app: HtmlApp) {
+  return apps.value.find((item) => item.appCode === app.centerCode)?.appearance
 }
 function switchTab(tab: string) {
   detailTab.value = tab
@@ -452,9 +516,7 @@ function switchSettingsTab(tab: string) {
                     :data-status="app.status"
                   >
                     <div class="app-card-top">
-                      <div class="app-logo" :class="app.logo">
-                        <Icon :name="appIcon(app)" :size="21" />
-                      </div>
+                      <AppTileIcon class="app-logo" :class="app.logo" :appearance="app.appearance" :fallback="appIcon(app)" :size="21" />
                       <div class="app-main">
                         <h3>
                           <button class="app-open" type="button" @click="openDetail(app)">
@@ -683,6 +745,7 @@ function switchSettingsTab(tab: string) {
       class="center-modal"
       aria-labelledby="createTitle"
       @click.self="createDialog?.close()"
+      @close="createOpen = false"
     >
       <form @submit.prevent="confirmCreate">
         <div class="modal-head">
@@ -704,6 +767,7 @@ function switchSettingsTab(tab: string) {
             />
             <div class="hint">给你的新应用起一个喜欢的名字。</div>
           </div>
+          <AppIconPicker v-if="createOpen" v-model="newAppearance" />
           <div class="field">
             <label for="appDesc">应用描述</label>
             <textarea
@@ -718,7 +782,7 @@ function switchSettingsTab(tab: string) {
           <button type="button" class="btn" id="cancelCreate" @click="createDialog?.close()">
             取消
           </button>
-          <button type="submit" class="btn btn-primary" id="confirmCreate">创建应用</button>
+          <button type="submit" class="btn btn-primary" id="confirmCreate" :disabled="!newAppearance">创建应用</button>
         </div>
       </form>
     </dialog>
@@ -737,9 +801,7 @@ function switchSettingsTab(tab: string) {
             <Icon name="arrowLeft" :size="16" />返回我的应用
           </button>
           <div class="drawer-app">
-            <div class="app-logo" id="detailLogo" :class="detail.logo">
-              <Icon :name="appIcon(detail)" :size="23" />
-            </div>
+            <AppTileIcon id="detailLogo" class="app-logo" :class="detail.logo" :appearance="detail.appearance" :fallback="appIcon(detail)" :size="23" />
             <div class="drawer-heading">
               <h2 id="detailName">{{ detail.name }}</h2>
               <p id="detailCode">{{ detail.appCode }} · 我的应用</p>
@@ -774,9 +836,9 @@ function switchSettingsTab(tab: string) {
           </div>
         </div>
         <div class="drawer-content" id="drawerContent">
-          <template v-if="detailTab === 'overview'">
-            <div class="detail-grid">
-              <div class="detail-card">
+          <template v-if="detailTab === 'overview' || detailTab === 'resources'">
+            <div :class="{ 'detail-grid': detailTab === 'overview' }">
+              <div v-if="detailTab === 'overview'" class="detail-card">
                 <h3>应用信息</h3>
                 <div class="kv">
                   <span>应用名称</span><b id="infoName">{{ detail.name }}</b>
@@ -798,18 +860,101 @@ function switchSettingsTab(tab: string) {
                   </button>
                 </div>
               </div>
-              <div class="detail-card">
-                <h3>应用小数据</h3>
-                <div class="mini-stats">
-                  <div class="mini-stat"><span>文件资源</span><b>28</b></div>
-                  <div class="mini-stat"><span>API 调用</span><b>1,286</b></div>
-                </div>
-                <p class="storage-label">存储空间使用</p>
-                <div class="storage-bar"><div class="storage-fill"></div></div>
-                <div class="storage-meta"><span>180 MB 已使用</span><span>1 GB</span></div>
-              </div>
+              <section class="detail-card html-file-card" aria-label="HTML 入口文件">
+                <h3>
+                  {{ detailTab === 'overview' ? 'HTML 入口文件' : '资料与文件' }}
+                </h3>
+                <p v-if="detail.status !== 'ENABLED'">应用已停用，暂时无法上传网页。</p>
+                <template v-else-if="!store.isAccount">
+                  <p>登录后可上传 HTML，在「我的空间」运行此应用。</p>
+                  <button type="button" class="btn btn-primary" @click="openLogin">
+                    登录后上传 HTML
+                  </button>
+                </template>
+                <p v-else-if="ownerId === null || loadingHtml" role="status">正在加载文件…</p>
+                <template v-else-if="htmlLoadError">
+                  <p role="alert">{{ htmlLoadError }}</p>
+                  <button type="button" class="btn" @click="loadHtml">重新加载</button>
+                </template>
+                <template v-else>
+                  <div v-if="detailFile" class="html-file-info">
+                    <Icon name="code" :size="20" />
+                    <div>
+                      <b>{{ detailFile.fileName }}</b>
+                      <small>{{ Math.ceil(detailFile.size / 1024) }} KiB · 仅自己可见</small>
+                    </div>
+                  </div>
+                  <p v-if="detailFile" role="status">
+                    已添加到「我的空间」。替换文件会覆盖当前网页。
+                  </p>
+                  <p v-else>
+                    上传后，「我的空间」会显示名为「{{ detail.name }}」的应用，仅自己可见。
+                  </p>
+                  <p>
+                    支持单个 HTML、文件夹或 ZIP。文件夹和 ZIP 需包含入口 index.html，
+                    可用相对路径引用 CSS 和 JS。应用包最多 40 个文件，解压后最大 1 MiB。
+                  </p>
+                  <input
+                    ref="htmlPicker"
+                    type="file"
+                    hidden
+                    accept=".html,.htm,.zip"
+                    aria-label="选择应用 HTML 文件"
+                    @change="uploadDetailFile"
+                  />
+                  <input
+                    ref="folderPicker"
+                    type="file"
+                    hidden
+                    webkitdirectory
+                    aria-label="选择应用文件夹"
+                    @change="uploadDetailFile"
+                  />
+                  <p v-if="htmlError" role="alert">{{ htmlError }}</p>
+                  <div class="detail-actions">
+                    <button
+                      type="button"
+                      class="btn"
+                      :class="{ 'btn-primary': !detailFile }"
+                      :disabled="htmlBusy"
+                      @click="htmlPicker?.click()"
+                    >
+                      <Icon name="share" :size="15" />
+                      {{
+                        uploadingHtml ? '上传中…' : detailFile ? '替换 HTML 或 ZIP' : '上传 HTML 或 ZIP'
+                      }}
+                    </button>
+                    <button
+                      type="button"
+                      class="btn"
+                      :disabled="htmlBusy"
+                      @click="folderPicker?.click()"
+                    >
+                      {{ detailFile ? '用文件夹替换' : '上传文件夹' }}
+                    </button>
+                    <template v-if="detailFile">
+                      <button
+                        type="button"
+                        class="btn"
+                        :disabled="htmlBusy"
+                        @click="runDetail(detailFile.appCode)"
+                      >
+                        运行
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-primary"
+                        :disabled="uploadingHtml"
+                        @click="backHome"
+                      >
+                        去我的空间 <Icon name="chevronRight" :size="15" />
+                      </button>
+                    </template>
+                  </div>
+                </template>
+              </section>
             </div>
-            <div class="detail-card quick-entry">
+            <div v-if="detailTab === 'overview'" class="detail-card quick-entry">
               <h3>快速入口</h3>
               <div class="quick-grid">
                 <button type="button" class="btn" @click="switchTab('resources')">
@@ -828,27 +973,23 @@ function switchSettingsTab(tab: string) {
             </div>
           </template>
           <div v-else class="detail-card">
-            <h3>
-              {{
-                detailTab === 'resources'
-                  ? '资料与文件'
-                  : detailTab === 'access'
-                    ? 'AI 连接'
-                    : '应用设置'
-              }}
-            </h3>
+            <h3>{{ detailTab === 'access' ? 'AI 连接' : '应用设置' }}</h3>
             <p class="sub">
-              这里将展示{{ detail.name }}的{{
-                detailTab === 'resources'
-                  ? '文件资源'
-                  : detailTab === 'access'
-                    ? '接入配置'
-                    : '运行设置'
-              }}。
+              这里将展示{{ detail.name }}的{{ detailTab === 'access' ? '接入配置' : '运行设置' }}。
             </p>
           </div>
         </div>
       </template>
     </dialog>
+    <HtmlRunner
+      v-if="ownerId !== null"
+      :key="ownerId"
+      ref="runner"
+      :owner-id="ownerId"
+      :apps="htmlApps"
+      :app-label="appLabel"
+      :appearance-for="appearanceFor"
+      @error="htmlError = $event"
+    />
   </div>
 </template>

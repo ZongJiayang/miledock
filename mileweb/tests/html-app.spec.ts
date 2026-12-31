@@ -1,0 +1,424 @@
+import { expect, test } from '@playwright/test'
+import { stubAuth } from './auth-fixture'
+
+test('同名网页各自运行，切换保留状态，关闭只销毁选中的实例', async ({ page }) => {
+  const account = await stubAuth(page)
+  const fileName = 'counter.html'
+  const source = `<!doctype html>
+    <style>body { color: red }</style>
+    <button id="count" onclick="this.textContent=++window.counter">0</button>
+    <script>window.counter = 0</script>`
+  const apps = ['first', 'second'].map((appCode) => ({
+    appCode,
+    fileName,
+    name: 'counter',
+    size: Buffer.byteLength(source),
+    createTime: new Date().toISOString(),
+  }))
+  await page.route('**/clientApi/htmlApp/**', async (route) => {
+    const request = route.request()
+    const url = new URL(request.url())
+    expect(request.headers()['miledock-token']).toBe(account.token)
+    const respond = (data: unknown) => route.fulfill({ json: { code: 0, msg: '', data } })
+    if (url.pathname.endsWith('/list')) return respond(apps)
+    const app = apps.find((entry) => entry.appCode === url.searchParams.get('appCode'))
+    expect(app).toBeDefined()
+    return respond({ ...app, source })
+  })
+
+  await page.goto('/#/appcenter')
+  const login = page.getByRole('dialog', { name: '登录 MileDock' })
+  await login.getByLabel('账号', { exact: true }).fill(account.username)
+  await login.getByLabel('密码', { exact: true }).fill(account.password)
+  await login.getByRole('button', { name: '账密登录', exact: true }).click()
+  await expect(page.locator('#appGrid')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'HTML 应用' })).toHaveCount(0)
+  await page.locator('.brand-home').click()
+  const rows = page.locator('#desktopGrid [data-html-code]')
+  await expect(rows).toHaveCount(2)
+
+  const frames = page.locator('iframe')
+  await expect(frames).toHaveCount(0)
+  await rows.first().click()
+  const runner = page.getByRole('dialog', { name: 'counter' })
+  await expect(runner.locator('.run-header')).toBeHidden()
+  await page.mouse.move(60, 3)
+  await expect(runner.locator('.run-header').getByRole('heading')).toHaveText('counter')
+  await expect(runner.locator('.run-header')).toContainText('网页应用 · counter.html')
+  await page.mouse.move(60, 170)
+  await expect(runner.locator('.run-header')).toBeHidden()
+  const first = frames.first().contentFrame().getByRole('button')
+  await first.click()
+  await page.mouse.move(60, 3)
+  await runner.getByRole('button', { name: '返回空间' }).click()
+  await rows.last().click()
+  await expect(frames).toHaveCount(2)
+  await expect(frames.last()).toHaveAttribute('sandbox', 'allow-scripts')
+  const second = frames.last().contentFrame().getByRole('button')
+  await expect(second).toHaveText('0')
+  await second.dblclick()
+  await page.mouse.move(60, 3)
+  await runner.getByRole('navigation').getByRole('button').first().click()
+  await expect(first).toHaveText('1')
+  await runner.getByText('关闭当前').click()
+  await expect(frames).toHaveCount(1)
+  await expect(second).toHaveText('2')
+  await page.mouse.move(60, 3)
+  await runner.getByText('关闭当前').click()
+  await expect(frames).toHaveCount(0)
+  await rows.first().click()
+  await expect(first).toHaveText('0')
+})
+
+test('详情上传和替换绑定同一应用，在我的空间刷新、搜索和运行，退出后移除', async ({ page }) => {
+  const account = await stubAuth(page)
+  const name = '知识库助手'
+  const app = {
+    appCode: 'private-web-1',
+    centerCode: 'knowledge-hub',
+    name,
+    fileName: '',
+    createTime: new Date().toISOString(),
+    version: '',
+    size: 0,
+  }
+  let source = ''
+  let uploads = 0
+  let downloads = 0
+  await page.route('**/clientApi/htmlApp/**', async (route) => {
+    const request = route.request()
+    const url = new URL(request.url())
+    expect(request.headers()['miledock-token']).toBe(account.token)
+    const respond = (data: unknown) => route.fulfill({ json: { code: 0, msg: '', data } })
+    if (url.pathname.endsWith('/list')) return respond(source ? [app] : [])
+    if (url.pathname.endsWith('/upload')) {
+      const body = request.postDataBuffer()?.toString()
+      expect(body).toContain('name="centerCode"\r\n\r\n' + app.centerCode)
+      expect(body).toContain('name="name"\r\n\r\n' + name)
+      app.fileName = ++uploads === 1 ? 'first.html' : 'second.htm'
+      app.version = String(uploads)
+      expect(body).toContain('filename="' + app.fileName + '"')
+      source = `<p>私有版本${uploads}</p>`
+      expect(body).toContain(source)
+      app.size = Buffer.byteLength(source)
+      return respond(app)
+    }
+    expect(url.searchParams.get('appCode')).toBe(app.appCode)
+    downloads++
+    return respond({ ...app, source })
+  })
+  await page.goto('/#/appcenter')
+  const login = page.getByRole('dialog', { name: '登录 MileDock' })
+  await login.getByLabel('账号', { exact: true }).fill(account.username)
+  await login.getByLabel('密码', { exact: true }).fill(account.password)
+  await login.getByRole('button', { name: '账密登录', exact: true }).click()
+  await page.locator('#appGrid').getByRole('button', { name }).click()
+  const drawer = page.getByRole('dialog', { name })
+  const send = (fileName: string, version: number) =>
+    drawer.getByLabel('选择应用 HTML 文件').setInputFiles({
+      name: fileName,
+      mimeType: 'text/html',
+      buffer: Buffer.from(`<p>私有版本${version}</p>`),
+    })
+  await send('first.html', 1)
+  await expect(drawer.getByText('first.html')).toBeVisible()
+  await drawer.getByRole('button', { name: '运行', exact: true }).click()
+  const frame = page.frameLocator('iframe')
+  await expect(frame.locator('p')).toHaveText('私有版本1')
+  await page.mouse.move(60, 3)
+  await page.getByRole('button', { name: '返回列表', exact: true }).click()
+  await drawer.locator('.drawer-tabs').getByText('资料与文件').click()
+  await send('invalid.txt', 2)
+  await expect(drawer.getByRole('alert')).toContainText('HTML 或 ZIP 文件')
+  await expect(drawer.getByText('first.html')).toBeVisible()
+  await send('second.htm', 2)
+  await expect(drawer.getByText('second.htm')).toBeVisible()
+  await expect(page.locator('iframe')).toHaveCount(0)
+  await drawer.getByRole('button', { name: '去我的空间' }).click()
+  const icon = page.locator('#desktopGrid').getByRole('button', { name, exact: true })
+  await expect(icon).toHaveCount(1)
+  await page.reload()
+  await expect(icon).toHaveAttribute('data-category', 'self')
+  await page.getByRole('searchbox', { name: '搜索应用' }).fill('second.htm')
+  await expect(icon).toHaveClass(/selected/)
+  await page.keyboard.press('Enter')
+  await expect(frame.locator('p')).toHaveText('私有版本2')
+  await expect(page.locator('iframe')).toHaveAttribute('sandbox', 'allow-scripts')
+  expect(downloads).toBe(2)
+  await page.mouse.move(60, 3)
+  await page.getByRole('button', { name: '返回空间', exact: true }).click()
+  await page.reload()
+  await icon.click()
+  await expect(frame.locator('p')).toHaveText('私有版本2')
+  expect(downloads).toBe(2)
+  await page.mouse.move(60, 3)
+  await page.getByRole('button', { name: '返回空间', exact: true }).click()
+  await page.getByRole('button', { name: '个人菜单' }).click()
+  await page.getByRole('button', { name: '退出登录', exact: true }).click()
+  await page
+    .getByRole('dialog', { name: '退出登录？' })
+    .getByText('退出登录', { exact: true })
+    .click()
+  await expect(icon).toHaveCount(0)
+  await expect(page.locator('iframe')).toHaveCount(0)
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toMatch(
+    /私有版本|second\.htm/,
+  )
+  expect(uploads).toBe(2)
+})
+
+test('私有网页可在新标签页打开，并复用当前会话和浏览器缓存', async ({ page, context }) => {
+  const account = await stubAuth(page)
+  const app = {
+    appCode: 'tab-site',
+    name: '私有应用',
+    fileName: 'index.html',
+    size: 32,
+    createTime: new Date().toISOString(),
+    version: '123',
+  }
+  let downloads = 0
+  await context.route('**/clientApi/auth/getUserInfo', (r) => {
+    expect(r.request().headers()['miledock-token']).toBe(account.token)
+    return r.fulfill({ json: { code: 0, msg: '', data: { accountId: 7 } } })
+  })
+  await context.route('**/clientApi/htmlApp/**', (r) => {
+    expect(r.request().headers()['miledock-token']).toBe(account.token)
+    if (r.request().url().endsWith('/list')) {
+      return r.fulfill({ json: { code: 0, msg: '', data: [app] } })
+    }
+    downloads++
+    return r.fulfill({
+      json: {
+        code: 0, msg: '',
+        data: { ...app, source: '<button onclick="this.textContent=1">0</button>' },
+      },
+    })
+  })
+  await page.goto('/#/appcenter')
+  const login = page.getByRole('dialog', { name: '登录 MileDock' })
+  await login.getByLabel('账号', { exact: true }).fill(account.username)
+  await login.getByLabel('密码', { exact: true }).fill(account.password)
+  await login.getByRole('button', { name: '账密登录', exact: true }).click()
+  await page.locator('.brand-home').click()
+  await page.getByRole('button', { name: app.name }).click()
+  const original = page.frameLocator('iframe').getByRole('button')
+  await original.click()
+  await page.mouse.move(60, 3)
+  const opened = context.waitForEvent('page')
+  await page.getByRole('button', { name: '在新标签页打开' }).click()
+  const tab = await opened
+  await expect(tab).toHaveURL(/#\/run\/html\?appCode=tab-site$/)
+  await expect(tab).toHaveTitle('私有应用 · MileDock')
+  const second = tab.frameLocator('iframe').getByRole('button')
+  await expect(second).toHaveText('0')
+  await expect(original).toHaveText('1')
+  expect(downloads).toBe(1)
+  expect(await tab.evaluate(() => window.opener)).toBeNull()
+  await tab.keyboard.press('Escape')
+  await expect(tab).toHaveURL(/#\/home$/)
+  await tab.close()
+})
+
+test('游客从应用详情进入登录，不请求私有 HTML 接口', async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem('miledock.web.demo', 'guest'))
+  const calls: string[] = []
+  await page.route('**/clientApi/htmlApp/**', (route) => {
+    calls.push(route.request().url())
+    return route.abort()
+  })
+  await page.goto('/#/appcenter')
+  await page.getByRole('button', { name: '知识库助手' }).click()
+  await expect(page.locator('#detailDrawer input[type=file]')).toHaveCount(0)
+  await page.getByRole('button', { name: '登录后上传 HTML' }).click()
+  await expect(page.getByRole('dialog', { name: '登录 MileDock' })).toBeVisible()
+  expect(calls).toEqual([])
+})
+
+test('应用详情上传 ZIP 或文件夹，沙箱加载相对路径的样式和脚本', async ({ page }) => {
+  const account = await stubAuth(page)
+  const app = {
+    appCode: 'packaged-app',
+    centerCode: 'knowledge-hub',
+    name: '知识库助手',
+    fileName: 'demo.zip',
+    size: 250,
+    createTime: new Date().toISOString(),
+    version: '',
+  }
+  const files = {
+    'css/main.css': 'body.colors { color: rgb(12, 42, 89) }',
+    'js/main.js': "document.querySelector('button').textContent = '脚本已加载'",
+  }
+  const source = `<!doctype html><html><head><link rel="stylesheet" href="./css/main.css">
+      </head><body class="colors"><button>初始化</button><script src="/js/main.js"></script>
+      <img src="/clientApi/private-probe"></body></html>`
+  const assets = JSON.stringify(
+    Object.fromEntries(
+      Object.entries(files).map(([path, text]) => [path, Buffer.from(text).toString('base64')]),
+    ),
+  )
+  let uploads = 0
+  let downloads = 0
+  let privateRequests = 0
+  await page.route('**/clientApi/private-probe', (route) => {
+    privateRequests++
+    return route.abort()
+  })
+  await page.route('**/clientApi/htmlApp/**', async (route) => {
+    const request = route.request()
+    const url = new URL(request.url())
+    expect(request.headers()['miledock-token']).toBe(account.token)
+    const respond = (data: unknown) => route.fulfill({ json: { code: 0, msg: '', data } })
+    if (url.pathname.endsWith('/list')) return respond(uploads ? [app] : [])
+    if (url.pathname.endsWith('/upload')) {
+      const multipart = request.postDataBuffer()?.toString()
+      if (++uploads === 1) expect(multipart).toContain('filename="demo.zip"')
+      else {
+        expect(multipart).toContain('filename="demo/index.html"')
+        expect(multipart).toContain('filename="demo/css/main.css"')
+        app.fileName = 'demo'
+      }
+      app.version = String(uploads)
+      return respond(app)
+    }
+    downloads++
+    return respond({ ...app, source, assets })
+  })
+  await page.goto('/#/appcenter')
+  const login = page.getByRole('dialog', { name: '登录 MileDock' })
+  await login.getByLabel('账号', { exact: true }).fill(account.username)
+  await login.getByLabel('密码', { exact: true }).fill(account.password)
+  await login.getByRole('button', { name: '账密登录', exact: true }).click()
+  await page.locator('#appGrid').getByRole('button', { name: app.name }).click()
+  const drawer = page.getByRole('dialog', { name: app.name })
+  await drawer.getByLabel('选择应用 HTML 文件').setInputFiles({
+    name: 'demo.zip',
+    mimeType: 'application/zip',
+    buffer: Buffer.from('mocked zip upload'),
+  })
+  await expect(drawer.getByText('demo.zip')).toBeVisible()
+  // 注入 webkitRelativePath 模拟浏览器原生目录选择的 FileList。
+  await drawer.getByLabel('选择应用文件夹').evaluate((input) => {
+    const transfer = new DataTransfer()
+    for (const path of ['demo/index.html', 'demo/css/main.css']) {
+      const file = new File(['test'], path.split('/').at(-1)!)
+      Object.defineProperty(file, 'webkitRelativePath', { value: path })
+      transfer.items.add(file)
+    }
+    const picker = input as HTMLInputElement
+    picker.files = transfer.files
+    picker.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  await expect(drawer.locator('.html-file-info b')).toHaveText('demo')
+  await drawer.getByRole('button', { name: '去我的空间' }).click()
+  const icon = page.locator('#desktopGrid').getByRole('button', { name: app.name })
+  await icon.click()
+  const frame = page.frameLocator('iframe')
+  await expect(frame.getByRole('button')).toHaveText('脚本已加载')
+  await expect(frame.locator('body')).toHaveCSS('color', 'rgb(12, 42, 89)')
+  await expect(page.locator('iframe')).toHaveAttribute('sandbox', 'allow-scripts')
+  await page.reload()
+  await icon.click()
+  await expect(frame.getByRole('button')).toHaveText('脚本已加载')
+  await expect(frame.locator('body')).toHaveCSS('color', 'rgb(12, 42, 89)')
+  expect(downloads).toBe(1)
+
+  // 让测试账号换一个账号 ID，即使接口返回同一摘要也不能命中原账号的缓存。
+  await page.route('**/clientApi/auth/getUserInfo', (route) =>
+    route.fulfill({ json: { code: 0, msg: '', data: { accountId: 8 } } }),
+  )
+  await page.reload()
+  await icon.click()
+  await expect(frame.getByRole('button')).toHaveText('脚本已加载')
+  expect(downloads).toBe(2)
+  expect(privateRequests).toBe(0)
+})
+
+test('创建应用可选择图标和背景或上传图片，图标随卡片和网页桌面保存', async ({ page }) => {
+  const account = await stubAuth(page)
+  const websites: unknown[] = []
+  await page.route('**/clientApi/htmlApp/**', async (route) => {
+    if (route.request().url().endsWith('/list')) {
+      return route.fulfill({ json: { code: 0, msg: '', data: websites } })
+    }
+    const body = route.request().postDataBuffer()?.toString() ?? ''
+    const centerCode = /name="centerCode"\r\n\r\n([^\r]+)/.exec(body)?.[1]
+    expect(centerCode).toBeTruthy()
+    const app = {
+      appCode: 'linked-site',
+      centerCode,
+      fileName: 'index.html',
+      name: '番茄应用',
+      createTime: new Date().toISOString(),
+      size: 14,
+    }
+    websites.push(app)
+    return route.fulfill({ json: { code: 0, msg: '', data: app } })
+  })
+
+  await page.goto('/#/appcenter')
+  const login = page.getByRole('dialog', { name: '登录 MileDock' })
+  await login.getByLabel('账号', { exact: true }).fill(account.username)
+  await login.getByLabel('密码', { exact: true }).fill(account.password)
+  await login.getByRole('button', { name: '账密登录', exact: true }).click()
+  const create = page.locator('#createModal')
+  const open = page.locator('#createBtn')
+  const submit = page.locator('#confirmCreate')
+  await open.click()
+  await create.getByLabel('应用名称').fill('番茄应用')
+  await create.getByRole('button', { name: '时钟', exact: true }).click()
+  await create.getByLabel('自定义背景色').fill('#24589c')
+  await expect(create.locator('.icon-preview')).toHaveCSS('background-color', 'rgb(36, 88, 156)')
+  await submit.click()
+  const card = page.locator('.app-card').filter({ hasText: '番茄应用' })
+  await expect(card.locator('.app-logo')).toHaveCSS('background-color', 'rgb(36, 88, 156)')
+
+  await open.click()
+  await create.getByLabel('应用名称').fill('图片应用')
+  await create.getByRole('button', { name: '上传图片' }).click()
+  await expect(submit).toBeDisabled()
+  const picker = create.getByLabel('选择图标图片')
+  await picker.setInputFiles({
+    name: 'invalid.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from('not an image'),
+  })
+  await expect(create.getByRole('alert')).toContainText('无法读取图片')
+  await expect(submit).toBeDisabled()
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    const ctx = canvas.getContext('2d')!
+    ctx.fillStyle = '#e84b61'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    return canvas.toDataURL('image/png').split(',')[1]
+  })
+  await picker.setInputFiles({
+    name: 'icon.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(png, 'base64'),
+  })
+  await expect(create.locator('.icon-preview img')).toBeVisible()
+  await submit.click()
+  await page.reload()
+  const pictureCard = page.locator('.app-card').filter({ hasText: '图片应用' })
+  await expect(pictureCard.locator('.app-logo img')).toHaveAttribute(
+    'src',
+    /^data:image\/png;base64,/,
+  )
+  await pictureCard.getByRole('button', { name: '图片应用' }).click()
+  await expect(page.locator('#detailLogo img')).toBeVisible()
+  await page.keyboard.press('Escape')
+
+  await card.getByRole('button', { name: '番茄应用' }).click()
+  const drawer = page.getByRole('dialog', { name: '番茄应用' })
+  await drawer.getByLabel('选择应用 HTML 文件').setInputFiles({
+    name: 'index.html',
+    mimeType: 'text/html',
+    buffer: Buffer.from('<p>应用</p>'),
+  })
+  await drawer.getByRole('button', { name: '去我的空间' }).click()
+  const tile = page.locator('[data-html-code="linked-site"] .icon-tile')
+  await expect(tile).toHaveCSS('background-color', 'rgb(36, 88, 156)')
+  await expect(tile.locator('path')).toHaveAttribute('d', /^M21 12a9/)
+})

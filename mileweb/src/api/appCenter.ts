@@ -1,3 +1,7 @@
+export type AppAppearance =
+  | { type: 'symbol'; icon: string; background: string }
+  | { type: 'image'; src: string }
+
 /** 应用中心演示数据（对齐原型中的 6 个应用），改动持久化在本机。 */
 export interface CenterApp {
   id: number
@@ -7,6 +11,7 @@ export interface CenterApp {
   status: 'ENABLED' | 'DISABLED'
   logo: string
   glyph: string
+  appearance?: AppAppearance
   updated: string
   createdAt: string
 }
@@ -100,8 +105,9 @@ export function loadCenterApps(): CenterApp[] {
 export function saveCenterApps(apps: CenterApp[]) {
   try {
     localStorage.setItem(key, JSON.stringify(apps))
+    return true
   } catch {
-    /* 仅本次会话有效。 */
+    return false
   }
 }
 

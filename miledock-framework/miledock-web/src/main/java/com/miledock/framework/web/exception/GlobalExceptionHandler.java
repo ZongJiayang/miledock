@@ -52,6 +52,7 @@ public class GlobalExceptionHandler {
             return switch (response.getStatusCode().value()) {
                 case 404 -> fail(HTTP_404);
                 case 405 -> fail(HTTP_405);
+                case 413 -> fail(HTTP_413);
                 case 415 -> fail(HTTP_415);
                 default -> fail(HTTP_400);
             };

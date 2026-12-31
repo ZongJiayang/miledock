@@ -7,6 +7,7 @@ export const paths: Record<string, string> = {
   activity: 'M2 12h5l3-7 4 14 3-7h5',
   layers: 'M12 3 2 8l10 5 10-5-10-5zM2 12l10 5 10-5M2 16l10 5 10-5',
   arrowLeft: 'M20 12H4m7-7-7 7 7 7',
+  external: 'M13 3h8v8m0-8-9 9M9 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4',
   chevronLeft: 'M15 18l-6-6 6-6',
   chevronRight: 'M9 18l6-6-6-6',
   grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',

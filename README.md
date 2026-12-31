@@ -58,6 +58,22 @@ docker compose -f deploy/docker-compose.yml exec -T postgres psql -U miledock -d
 psql -h localhost -U miledock -d miledock -v ON_ERROR_STOP=1 -f sql/upgrade-auth-app.sql
 ```
 
+#### 启用私有 HTML 应用
+
+在已有 `public.app_application` 的数据库中执行增量脚本。之前启用过 HTML 上传的环境也需执行新版脚本，以补充应用关联和资源包字段。重复执行会保留现有应用和文件。
+
+```sh
+psql -h localhost -U miledock -d miledock -v ON_ERROR_STOP=1 -f sql/app_html_postgresql.sql
+```
+
+登录后，在「我的应用」中点击应用名称，从详情上传 HTML、文件夹或 ZIP。「我的空间」会显示当前账号的应用图标，替换文件保留原图标。
+
+创建应用时，可选择内置图标并设置背景颜色，也可上传图片。自定义图标随应用卡片保存在当前浏览器，并用于「我的空间」中关联的应用。
+
+单文件可上传 UTF-8 编码的 `.html` 或 `.htm`。文件夹和 ZIP 以根目录的 `index.html` 为入口，ZIP 也可包含一层外层目录。入口可使用相对路径链接包内 CSS、JS 和图片。请上传已构建的静态网页，确保脚本入口可直接运行，模块依赖已打包。沙箱不访问外部网络。应用包最多 40 个文件，上传及解压后的内容最大 1 MiB。
+
+首次打开时，浏览器将 HTML 和包内资源按账号缓存在 IndexedDB。刷新后仍需登录并读取应用列表。打开时如果缓存版本一致，会直接使用本地资源。重新上传后，下次打开会下载新版。清除站点数据或浏览器存储不可用时，也会重新下载。
+
 ### 2. 配置管理员和服务
 
 本地 JVM 不读取 Compose 的 .env。在 IDEA 运行配置或当前终端注入环境变量。开发默认连接 localhost:5432/miledock 和 localhost:6379。

@@ -12,6 +12,11 @@ public class PermissionApiImpl implements PermissionApi {
     private final PermissionService permissions;
 
     @Override
+    public boolean isEnabledUser(Long userId) {
+        return permissions.isEnabledUser(userId);
+    }
+
+    @Override
     public UserPermissionDTO getUserPermissions(Long userId) {
         return new UserPermissionDTO(permissions.listRoleCodesByUserId(userId), permissions.listPermissionCodesByUserId(userId));
     }

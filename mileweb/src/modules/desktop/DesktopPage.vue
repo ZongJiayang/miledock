@@ -2,27 +2,45 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { releaseView } from '@/api/tools'
+import { loadCenterApps } from '@/api/appCenter'
+import type { HtmlApp } from '@/api/htmlApp'
 import type { Tool } from '@/api/types'
+import { useHtmlApps } from '@/composables/useHtmlApps'
 import { useWorkspace } from '@/stores/workspace'
 import { useUi } from '@/stores/ui'
 import Icon from '@/components/Icon.vue'
+import AppTileIcon from '@/components/AppTileIcon.vue'
 import AccountMenu from '@/layouts/AccountMenu.vue'
+import HtmlRunner from '@/runtime/HtmlRunner.vue'
+import { openAppTab } from '@/runtime/openAppTab'
 import DesktopSearch from './DesktopSearch.vue'
 
 // 个人空间提供桌面搜索、响应式图标网格和 Dock。图标按「我的自建应用 / 标签类应用 / 应用库新增的应用」分类。
 const store = useWorkspace()
 const ui = useUi()
 const router = useRouter()
+const { ownerId, htmlApps, loadError, load, appLabel } = useHtmlApps()
+const localApps = new Map(loadCenterApps().map((app) => [app.appCode, app.appearance]))
+function appearanceFor(app: HtmlApp) {
+  return app.centerCode ? localApps.get(app.centerCode) : undefined
+}
+const runner = ref<InstanceType<typeof HtmlRunner>>()
 const now = ref(new Date())
 const query = ref('')
-const selected = ref<number | null>(null)
 const dragged = ref<number | null>(null)
 const dropTarget = ref<number | null>(null)
 const organizing = ref(false)
 const settingsOpen = ref(false)
 const category = ref<'all' | 'self' | 'tag' | 'library'>('all')
 const brokenTags = ref<string[]>([])
-const menu = ref<{ x: number; y: number; id?: number; tagId?: string; blank?: boolean } | null>(null)
+const menu = ref<{
+  x: number
+  y: number
+  id?: number
+  appCode?: string
+  tagId?: string
+  blank?: boolean
+} | null>(null)
 
 const weekdays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六']
 const time = computed(() =>
@@ -68,8 +86,16 @@ const filtered = computed(() =>
   })),
 )
 const categories = computed(() => [
-  { id: 'all' as const, label: '全部图标', count: tools.value.length + store.tags.length },
-  { id: 'self' as const, label: '我的自建应用', count: tools.value.filter((t) => t.mine).length },
+  {
+    id: 'all' as const,
+    label: '全部图标',
+    count: htmlApps.value.length + tools.value.length + store.tags.length,
+  },
+  {
+    id: 'self' as const,
+    label: '我的自建应用',
+    count: htmlApps.value.length + tools.value.filter((t) => t.mine).length,
+  },
   { id: 'tag' as const, label: '标签类应用', count: store.tags.length },
   {
     id: 'library' as const,
@@ -77,6 +103,18 @@ const categories = computed(() => [
     count: tools.value.filter((t) => !t.mine).length,
   },
 ])
+// 账号网页排在本机工具之前，不参与本机桌面的拖动排序与备份。
+const showHtmlApps = computed(() => category.value === 'all' || category.value === 'self')
+const visibleHtmlApps = computed(() => {
+  if (!showHtmlApps.value) return []
+  return htmlApps.value.map((app) => {
+    const label = appLabel(app)
+    const match =
+      !keyword.value ||
+      [label, app.fileName].some((text) => text.toLowerCase().includes(keyword.value))
+    return { app, label, match, appearance: appearanceFor(app) }
+  })
+})
 const visibleTools = computed(() =>
   filtered.value.filter(({ tool }) => {
     if (category.value === 'tag') return false
@@ -86,6 +124,15 @@ const visibleTools = computed(() =>
 const visibleTags = computed(() =>
   !keyword.value && (category.value === 'all' || category.value === 'tag') ? store.tags : [],
 )
+// 右键菜单操作当前工具，搜索则以网格中第一个匹配项为准，异步加载后同步更新。
+const selected = computed(() => {
+  if (menu.value) return menu.value.appCode ?? menu.value.id
+  if (!keyword.value) return
+  return (
+    visibleHtmlApps.value.find(({ match }) => match)?.app.appCode ??
+    visibleTools.value.find(({ match }) => match)?.tool.id
+  )
+})
 function categoryOf(tool: Tool) {
   return tool.mine ? 'self' : 'library'
 }
@@ -111,20 +158,6 @@ const tileColors: Record<number, string> = {
   8: 'tile-yellow',
 }
 
-function onQuery(value: string) {
-  query.value = value
-  const key = value.trim().toLowerCase()
-  if (!key) {
-    selected.value = null
-    return
-  }
-  // 与原型一致：输入时高亮第一个匹配项，回车即可启动。
-  selected.value = tools.value.find((tool) => store.matches(tool, key))?.id ?? null
-}
-
-function selectIcon(id: number | null) {
-  selected.value = id
-}
 // 单击打开、双击编辑：单击延后一小段时间执行，双击时取消待执行的打开。
 let clickTimer: ReturnType<typeof setTimeout> | undefined
 function schedule(action: () => void) {
@@ -142,11 +175,18 @@ function editTool(id: number) {
   ui.open('addIcon', -1, '', id)
 }
 function openSelected() {
-  if (selected.value !== null) openTool(selected.value)
+  if (typeof selected.value === 'string') void runner.value?.openApp(selected.value)
+  else if (typeof selected.value === 'number') openTool(selected.value)
   menu.value = null
 }
+function openSelectedTab() {
+  const target = selected.value
+  menu.value = null
+  if (typeof target === 'string') openAppTab({ appCode: target })
+  else if (typeof target === 'number') openAppTab({ toolId: target })
+}
 function pinSelected() {
-  if (selected.value === null) return
+  if (typeof selected.value !== 'number') return
   const tool = store.apps[selected.value]
   if (tool) tool.pinned = true
   ui.toast('桌面快捷方式已固定')
@@ -158,22 +198,20 @@ function removeToolIcon(id: number) {
 function removeTagIcon(id: string) {
   deleteTag(id)
 }
-function openContext(event: MouseEvent, id: number) {
+function openContext(event: MouseEvent, target: { id: number } | { appCode: string }) {
   event.preventDefault()
   event.stopPropagation()
   cancelScheduled()
-  selectIcon(id)
   menu.value = {
-    x: Math.min(event.clientX, window.innerWidth - 175),
-    y: Math.min(event.clientY, window.innerHeight - 140),
-    id,
+    x: Math.min(event.clientX, window.innerWidth - 185),
+    y: Math.min(event.clientY, window.innerHeight - 186),
+    ...target,
   }
 }
 function openTagContext(event: MouseEvent, tagId: string) {
   event.preventDefault()
   event.stopPropagation()
   cancelScheduled()
-  selected.value = null
   menu.value = {
     x: Math.min(event.clientX, window.innerWidth - 175),
     y: Math.min(event.clientY, window.innerHeight - 140),
@@ -189,7 +227,6 @@ function openBlankContext(event: MouseEvent) {
     return
   event.preventDefault()
   cancelScheduled()
-  selected.value = null
   menu.value = {
     x: Math.min(event.clientX, window.innerWidth - 175),
     y: Math.min(event.clientY, window.innerHeight - 160),
@@ -318,13 +355,36 @@ onBeforeUnmount(() => {
     <section class="center-stage">
       <div class="clock" id="clock">{{ time }}</div>
       <div class="date" id="date">{{ date }}</div>
-      <DesktopSearch
-        :model-value="query"
-        :tools="tools"
-        @update:model-value="onQuery"
-        @launch-first="selected !== null && openSelected()"
-      />
+      <DesktopSearch v-model="query" :tools="tools" @launch-first="openSelected" />
+      <button
+        v-if="showHtmlApps && loadError"
+        type="button"
+        class="html-load-error"
+        :title="loadError"
+        @click="load"
+      >
+        HTML 应用加载失败，点击重试
+      </button>
       <div class="desktop-grid" id="desktopGrid">
+        <button
+          v-for="{ app, label, match, appearance } in visibleHtmlApps"
+          :key="`html:${app.appCode}`"
+          type="button"
+          class="desk-icon html-icon"
+          :class="{ selected: selected === app.appCode }"
+          data-category="self"
+          :data-name="app.name"
+          :data-html-code="app.appCode"
+          :aria-label="label"
+          :aria-busy="runner?.opening === app.appCode"
+          :title="`${label} · ${app.fileName} · 仅自己可见`"
+          :disabled="!match"
+          @click="runner?.openApp(app.appCode)"
+          @contextmenu="openContext($event, { appCode: app.appCode })"
+        >
+          <AppTileIcon class="icon-tile tile-teal" :appearance="appearance" fallback="code" :size="26" />
+          <span class="icon-label">{{ runner?.opening === app.appCode ? '打开中…' : label }}</span>
+        </button>
         <div
           v-for="{ tool, match } in visibleTools"
           :key="tool.id"
@@ -350,7 +410,7 @@ onBeforeUnmount(() => {
           @dragover.prevent="dropTarget = dragged !== tool.id ? tool.id : null"
           @dragleave="dropTarget = null"
           @drop.prevent="drop(tool.id)"
-          @contextmenu="openContext($event, tool.id)"
+          @contextmenu="openContext($event, { id: tool.id })"
           @keydown.enter="openTool(tool.id)"
           @keydown.space.prevent="openTool(tool.id)"
         >
@@ -543,10 +603,24 @@ onBeforeUnmount(() => {
       </template>
       <template v-else>
         <button type="button" @click="openSelected">打开</button>
-        <button type="button" @click="pinSelected">固定到桌面</button>
-        <button type="button" @click="toggleOrganizeFromMenu">整理方式</button>
+        <button type="button" @click="openSelectedTab">在新标签页打开</button>
+        <template v-if="menu?.id !== undefined">
+          <button type="button" @click="pinSelected">固定到桌面</button>
+          <button type="button" @click="toggleOrganizeFromMenu">整理方式</button>
+        </template>
       </template>
       <button v-if="!menu?.blank" type="button" @click="openAddIcon">新增应用</button>
     </div>
+    <HtmlRunner
+      v-if="ownerId !== null"
+      :key="ownerId"
+      ref="runner"
+      :owner-id="ownerId"
+      :apps="htmlApps"
+      :app-label="appLabel"
+      :appearance-for="appearanceFor"
+      back-label="返回空间"
+      @error="ui.toast"
+    />
   </div>
 </template>

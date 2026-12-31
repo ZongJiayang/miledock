@@ -213,6 +213,18 @@
   cursor: pointer;
 }
 
+.desktop .html-icon:disabled {
+  opacity: 0.22;
+  pointer-events: none;
+}
+
+.desktop .html-load-error {
+  margin-top: 12px;
+  background: var(--desk-glass-strong);
+  border: 1px solid var(--desk-border);
+  font-size: 12px;
+}
+
 // 整理模式仿 macOS：进入时图标轻微晃动，右上角玻璃质感删除角标压在图标四分之一处。
 @keyframes deskIconWobble {
   0%,
@@ -223,7 +235,7 @@
     transform: rotate(1.1deg);
   }
 }
-.desktop.organizing .desk-icon {
+.desktop.organizing .desk-icon:where(:not(.html-icon)) {
   animation: deskIconWobble 0.28s ease-in-out 2;
 }
 .desktop .icon-remove {

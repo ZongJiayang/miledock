@@ -11,6 +11,7 @@
         <module>miledock-module-user</module>
         <module>miledock-module-system</module>
         <module>miledock-module-auth</module>
+        <module>miledock-module-app</module>
     </modules>
 
 </project>

@@ -843,6 +843,9 @@
   .center-modal form {
     padding: 16px;
   }
+  .center-modal .field label {
+    color: var(--text-secondary);
+  }
   .modal-head,
   .modal-actions {
     display: flex;
@@ -954,46 +957,32 @@
   .quick-entry {
     margin-top: 12px;
   }
-  .mini-stats {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+  .html-file-card {
+    overflow-wrap: anywhere;
+
+    p[role='alert'] {
+      color: var(--center-text);
+      border-left: 3px solid var(--danger);
+      padding-left: 8px;
+    }
   }
-  .mini-stat {
-    padding: 8px;
+  .html-file-info {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 12px 0;
+    padding: 12px;
     border-radius: 8px;
     background: var(--glass-chip);
-  }
-  .mini-stat span,
-  .mini-stat b {
-    display: block;
-  }
-  .mini-stat span,
-  .storage-meta {
-    color: var(--center-muted);
-    font-size: 12px;
-  }
-  .mini-stat b {
-    font-size: 18px;
-  }
-  .detail-card .storage-label {
-    margin: 12px 0 4px;
-  }
-  .storage-bar {
-    height: 6px;
-    border-radius: 4px;
-    background: var(--center-soft);
-  }
-  .storage-fill {
-    width: 18%;
-    height: 100%;
-    border-radius: inherit;
-    background: var(--center-accent);
-  }
-  .storage-meta {
-    display: flex;
-    justify-content: space-between;
-    margin-top: 4px;
+
+    svg {
+      color: var(--center-accent);
+      flex: none;
+    }
+    small {
+      display: block;
+      color: var(--center-muted);
+    }
   }
 }
 
@@ -1211,6 +1200,9 @@
     }
     .detail-grid {
       grid-template-columns: minmax(0, 1fr);
+    }
+    .detail-grid .html-file-card {
+      grid-row: 1;
     }
   }
 }

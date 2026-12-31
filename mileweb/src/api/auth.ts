@@ -47,14 +47,16 @@ export async function request<T>({
   const url = new URL(`${BASE}/${scope}${path}`, location.origin)
   for (const [key, value] of Object.entries(query ?? {})) url.searchParams.set(key, String(value))
   const token = getToken()
+  // 上传文件时由浏览器为 FormData 生成含分隔符的 Content-Type。
+  const requestBody = body instanceof FormData ? body : JSON.stringify(body)
   const response = await fetch(url, {
     method,
     headers: {
       accept: '*/*',
-      ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+      ...(typeof requestBody === 'string' ? { 'content-type': 'application/json' } : {}),
       ...(token ? { 'miledock-token': token } : {}),
     },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: requestBody,
   })
   // 非 2xx 时后端同样返回 JSON 信封，解析出业务码与提示；解析失败再退回 HTTP 状态码。
   const payload = (await response.json().catch(() => null)) as ApiResponse<T> | null

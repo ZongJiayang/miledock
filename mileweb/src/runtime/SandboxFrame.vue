@@ -1,29 +1,33 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { siteDocument } from './siteDocument'
 
-const props = defineProps<{ code: string }>()
+const props = defineProps<{ code: string; assets?: string }>()
 
 // 编辑预览与正式打开共用隔离边界，策略必须在工具源码之前生效。
-// 只允许单文件内联脚本与样式、内嵌图片和媒体，不授予同源权限或平台数据接口。
-const policy = [
-  "default-src 'none'",
-  "script-src 'unsafe-inline'",
-  "style-src 'unsafe-inline'",
-  'img-src data: blob:',
-  'media-src data: blob:',
-  "connect-src 'none'",
-  "frame-src 'none'",
-  "form-action 'none'",
-  "base-uri 'none'",
-].join('; ')
-
-const documentSource = computed(
-  () =>
+// 多文件应用允许 data URL 加载包内资源，仍禁止外部网络和访问平台数据。
+const documentSource = computed(() => {
+  const data = props.assets === undefined ? '' : ' data:'
+  const policy = [
+    "default-src 'none'",
+    "script-src 'unsafe-inline'" + data,
+    "style-src 'unsafe-inline'" + data,
+    'img-src data: blob:',
+    'media-src data: blob:',
+    'font-src' + (data || " 'none'"),
+    "connect-src 'none'",
+    "frame-src 'none'",
+    "form-action 'none'",
+    "base-uri 'none'",
+  ].join('; ')
+  const preamble =
     '<!doctype html><meta charset="utf-8">' +
     `<meta http-equiv="Content-Security-Policy" content="${policy}">` +
-    '<meta name="referrer" content="no-referrer">' +
-    props.code,
-)
+    '<meta name="referrer" content="no-referrer">'
+  return props.assets === undefined
+    ? preamble + props.code
+    : siteDocument(preamble, props.code, props.assets)
+})
 </script>
 
 <template>

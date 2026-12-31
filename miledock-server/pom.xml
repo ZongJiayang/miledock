@@ -20,6 +20,10 @@
             <artifactId>miledock-module-auth</artifactId>
         </dependency>
         <dependency>
+            <groupId>com.miledock</groupId>
+            <artifactId>miledock-module-app</artifactId>
+        </dependency>
+        <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
         </dependency>

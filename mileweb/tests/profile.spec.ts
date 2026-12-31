@@ -142,10 +142,12 @@ test('恢复登录时续签临近到期的令牌，退出使用轮换后的令�
 test('清空使用记录后从备份恢复，取消或导入无效文件不会覆盖现有数据', async ({ page }) => {
   await page.goto('/#/space')
   await page.getByRole('article', { name: /JSON 格式化/ }).click()
+  await page.mouse.move(60, 3)
   await page.getByRole('button', { name: '关闭', exact: true }).click()
   await page.goto('/#/history')
   const row = page.getByRole('row', { name: /JSON 格式化/ })
   await row.getByRole('button', { name: '打开工具' }).click()
+  await page.mouse.move(60, 3)
   await page.getByRole('button', { name: '关闭', exact: true }).click()
   await expect(row.getByRole('cell', { name: '2', exact: true })).toBeVisible()
 

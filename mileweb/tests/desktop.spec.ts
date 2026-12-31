@@ -150,6 +150,7 @@ test('右键菜单、整理桌面与壁纸主题按原型工作', async ({ page 
   await expect(menu).toBeVisible()
   await expect(menu.getByRole('button')).toHaveText([
     '打开',
+    '在新标签页打开',
     '固定到桌面',
     '整理方式',
     '新增应用',
@@ -190,7 +191,15 @@ test('单击打开应用，双击进入编辑面板而不启动应用', async ({
   await page.goto('/')
   const icon = page.getByRole('button', { name: 'JSON 格式化', exact: true })
   await icon.click()
-  await expect(page.getByRole('dialog', { name: 'JSON 格式化' })).toBeVisible()
+  const dialog = page.getByRole('dialog', { name: 'JSON 格式化' })
+  const title = dialog.locator('.run-header')
+  await expect(title).toBeHidden()
+  await page.mouse.move(60, 3)
+  await expect(title.getByRole('heading', { name: 'JSON 格式化' })).toBeVisible()
+  await expect(title.locator('small')).toContainText('内置工具')
+  await expect(title.getByRole('button', { name: '分享' })).toBeVisible()
+  await page.mouse.move(80, 260)
+  await expect(title).toBeHidden()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
 
@@ -205,6 +214,29 @@ test('单击打开应用，双击进入编辑面板而不启动应用', async ({
   await tag.dblclick()
   await expect(page.getByRole('dialog', { name: '自定义图标' })).toBeVisible()
   await expect(page.locator('#tagName')).toHaveValue('GitHub')
+})
+
+test('桌面右键可在新标签页运行工具，标题栏随鼠标显隐', async ({ page, context }) => {
+  await page.goto('/#/home')
+  await page.getByRole('button', { name: 'JSON 格式化', exact: true }).click({ button: 'right' })
+  const opened = context.waitForEvent('page')
+  await page.locator('#contextMenu').getByRole('button', { name: '在新标签页打开' }).click()
+  const tab = await opened
+  await expect(tab).toHaveURL(/#\/run\/tool\?id=0$/)
+  const app = tab.getByRole('dialog', { name: 'JSON 格式化' })
+  await expect(app.getByLabel('JSON 数据')).toBeVisible()
+  const title = app.locator('.run-header')
+  await expect(title).toBeHidden()
+  await tab.mouse.move(60, 3)
+  await expect(title.getByRole('heading')).toHaveText('JSON 格式化')
+  await tab.mouse.move(70, 200)
+  await expect(title).toBeHidden()
+  await tab.keyboard.press('Tab')
+  await app.getByRole('button', { name: '显示应用标题栏' }).focus()
+  await expect(title).toBeVisible()
+  await expect(page).toHaveURL(/#\/home$/)
+  expect(await tab.evaluate(() => window.opener)).toBeNull()
+  await tab.close()
 })
 
 test('桌面空白区域右击弹出菜单，首项为新增应用', async ({ page }) => {
@@ -240,15 +272,16 @@ test('Dock 进入应用中心，搜索、详情抽屉与返回桌面', async ({ 
   await page.goto('/')
   await page.getByRole('button', { name: '我的应用', exact: true }).click()
   await expect(page).toHaveURL(/#\/appcenter$/)
-  await expect(page.getByRole('heading', { name: '把灵感，变成自己的小应用。' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: '我的应用' })).toBeVisible()
   await expect(page.locator('#totalCount')).toContainText('6')
   await expect(page.locator('.app-card')).toHaveCount(6)
 
   await page.locator('#searchInput').fill('知识库')
   await expect(page.locator('.app-card')).toHaveCount(1)
-  await page.locator('.app-card').first().click()
+  await page.locator('.app-card').getByRole('button', { name: '知识库助手' }).click()
   await expect(page.getByRole('dialog', { name: '知识库助手' })).toBeVisible()
   await expect(page.locator('#detailName')).toHaveText('知识库助手')
+  await expect(page.locator('#detailDrawer').getByRole('button', { name: '登录后上传 HTML' })).toBeVisible()
   await page.locator('.drawer-back').click()
   await expect(page.locator('#detailDrawer')).toBeHidden()
 
