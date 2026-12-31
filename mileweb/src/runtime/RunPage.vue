@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { loadCenterApps } from '@/api/appCenter'
-import type { HtmlApp } from '@/api/htmlApp'
 import { useHtmlApps } from '@/composables/useHtmlApps'
 import { useWorkspace } from '@/stores/workspace'
 import HtmlRunner from './HtmlRunner.vue'
@@ -20,11 +18,6 @@ const { ownerId, htmlApps, loading, loadError, load, appLabel } = useHtmlApps(is
 const app = computed(() => htmlApps.value.find((item) => item.appCode === code))
 const runner = ref<InstanceType<typeof HtmlRunner>>()
 const error = ref('')
-const localApps = loadCenterApps()
-
-function appearanceFor(item: HtmlApp) {
-  return localApps.find((entry) => entry.appCode === item.centerCode)?.appearance
-}
 
 function run() {
   if (!app.value || !runner.value) return
@@ -60,7 +53,6 @@ onBeforeUnmount(() => {
       :owner-id="ownerId"
       :apps="htmlApps"
       :app-label="appLabel"
-      :appearance-for="appearanceFor"
       back-label="返回空间"
       @exit="back"
       @error="error = $event"

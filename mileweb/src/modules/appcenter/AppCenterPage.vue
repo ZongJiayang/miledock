@@ -7,7 +7,7 @@ import AppIconPicker from './AppIconPicker.vue'
 import AppBackendPanel from './AppBackendPanel.vue'
 import HtmlRunner from '@/runtime/HtmlRunner.vue'
 import { useHtmlApps } from '@/composables/useHtmlApps'
-import { htmlAppApi, type HtmlApp } from '@/api/htmlApp'
+import { htmlAppApi } from '@/api/htmlApp'
 import { ApiError } from '@/api/auth'
 import AppAccessPage from '@/modules/appaccess/AppAccessPage.vue'
 import UsersPage from '@/modules/system/UsersPage.vue'
@@ -18,7 +18,7 @@ import { useUi } from '@/stores/ui'
 import { useWorkspace } from '@/stores/workspace'
 import { useMenu } from '@/stores/menu'
 import { isMenuRouteActive, type MenuItem } from '@/api/menu'
-import { generateAppCode, loadCenterApps, saveCenterApps, type AppAppearance, type CenterApp } from '@/api/appCenter'
+import { appCenterApi, readAppAppearance, type AppAppearance, type CenterApp } from '@/api/appCenter'
 
 // 应用中心各菜单共用一个内容滚动区，侧栏和顶栏始终保留。
 const route = useRoute()
@@ -26,7 +26,13 @@ const router = useRouter()
 const ui = useUi()
 const store = useWorkspace()
 
-const apps = ref<CenterApp[]>(loadCenterApps())
+const apps = ref<CenterApp[]>([])
+const loadingApps = ref(false)
+const appsError = ref('')
+const creatingApp = ref(false)
+const createError = ref('')
+let listRequest = 0
+let accountScope = 0
 
 // 应用中心沿用个人桌面的壁纸与壁纸色调，从桌面切入时保持同一视觉底色。
 const wallFilter = computed(() =>
@@ -107,7 +113,7 @@ const scroll = ref<HTMLElement>()
 const heading = ref<HTMLElement>()
 const query = ref('')
 const statusFilter = ref<'ALL' | 'ENABLED' | 'DISABLED'>('ALL')
-const sortOptions = ['最近打开', '名称', '创建时间']
+const sortOptions = ['最近更新', '名称', '创建时间']
 const sort = ref(sortOptions[0])
 const view = ref<'grid' | 'list'>('grid')
 const pageNo = ref(1)
@@ -132,12 +138,40 @@ const htmlError = ref('')
 const detailFile = computed(() =>
   detail.value && htmlApps.value.find((app) => app.centerCode === detail.value?.appCode),
 )
-watch(ownerId, (_owner, previous) => {
-  if (previous === null) return
+// 切换账号或离开页面后丢弃尚未返回的应用请求。
+async function loadApps() {
+  if (ownerId.value === null) return
+  const request = ++listRequest
+  loadingApps.value = true
+  appsError.value = ''
+  try {
+    const result = await appCenterApi.list()
+    if (request === listRequest) apps.value = result
+  } catch (cause) {
+    if (request === listRequest)
+      appsError.value = cause instanceof ApiError ? cause.message : '无法加载应用，请重试'
+  } finally {
+    if (request === listRequest) loadingApps.value = false
+  }
+}
+watch(ownerId, (owner, _previous, onCleanup) => {
+  apps.value = []
+  appsError.value = ''
+  loadingApps.value = false
+  creatingApp.value = false
+  createError.value = ''
+  newName.value = ''
+  newDesc.value = ''
+  pageNo.value = 1
   uploadingHtml.value = false
   closeDetail()
   createDialog.value?.close()
-})
+  if (owner !== null) void loadApps()
+  onCleanup(() => {
+    listRequest++
+    accountScope++
+  })
+}, { immediate: true, flush: 'sync' })
 const settingsTab = ref('profile')
 const prefView = ref('卡片视图')
 const prefLang = ref('简体中文')
@@ -161,14 +195,14 @@ const filtered = computed(() => {
   const key = query.value.trim().toLowerCase()
   const list = apps.value.filter(
     (a) =>
-      (!key || (a.name + a.appCode + a.description).toLowerCase().includes(key)) &&
+      (!key || (a.name + a.appCode + (a.description ?? '')).toLowerCase().includes(key)) &&
       (statusFilter.value === 'ALL' || a.status === statusFilter.value),
   )
   if (sort.value === '名称')
     return list.slice().sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'))
   if (sort.value === '创建时间')
-    return list.slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-  return list
+    return list.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+  return list.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
 })
 const pages = computed(() => Math.max(1, Math.ceil(filtered.value.length / pageSize)))
 const visible = computed(() =>
@@ -181,6 +215,7 @@ const sidebarHint = computed(() =>
 )
 
 watch([query, statusFilter, sort], () => (pageNo.value = 1))
+watch(pages, (count) => { pageNo.value = Math.min(pageNo.value, count) })
 
 // 路由记录菜单位置，支持从桌面直达，也支持浏览器前进和后退。
 watch(page, async () => {
@@ -191,17 +226,10 @@ watch(page, async () => {
   title?.focus({ preventScroll: true })
 })
 
-const appIcons: Record<string, string> = {
-  '✧': 'sparkles',
-  '✦': 'star',
-  '▣': 'box',
-  '⌘': 'code',
-  '⌁': 'activity',
-  '◇': 'layers',
-}
-function appIcon(app: CenterApp) {
-  // 兼容本机已保存的应用标识，展示统一使用线性图标。
-  return appIcons[app.glyph] ?? 'box'
+const appDate = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })
+function formatAppDate(value: string) {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? '—' : appDate.format(date)
 }
 function go(next: Page) {
   const routeMap: Partial<Record<Page, string>> = {
@@ -224,32 +252,42 @@ function openLogin() {
 function askCreate() {
   // 未登录时按原型直接打开登录窗口，登录后即可继续创建。
   if (!store.isAccount) return openLogin()
+  createError.value = ''
   newAppearance.value = defaultAppearance
   createOpen.value = true
   createDialog.value?.showModal()
 }
-function confirmCreate() {
+async function confirmCreate() {
   const name = newName.value.trim()
-  if (!name) return ui.toast('请填写应用名称')
-  if (!store.isAccount || !newAppearance.value) return
-  const nextId = Math.max(0, ...apps.value.map((a) => a.id)) + 1
-  apps.value.unshift({
-    id: nextId,
-    name,
-    appCode: generateAppCode(apps.value),
-    description: newDesc.value.trim() || '一个刚刚开始的小作品。',
-    status: 'ENABLED',
-    logo: '',
-    glyph: '',
-    appearance: newAppearance.value,
-    updated: '刚刚',
-    createdAt: new Date().toLocaleString('sv-SE'),
-  })
-  newName.value = ''
-  newDesc.value = ''
-  createDialog.value?.close()
-  go('apps')
-  ui.toast(saveCenterApps(apps.value) ? '应用已创建' : '应用已创建，本地存储不足或不可用，仅本次有效')
+  if (!name) {
+    createError.value = '请填写应用名称'
+    return
+  }
+  if (ownerId.value === null || !newAppearance.value || creatingApp.value) return
+  const scope = accountScope
+  creatingApp.value = true
+  createError.value = ''
+  try {
+    const app = await appCenterApi.create({
+      name,
+      description: newDesc.value.trim(),
+      appearance: newAppearance.value,
+    })
+    if (scope !== accountScope) return
+    // 刷新作废之前发出的列表请求，避免其覆盖刚创建的应用。
+    apps.value = [app, ...apps.value.filter((item) => item.appCode !== app.appCode)]
+    pageNo.value = 1
+    newName.value = ''
+    newDesc.value = ''
+    createDialog.value?.close()
+    ui.toast('应用已创建')
+    void loadApps()
+  } catch (cause) {
+    if (scope === accountScope)
+      createError.value = cause instanceof ApiError ? cause.message : '创建应用失败，请重试'
+  } finally {
+    if (scope === accountScope) creatingApp.value = false
+  }
 }
 async function openDetail(app: CenterApp) {
   detail.value = app
@@ -290,6 +328,7 @@ async function uploadDetailFile(event: Event) {
     if (runner.value !== activeRunner || ownerId.value !== owner) return
     activeRunner?.stopApp(uploaded.appCode)
     htmlApps.value = [uploaded, ...htmlApps.value.filter((item) => item.appCode !== uploaded.appCode)]
+    void loadApps()
   } catch (cause) {
     if (runner.value === activeRunner && ownerId.value === owner && detail.value === app) {
       htmlError.value = cause instanceof ApiError ? cause.message : '上传失败，请重试'
@@ -301,9 +340,6 @@ async function uploadDetailFile(event: Event) {
 function runDetail(appCode: string) {
   htmlError.value = ''
   void runner.value?.openApp(appCode)
-}
-function appearanceFor(app: HtmlApp) {
-  return apps.value.find((item) => item.appCode === app.centerCode)?.appearance
 }
 function switchTab(tab: string) {
   detailTab.value = tab
@@ -350,7 +386,7 @@ function switchSettingsTab(tab: string) {
             >
               <Icon :name="item.icon ?? 'box'" :size="17" />
               <span class="nav-text">{{ item.name }}</span>
-              <span v-if="item.code === 'center-apps'" class="nav-count">{{ apps.length }}</span>
+              <span v-if="item.code === 'center-apps' && ownerId !== null && !appsError && !loadingApps" class="nav-count">{{ apps.length }}</span>
             </button>
           </div>
         </nav>
@@ -437,7 +473,7 @@ function switchSettingsTab(tab: string) {
                     aria-label="按状态筛选"
                   >
                     <option value="ALL">全部状态</option>
-                    <option value="ENABLED">运行中</option>
+                    <option value="ENABLED">已启用</option>
                     <option value="DISABLED">已停用</option>
                   </select>
                   <select id="sortBtn" v-model="sort" class="filter" aria-label="排序方式">
@@ -470,7 +506,7 @@ function switchSettingsTab(tab: string) {
                   </button>
                 </div>
               </div>
-              <section class="center-stats">
+              <section v-if="ownerId !== null && !appsError && !loadingApps" class="center-stats">
                 <div class="stat">
                   <div class="stat-icon"><Icon name="grid" :size="19" /></div>
                   <div>
@@ -483,33 +519,28 @@ function switchSettingsTab(tab: string) {
                 <div class="stat">
                   <div class="stat-icon"><Icon name="activity" :size="19" /></div>
                   <div>
-                    <div class="stat-label">正在使用</div>
+                    <div class="stat-label">已启用</div>
                     <div class="stat-value" id="activeCount">
-                      {{ activeCount }}<span class="stat-note">个正常运行</span>
+                      {{ activeCount }}<span class="stat-note">个应用</span>
                     </div>
-                  </div>
-                </div>
-                <div class="stat">
-                  <div class="stat-icon"><Icon name="sparkles" :size="19" /></div>
-                  <div>
-                    <div class="stat-label">我的创作</div>
-                    <div class="stat-value">12<span class="stat-note">次灵感实现</span></div>
-                  </div>
-                </div>
-                <div class="stat">
-                  <div class="stat-icon"><Icon name="chart" :size="19" /></div>
-                  <div>
-                    <div class="stat-label">本月 AI 使用</div>
-                    <div class="stat-value">8,642<span class="stat-note">次调用</span></div>
                   </div>
                 </div>
               </section>
 
-              <section class="apps-panel" aria-label="我的应用">
+              <section v-if="!store.isAccount" class="empty">
+                <strong>登录后查看我的应用</strong>
+                <button type="button" class="btn" @click="openLogin">登录</button>
+              </section>
+              <section v-else-if="loadingApps || ownerId === null" class="empty" role="status">正在加载应用…</section>
+              <section v-else-if="appsError" class="empty">
+                <p role="alert">{{ appsError }}</p>
+                <button type="button" class="btn" @click="loadApps">重新加载</button>
+              </section>
+              <section v-else class="apps-panel" aria-label="我的应用">
                 <div class="app-grid" :class="{ 'as-list': view === 'list' }" id="appGrid">
                   <article
                     v-for="app in visible"
-                    :key="app.id"
+                    :key="app.appCode"
                     class="app-card"
                     :class="view === 'list' ? 'list-card' : ''"
                     :data-name="app.name"
@@ -517,7 +548,7 @@ function switchSettingsTab(tab: string) {
                     :data-status="app.status"
                   >
                     <div class="app-card-top">
-                      <AppTileIcon class="app-logo" :class="app.logo" :appearance="app.appearance" :fallback="appIcon(app)" :size="21" />
+                      <AppTileIcon class="app-logo" :appearance="readAppAppearance(app.appearanceJson)" :size="21" />
                       <div class="app-main">
                         <h3>
                           <button class="app-open" type="button" @click="openDetail(app)">
@@ -538,14 +569,17 @@ function switchSettingsTab(tab: string) {
                     <div class="app-desc">{{ app.description }}</div>
                     <div class="app-meta">
                       <span class="status" :class="app.status === 'ENABLED' ? 'on' : 'off'">{{
-                        app.status === 'ENABLED' ? '运行中' : '已停用'
+                        app.status === 'ENABLED' ? '已启用' : '已停用'
                       }}</span>
                       <div class="app-meta-right">
-                        <span><Icon name="clock" :size="13" />{{ app.updated }}</span>
+                        <span><Icon name="clock" :size="13" />{{ formatAppDate(app.updatedAt) }}</span>
                       </div>
                     </div>
                   </article>
-                  <div v-if="!visible.length" class="empty" id="emptyState">
+                  <div v-if="!apps.length" class="empty" id="emptyState">
+                    <strong>暂无应用</strong>点击「创建应用」开始。
+                  </div>
+                  <div v-else-if="!visible.length" class="empty" id="emptyState">
                     <strong>没有找到匹配的应用</strong>试试更换关键词或筛选条件。
                   </div>
                 </div>
@@ -745,13 +779,14 @@ function switchSettingsTab(tab: string) {
       ref="createDialog"
       class="center-modal"
       aria-labelledby="createTitle"
-      @click.self="createDialog?.close()"
+      @click.self="!creatingApp && createDialog?.close()"
+      @cancel="creatingApp && $event.preventDefault()"
       @close="createOpen = false"
     >
       <form @submit.prevent="confirmCreate">
         <div class="modal-head">
           <h2 id="createTitle">创建应用</h2>
-          <button type="button" class="close" aria-label="关闭" @click="createDialog?.close()">
+          <button type="button" class="close" aria-label="关闭" :disabled="creatingApp" @click="createDialog?.close()">
             <Icon name="x" :size="18" />
           </button>
         </div>
@@ -779,11 +814,14 @@ function switchSettingsTab(tab: string) {
             ></textarea>
           </div>
         </div>
+        <p v-if="createError" class="modal-body" role="alert">{{ createError }}</p>
         <div class="modal-actions">
-          <button type="button" class="btn" id="cancelCreate" @click="createDialog?.close()">
+          <button type="button" class="btn" id="cancelCreate" :disabled="creatingApp" @click="createDialog?.close()">
             取消
           </button>
-          <button type="submit" class="btn btn-primary" id="confirmCreate" :disabled="!newAppearance">创建应用</button>
+          <button type="submit" class="btn btn-primary" id="confirmCreate" :disabled="creatingApp || !newAppearance || ownerId === null">
+            {{ creatingApp ? '创建中…' : '创建应用' }}
+          </button>
         </div>
       </form>
     </dialog>
@@ -802,13 +840,13 @@ function switchSettingsTab(tab: string) {
             <Icon name="arrowLeft" :size="16" />返回我的应用
           </button>
           <div class="drawer-app">
-            <AppTileIcon id="detailLogo" class="app-logo" :class="detail.logo" :appearance="detail.appearance" :fallback="appIcon(detail)" :size="23" />
+            <AppTileIcon id="detailLogo" class="app-logo" :appearance="readAppAppearance(detail.appearanceJson)" :size="23" />
             <div class="drawer-heading">
               <h2 id="detailName">{{ detail.name }}</h2>
               <p id="detailCode">{{ detail.appCode }} · 我的应用</p>
             </div>
             <span class="status" :class="detail.status === 'ENABLED' ? 'on' : 'off'">{{
-              detail.status === 'ENABLED' ? '运行中' : '已停用'
+              detail.status === 'ENABLED' ? '已启用' : '已停用'
             }}</span>
             <button
               type="button"
@@ -849,7 +887,7 @@ function switchSettingsTab(tab: string) {
                   <span>应用编码</span><b id="infoCode">{{ detail.appCode }}</b>
                 </div>
                 <div class="kv">
-                  <span>创建时间</span><b>{{ detail.createdAt }}</b>
+                  <span>创建时间</span><b>{{ formatAppDate(detail.createdAt) }}</b>
                 </div>
                 <div class="kv">
                   <span>应用描述</span><b id="infoDesc">{{ detail.description }}</b>
@@ -1002,7 +1040,6 @@ function switchSettingsTab(tab: string) {
       :owner-id="ownerId"
       :apps="htmlApps"
       :app-label="appLabel"
-      :appearance-for="appearanceFor"
       @error="htmlError = $event"
     />
   </div>

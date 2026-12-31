@@ -460,7 +460,7 @@
 
   .center-stats {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
     margin-bottom: 16px;
   }
@@ -1191,9 +1191,6 @@
     .help-card,
     .top-action-btn {
       display: none;
-    }
-    .center-stats {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .list-card {
       grid-template-columns: minmax(0, 1fr);

@@ -1,8 +1,10 @@
 import { expect, test } from '@playwright/test'
+import { stubAppCenter } from './appcenter-fixture'
 import { stubAuth } from './auth-fixture'
 
 test('从应用详情创建函数、保存草稿并用 JSON 测试', async ({ page }) => {
   const account = await stubAuth(page)
+  await stubAppCenter(page, account.token)
   const starter = 'async function handler(event) { return event }'
   const savedCode = 'async function handler(event) { return { total: event.a + event.b } }'
   let fn: { functionCode: string; name: string; source: string; updateTime: string } | undefined

@@ -2,8 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { releaseView } from '@/api/tools'
-import { loadCenterApps } from '@/api/appCenter'
-import type { HtmlApp } from '@/api/htmlApp'
+import { readAppAppearance } from '@/api/appCenter'
 import type { Tool } from '@/api/types'
 import { useHtmlApps } from '@/composables/useHtmlApps'
 import { useWorkspace } from '@/stores/workspace'
@@ -20,10 +19,6 @@ const store = useWorkspace()
 const ui = useUi()
 const router = useRouter()
 const { ownerId, htmlApps, loadError, load, appLabel } = useHtmlApps()
-const localApps = new Map(loadCenterApps().map((app) => [app.appCode, app.appearance]))
-function appearanceFor(app: HtmlApp) {
-  return app.centerCode ? localApps.get(app.centerCode) : undefined
-}
 const runner = ref<InstanceType<typeof HtmlRunner>>()
 const now = ref(new Date())
 const query = ref('')
@@ -112,7 +107,7 @@ const visibleHtmlApps = computed(() => {
     const match =
       !keyword.value ||
       [label, app.fileName].some((text) => text.toLowerCase().includes(keyword.value))
-    return { app, label, match, appearance: appearanceFor(app) }
+    return { app, label, match, appearance: readAppAppearance(app.appearanceJson) }
   })
 })
 const visibleTools = computed(() =>
@@ -618,7 +613,6 @@ onBeforeUnmount(() => {
       :owner-id="ownerId"
       :apps="htmlApps"
       :app-label="appLabel"
-      :appearance-for="appearanceFor"
       back-label="返回空间"
       @error="ui.toast"
     />

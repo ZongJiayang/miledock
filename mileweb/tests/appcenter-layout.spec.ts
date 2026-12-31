@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openAppCenter } from './appcenter-fixture'
 
 /** 应用中心布局用例使用独立的已登录游客会话，不请求后端。 */
 async function useGuestSession(page: Page) {
@@ -7,8 +8,9 @@ async function useGuestSession(page: Page) {
 
 test('应用中心各菜单正文等宽，短视口仅滚动内部区域', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 620 })
-  await useGuestSession(page)
-  await page.goto('/#/appcenter')
+  // 测量最终布局，入场动画期间应用中心会临时缩放。
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await openAppCenter(page)
   const center = page.locator('.app-center-page')
   const menu = center.getByRole('navigation', { name: '应用中心菜单' })
   const scroll = center.getByRole('main')
@@ -48,8 +50,7 @@ test('应用中心各菜单正文等宽，短视口仅滚动内部区域', async
 
 test('窄屏保留应用中心菜单，详情支持键盘开关并还原焦点', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 640 })
-  await useGuestSession(page)
-  await page.goto('/#/appcenter')
+  await openAppCenter(page)
   const center = page.locator('.app-center-page')
   const menu = center.getByRole('navigation', { name: '应用中心菜单' })
   await menu.getByRole('button', { name: '偏好设置' }).click()
@@ -102,8 +103,7 @@ test('桌面搜索建议位于图标上方，游客登录后继续前往发现�
 })
 
 test('应用中心默认暗色毛玻璃，主题切换持久化并与详情抽屉一致', async ({ page }) => {
-  await useGuestSession(page)
-  await page.goto('/#/appcenter')
+  await openAppCenter(page)
   const center = page.locator('.app-center-page')
   await expect(center).toHaveAttribute('data-glass', 'dark')
   await expect(center.locator('.glass-wallpaper img')).toHaveJSProperty('complete', true)

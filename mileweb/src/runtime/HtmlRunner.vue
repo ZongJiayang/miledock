@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { ApiError } from '@/api/auth'
 import { appDataApi } from '@/api/appData'
-import type { AppAppearance } from '@/api/appCenter'
+import { readAppAppearance } from '@/api/appCenter'
 import type { HtmlApp, HtmlAppDetail } from '@/api/htmlApp'
 import AppTileIcon from '@/components/AppTileIcon.vue'
 import SandboxFrame from '@/runtime/SandboxFrame.vue'
@@ -13,7 +13,6 @@ const props = defineProps<{
   ownerId: number
   apps: HtmlApp[]
   appLabel: (app: HtmlApp, label?: string) => string
-  appearanceFor: (app: HtmlApp) => AppAppearance | undefined
   backLabel?: string
   standalone?: boolean
 }>()
@@ -104,7 +103,7 @@ defineExpose({ openApp, stopApp, opening })
       <template #badge>
         <AppTileIcon
           class="html-badge"
-          :appearance="appearanceFor(active)"
+          :appearance="readAppAppearance(active.appearanceJson)"
           fallback="code"
           :size="20"
         />

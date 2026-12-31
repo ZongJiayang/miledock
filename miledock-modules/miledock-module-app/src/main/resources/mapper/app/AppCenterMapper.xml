@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.miledock.module.app.dal.mapper.AppCenterMapper">
+    <sql id="card">
+        center_code AS app_code, name, description, status, appearance::text AS appearance_json,
+        create_time AS created_at, update_time AS updated_at
+    </sql>
+
+    <select id="listByOwner" resultType="com.miledock.module.app.controller.client.center.vo.CenterAppRespVO">
+        SELECT <include refid="card"/>
+        FROM app_application
+        WHERE owner_id = #{ownerId} AND NOT deleted AND center_code IS NOT NULL
+        ORDER BY update_time DESC, id DESC
+    </select>
+
+    <!-- 应用中心与 HTML、函数和数据服务复用同一行应用记录，避免为同一应用生成多个关联对象。 -->
+    <select id="create" affectData="true" flushCache="true"
+            resultType="com.miledock.module.app.controller.client.center.vo.CenterAppRespVO">
+        INSERT INTO app_application (owner_id, app_code, center_code, name, description, appearance, creator, updater)
+        VALUES (#{ownerId}, #{appCode}, #{centerCode}, #{name}, #{description}, CAST(#{appearanceJson} AS jsonb),
+                #{ownerId}::text, #{ownerId}::text)
+        RETURNING <include refid="card"/>
+    </select>
+</mapper>

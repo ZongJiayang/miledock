@@ -1,8 +1,10 @@
 import { expect, test } from '@playwright/test'
+import { stubAppCenter } from './appcenter-fixture'
 import { stubAuth } from './auth-fixture'
 
 test('同名网页各自运行，切换保留状态，关闭只销毁选中的实例', async ({ page }) => {
   const account = await stubAuth(page)
+  await stubAppCenter(page, account.token)
   const fileName = 'counter.html'
   const source = `<!doctype html>
     <style>body { color: red }</style>
@@ -72,6 +74,7 @@ test('同名网页各自运行，切换保留状态，关闭只销毁选中的�
 
 test('详情上传和替换绑定同一应用，在我的空间刷新、搜索和运行，退出后移除', async ({ page }) => {
   const account = await stubAuth(page)
+  await stubAppCenter(page, account.token)
   const name = '知识库助手'
   const app = {
     appCode: 'private-web-1',
@@ -220,23 +223,24 @@ test('私有网页可在新标签页打开，并复用当前会话和浏览器�
   await tab.close()
 })
 
-test('游客从应用详情进入登录，不请求私有 HTML 接口', async ({ page }) => {
+test('游客只能进入登录，不请求账号的应用列表或 HTML 接口', async ({ page }) => {
   await page.addInitScript(() => sessionStorage.setItem('miledock.web.demo', 'guest'))
   const calls: string[] = []
-  await page.route('**/clientApi/htmlApp/**', (route) => {
+  await page.route('**/clientApi/{htmlApp,appCenter}/**', (route) => {
     calls.push(route.request().url())
     return route.abort()
   })
   await page.goto('/#/appcenter')
-  await page.getByRole('button', { name: '知识库助手' }).click()
-  await expect(page.locator('#detailDrawer input[type=file]')).toHaveCount(0)
-  await page.getByRole('button', { name: '登录后上传 HTML' }).click()
+  await expect(page.getByText('登录后查看我的应用')).toBeVisible()
+  await expect(page.locator('.app-card')).toHaveCount(0)
+  await page.getByRole('button', { name: '创建应用' }).click()
   await expect(page.getByRole('dialog', { name: '登录 MileDock' })).toBeVisible()
   expect(calls).toEqual([])
 })
 
 test('应用详情上传 ZIP 或文件夹，沙箱加载相对路径的样式和脚本', async ({ page }) => {
   const account = await stubAuth(page)
+  await stubAppCenter(page, account.token)
   const app = {
     appCode: 'packaged-app',
     centerCode: 'knowledge-hub',
@@ -337,6 +341,7 @@ test('应用详情上传 ZIP 或文件夹，沙箱加载相对路径的样式和
 
 test('创建应用可选择图标和背景或上传图片，图标随卡片和网页桌面保存', async ({ page }) => {
   const account = await stubAuth(page)
+  const cards = await stubAppCenter(page, account.token)
   const websites: unknown[] = []
   await page.route('**/clientApi/htmlApp/**', async (route) => {
     if (route.request().url().endsWith('/list')) {
@@ -344,10 +349,12 @@ test('创建应用可选择图标和背景或上传图片，图标随卡片和�
     }
     const body = route.request().postDataBuffer()?.toString() ?? ''
     const centerCode = /name="centerCode"\r\n\r\n([^\r]+)/.exec(body)?.[1]
-    expect(centerCode).toBeTruthy()
+    const card = cards.find((entry) => entry.appCode === centerCode)
+    expect(card?.name).toBe('番茄应用')
     const app = {
       appCode: 'linked-site',
       centerCode,
+      appearanceJson: card?.appearanceJson,
       fileName: 'index.html',
       name: '番茄应用',
       createTime: new Date().toISOString(),
@@ -400,6 +407,7 @@ test('创建应用可选择图标和背景或上传图片，图标随卡片和�
   })
   await expect(create.locator('.icon-preview img')).toBeVisible()
   await submit.click()
+  await expect(create).toBeHidden()
   await page.reload()
   const pictureCard = page.locator('.app-card').filter({ hasText: '图片应用' })
   await expect(pictureCard.locator('.app-logo img')).toHaveAttribute(

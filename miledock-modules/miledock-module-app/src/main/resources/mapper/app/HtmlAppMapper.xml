@@ -3,6 +3,7 @@
 <mapper namespace="com.miledock.module.app.dal.mapper.HtmlAppMapper">
     <sql id="summary">
         a.app_code, a.center_code, a.name, h.file_name, COALESCE(h.package_size, h.file_size) AS size, a.create_time,
+        a.appearance::text AS appearance_json,
         (EXTRACT(EPOCH FROM a.update_time) * 1000000)::bigint::text AS version
     </sql>
 
@@ -21,7 +22,7 @@
             DO UPDATE SET name = EXCLUDED.name, updater = EXCLUDED.updater,
                           update_time = GREATEST(clock_timestamp(), app_application.update_time + INTERVAL '1 microsecond')
             WHERE app_application.status = 'ENABLED'
-            RETURNING id, app_code, center_code, name, create_time, update_time
+            RETURNING id, app_code, center_code, name, create_time, update_time, appearance
         ), uploaded AS (
             INSERT INTO app_html (app_id, file_name, source, assets, package_size)
             SELECT id, #{fileName}, #{source}, CAST(#{assets} AS jsonb), #{packageSize} FROM saved

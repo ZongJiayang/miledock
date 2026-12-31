@@ -1,5 +1,7 @@
 -- 在已有 app_application 的数据库执行，可重复运行。历史独立作品保持原样。
 ALTER TABLE public.app_application ADD COLUMN IF NOT EXISTS center_code varchar(64);
+ALTER TABLE public.app_application ADD COLUMN IF NOT EXISTS appearance jsonb;
+COMMENT ON COLUMN public.app_application.appearance IS '应用中心内置图标及背景色或 PNG 数据 URL，旧应用可为空';
 COMMENT ON COLUMN public.app_application.center_code IS '应用中心编码，独立上传的作品为空';
 
 -- 每个用户的同一应用只保留一份作品，停用时仍占用编码，软删除后可重新上传。

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { openAppCenter, stubAppCenter } from './appcenter-fixture'
 import { stubAuth } from './auth-fixture'
 
 const prototypeIcons = [
@@ -268,9 +269,7 @@ test('整理桌面时图标右上角出现删除按钮，可移除工具与标�
 })
 
 test('Dock 进入应用中心，搜索、详情抽屉与返回桌面', async ({ page }) => {
-  await page.addInitScript(() => sessionStorage.setItem('miledock.web.demo', 'guest'))
-  await page.goto('/')
-  await page.getByRole('button', { name: '我的应用', exact: true }).click()
+  await openAppCenter(page, '/#/home')
   await expect(page).toHaveURL(/#\/appcenter$/)
   await expect(page.getByRole('heading', { level: 1, name: '我的应用' })).toBeVisible()
   await expect(page.locator('#totalCount')).toContainText('6')
@@ -281,7 +280,7 @@ test('Dock 进入应用中心，搜索、详情抽屉与返回桌面', async ({ 
   await page.locator('.app-card').getByRole('button', { name: '知识库助手' }).click()
   await expect(page.getByRole('dialog', { name: '知识库助手' })).toBeVisible()
   await expect(page.locator('#detailName')).toHaveText('知识库助手')
-  await expect(page.locator('#detailDrawer').getByRole('button', { name: '登录后上传 HTML' })).toBeVisible()
+  await expect(page.locator('#detailDrawer').getByRole('button', { name: '上传 HTML 或 ZIP' })).toBeVisible()
   await page.locator('.drawer-back').click()
   await expect(page.locator('#detailDrawer')).toBeHidden()
 
@@ -291,7 +290,8 @@ test('Dock 进入应用中心，搜索、详情抽屉与返回桌面', async ({ 
 })
 
 test('应用中心登录后创建应用并更新统计', async ({ page }) => {
-  const { username, password } = await stubAuth(page)
+  const { username, password, token } = await stubAuth(page)
+  await stubAppCenter(page, token)
 
   await page.goto('/#/appcenter')
   await expect(page).toHaveURL(/#\/home$/)
@@ -306,9 +306,25 @@ test('应用中心登录后创建应用并更新统计', async ({ page }) => {
   await expect(page.getByRole('dialog', { name: '创建应用' })).toBeVisible()
   await page.locator('#appName').fill('我的学习搭子')
   await page.locator('#appDesc').fill('整理课程笔记')
+  await page.route('**/clientApi/appCenter/create', (route) =>
+    route.fulfill({ json: { code: 500, msg: '暂时无法创建' } }), { times: 1 })
+  await page.locator('#confirmCreate').click()
+  await expect(page.locator('#createModal').getByRole('alert')).toHaveText('暂时无法创建')
+  await expect(page.locator('#appName')).toHaveValue('我的学习搭子')
   await page.locator('#confirmCreate').click()
   await expect(page.locator('#totalCount')).toContainText('7')
   await expect(page.locator('.app-card').first()).toContainText('我的学习搭子')
+  await page.addInitScript(() => {
+    localStorage.setItem('miledock.web.centerApps', JSON.stringify([{ name: '旧本地卡片', appCode: 'local' }]))
+  })
+  await page.route('**/clientApi/appCenter/list', (route) =>
+    route.fulfill({ json: { code: 500, msg: '暂时无法加载' } }), { times: 1 })
+  await page.reload()
+  await expect(page.getByRole('alert').filter({ hasText: '暂时无法加载' })).toBeVisible()
+  await expect(page.locator('.app-card')).toHaveCount(0)
+  await page.getByRole('button', { name: '重新加载' }).click()
+  await expect(page.locator('[data-code="server-app-6"]')).toContainText('整理课程笔记')
+  await expect(page.getByText('旧本地卡片')).toHaveCount(0)
 
   await page.getByRole('navigation', { name: '应用中心菜单' }).getByRole('button', { name: '账号与安全' }).click()
   await page.getByRole('button', { name: '退出登录', exact: true }).click()
