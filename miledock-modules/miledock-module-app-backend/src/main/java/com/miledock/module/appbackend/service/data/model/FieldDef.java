@@ -161,14 +161,23 @@ public record FieldDef(
         return parseDatetime(value, path);
     }
 
-    /** 将记录内部值转换为类型化索引列值，空值返回 null。 */
+    /**
+     * 将已校验的记录值转换为索引列值。整数字段保留 Long 的业务表示，写入数值索引时精确转换。
+     *
+     * @param type 索引定义的值类型
+     * @param raw 字段校验得到的内部值
+     * @return 对应的索引列值，字段值为空时返回 null
+     */
     public static TypedValue indexValue(IndexValueType type, Object raw) {
         if (raw == null) {
             return null;
         }
         return switch (type) {
             case TEXT -> new TypedValue(type, raw.toString(), null, null, null);
-            case NUMBER -> new TypedValue(type, null, (BigDecimal) raw, null, null);
+            case NUMBER -> {
+                BigDecimal number = raw instanceof Long integer ? BigDecimal.valueOf(integer) : (BigDecimal) raw;
+                yield new TypedValue(type, null, number, null, null);
+            }
             case BOOLEAN -> new TypedValue(type, null, null, (Boolean) raw, null);
             case DATETIME -> new TypedValue(type, null, null, null, (OffsetDateTime) raw);
         };
