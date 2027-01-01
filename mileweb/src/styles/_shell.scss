@@ -54,11 +54,7 @@ body {
 #pageScroll9 .search {
   animation: none;
   transition: none;
-}
-#pageScroll9 .side8 {
-  top: 14px;
-}
-#pageScroll9 main {
+}#pageScroll9 main {
   width: min(94%, 1280px);
 }
 body:not(.desk) #pageScroll9 main {

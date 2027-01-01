@@ -19,7 +19,6 @@ const scrolled = ref(false)
 
 const appCenter = computed(() => !!route.meta.appCenter)
 const desk = computed(() => !!route.meta.desk)
-const market = computed(() => !!route.meta.market)
 const runPage = computed(() => !!route.meta.runPage)
 const work = useWorkBar(header, edge, () => desk.value)
 
@@ -157,25 +156,6 @@ onBeforeUnmount(() => document.removeEventListener('keydown', shortcut))
       <!-- 两个页面均为固定全屏，切换时立即卸载旧页面，避免两层毛玻璃同时合成。 -->
       <component v-else-if="desk || appCenter" :is="Component" :key="desk ? 'desk' : 'appcenter'" />
       <template v-else>
-        <div v-if="market" id="hero" class="hero compact">
-          <h1 id="h1">{{ route.path === '/fav' ? '我的收藏' : '小游戏' }}</h1>
-          <div class="search" :class="{ hasValue: ui.query.trim() }">
-            <Icon name="search" :size="20" />
-            <input
-              id="q"
-              v-model="ui.query"
-              type="search"
-              placeholder="搜索工具、用途、作者或分类"
-              autocomplete="off"
-              aria-label="搜索应用"
-              @keydown.esc="ui.query = ''; ($event.target as HTMLInputElement).blur()"
-            />
-            <button class="clear" aria-label="清空搜索" @click="ui.query = ''">
-              <Icon name="x" :size="16" />
-            </button>
-            <kbd>Ctrl K</kbd>
-          </div>
-        </div>
         <main>
           <section id="view" :class="{ person: route.meta.personal }">
             <component :is="Component" />

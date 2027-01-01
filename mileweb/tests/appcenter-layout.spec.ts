@@ -66,7 +66,9 @@ test('窄屏应用工作台支持键盘进入、独立地址及返回焦点', as
   await expect(page.locator('dialog[open]')).toHaveCount(0)
   await workspace.getByRole('link', { name: '资料与文件' }).click()
   await page.reload()
-  await expect(workspace.getByRole('heading', { name: '资料与文件' })).toBeVisible()
+  // 分区页不再渲染大标题（入口由左侧导航表达），改为直接展示内容面板且无标题元素。
+  await expect(workspace.getByRole('region', { name: '你的页面文件' })).toBeVisible()
+  await expect(workspace.locator('.workspace-page-heading')).toHaveCount(0)
   await expect(workspace.getByRole('link', { name: '资料与文件' })).toHaveAttribute('aria-current', 'page')
   await expect(workspace.getByRole('link', { name: '概览' })).not.toHaveAttribute('aria-current', 'page')
   const navigation = await workspace.getByRole('navigation', { name: '应用功能' }).boundingBox()
@@ -130,7 +132,14 @@ test('应用中心默认暗色毛玻璃，主题切换持久化并与工作台�
   await center.getByRole('link', { name: '知识库助手' }).click()
   const workspace = center.locator('.app-workspace')
   await expect(workspace).toHaveAttribute('data-theme', 'light')
-  await expect(workspace).toHaveCSS('background-color', 'rgb(244, 247, 250)')
+  // 工作台与应用中心共用毛玻璃壁纸，容器本身透明、卡片带模糊。
+  await expect(workspace).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await expect(center.locator('.glass-wallpaper img')).toHaveJSProperty('complete', true)
+  await expect
+    .poll(() =>
+      workspace.locator('.detail-card').first().evaluate((el) => getComputedStyle(el).backdropFilter),
+    )
+    .toBe('blur(12px)')
   await workspace.getByRole('button', { name: '切换到深色主题' }).click()
   await expect(workspace).toHaveAttribute('data-theme', 'dark')
   await page.goBack()
@@ -160,13 +169,13 @@ test('未登录时 Dock 和普通导航均保留当前页面，直达偏好设�
   await page.keyboard.press('Escape')
   await expect(login).toBeHidden()
 
-  await page.goto('/#/fav')
+  await page.goto('/#/history')
   await page
     .getByRole('navigation', { name: '主导航' })
     .getByRole('button', { name: '应用中心' })
     .click()
   await expect(login).toBeVisible()
-  await expect(page).toHaveURL(/#\/fav$/)
+  await expect(page).toHaveURL(/#\/history$/)
 
   await page.goto('about:blank')
   await page.goto('/#/appcenter?section=preferences')

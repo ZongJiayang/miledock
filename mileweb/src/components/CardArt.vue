@@ -8,3 +8,8 @@ defineProps<{ id: number }>()
 <template>
   <div class="cardArt" v-html="cardArt(id)" />
 </template>
+
+<style scoped>
+.cardArt { position: absolute; inset: 0; }
+.cardArt svg { display: block; width: 100%; height: 100%; }
+</style>

@@ -171,8 +171,6 @@ export function restore(input: unknown): Workspace {
     wall: [0, 1, 2].includes(d.wall) ? d.wall : 0,
     theme: d.theme === 'dark' ? 'dark' : 'light',
     tags: cleanTags(d.tags),
-    marketView: d.marketView === 'list' ? 'list' : 'grid',
-    marketSort: ['name', 'popular', 'new'].includes(d.marketSort) ? d.marketSort : 'default',
     desktop: cleanDesktop(d.desktop),
   }
 }

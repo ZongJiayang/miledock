@@ -161,15 +161,7 @@ nav button.chosen:after {
   font-size: 15px;
   margin: 0 0 22px;
   animation: rise 0.5s 0.06s both;
-}
-.hero.compact {
-  height: 96px;
-  padding: 0 32px;
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-}
-.compact h1 {
+}.compact h1 {
   font-size: 26px;
   margin: 0;
 }

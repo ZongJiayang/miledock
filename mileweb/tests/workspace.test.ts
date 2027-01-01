@@ -30,7 +30,6 @@ describe('个人工作区', () => {
     const data = initialWorkspace()
     data.apps[8].note = '备忘'
     data.desktop.positions[0] = { x: 0.3, y: 0.5, page: 1 }
-    data.marketSort = 'name'
     const copy = JSON.parse(JSON.stringify(backup(data)))
     copy.apps[0].fav = 1
     expect(restore(copy)).toEqual(data)

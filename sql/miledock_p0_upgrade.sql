@@ -129,7 +129,6 @@ WHERE NOT deleted AND status='ENABLED' AND NOT visible AND code IN (
     'account-space',
     'account-appcenter',
     'account-app-access',
-    'account-fav',
     'account-history',
     'account-data',
     'center-apps',

@@ -72,17 +72,17 @@ test('取消受保护页面的登录后，后续登录保留当前页', async ({
   const account = await stubAuth(page)
   await page.goto('/#/profile')
   await page.getByRole('button', { name: '暂不登录，继续浏览' }).click()
-  await page.goto('/#/fav')
+  await page.goto('/#/history')
   await page.getByRole('button', { name: '登录', exact: true }).click()
   await loginWith(page, account)
   await expect(page.getByRole('button', { name: '个人菜单' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: '我的收藏', exact: true, level: 1 })).toBeVisible()
-  await expect(page).toHaveURL(/#\/fav$/)
+  await expect(page.getByRole('heading', { name: '使用记录', exact: true, level: 1 })).toBeVisible()
+  await expect(page).toHaveURL(/#\/history$/)
 })
 
 test('支持游客登录，游客访问个人信息时提示切换账密登录', async ({ page }) => {
   const account = await stubAuth(page)
-  await page.goto('/#/fav')
+  await page.goto('/#/history')
   await page.getByRole('button', { name: '登录', exact: true }).click()
   const login = page.getByRole('dialog', { name: '登录 MileDock' })
   await login.getByRole('tab', { name: '游客登录' }).click()
@@ -106,7 +106,7 @@ test('支持游客登录，游客访问个人信息时提示切换账密登录',
 
 test('恢复登录时续签临近到期的令牌，退出使用轮换后的令牌', async ({ page }) => {
   const account = await stubAuth(page)
-  await page.goto('/#/fav')
+  await page.goto('/#/history')
   await page.getByRole('button', { name: '登录', exact: true }).click()
   await loginWith(page, account)
   const menu = page.getByRole('button', { name: '个人菜单' })

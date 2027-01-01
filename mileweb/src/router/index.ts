@@ -4,7 +4,7 @@ import { useWorkspace } from '@/stores/workspace'
 
 /**
  * 路由沿用 V9 原型的 hash 地址，便于与原型逐页对照。
- * desk：个人空间（顶部导航栏自动隐藏）；market：带搜索的列表页；appCenter：应用中心自带导航；personal：个人中心类页面。
+ * desk：个人空间（顶部导航栏自动隐藏）；appCenter：应用中心自带导航；personal：个人中心类页面。
  */
 // 兼容直接粘贴原型的 #home 等地址，统一转换到 Vue Router 的 #/home 格式。
 if (/^#[a-z]+$/.test(location.hash)) history.replaceState(null, '', '#/' + location.hash.slice(1))
@@ -28,8 +28,6 @@ const router = createRouter({
     { path: '/systemRoles', component: appCenterPage, meta: { appCenter: true, auth: true, requiresSession: true } },
     { path: '/systemPermissions', component: appCenterPage, meta: { appCenter: true, auth: true, requiresSession: true } },
     { path: '/systemMenus', component: appCenterPage, meta: { appCenter: true, auth: true, requiresSession: true } },
-    { path: '/games', component: () => import('@/modules/marketplace/MarketPage.vue'), props: { section: 'games' }, meta: { market: true } },
-    { path: '/fav', component: () => import('@/modules/marketplace/MarketPage.vue'), props: { section: 'fav' }, meta: { market: true } },
     { path: '/space', component: () => import('@/modules/profile/SpacePage.vue'), meta: { personal: true } },
     { path: '/visitor', redirect: { path:'/space',query:{view:'visitor'} } },
     { path: '/login', redirect: '/home' },

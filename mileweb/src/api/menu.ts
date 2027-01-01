@@ -82,7 +82,6 @@ export const FALLBACK_MENUS: MenuItem[] = [
   seed('account-space', '作品主页', '/space', 'compass', 'ACCOUNT', 20),
   seed('account-appcenter', '应用中心', '/appcenter', 'grid', 'ACCOUNT', 30),
   seed('account-app-access', '应用接入管理', '/appAccess', 'gear', 'ACCOUNT', 40, undefined, true, 'auth:app:query'),
-  seed('account-fav', '我的收藏', '/fav', 'heart', 'ACCOUNT', 50),
   seed('account-history', '使用记录', '/history', 'clock', 'ACCOUNT', 60),
   seed('account-data', '数据与备份', '/data', 'box', 'ACCOUNT', 70),
   seed('center-apps', '我的应用', '/appcenter', 'grid', 'APPCENTER', 10, '探索与创造'),

@@ -68,7 +68,6 @@ INSERT INTO public.sys_menu (parent_id,code,name,path,icon,permission_code,place
   (0,'account-space','作品主页','/space','compass',NULL,'ACCOUNT',NULL,false,true,20,'ENABLED'),
   (0,'account-appcenter','应用中心','/appcenter','grid',NULL,'ACCOUNT',NULL,false,true,30,'ENABLED'),
   (0,'account-app-access','应用接入管理','/appAccess','gear','auth:app:query','ACCOUNT',NULL,true,true,40,'ENABLED'),
-  (0,'account-fav','我的收藏','/fav','heart',NULL,'ACCOUNT',NULL,false,true,50,'ENABLED'),
   (0,'account-history','使用记录','/history','clock',NULL,'ACCOUNT',NULL,false,true,60,'ENABLED'),
   (0,'account-data','数据与备份','/data','box',NULL,'ACCOUNT',NULL,false,true,70,'ENABLED'),
   (0,'center-apps','我的应用','/appcenter','grid',NULL,'APPCENTER','探索与创造',false,true,10,'ENABLED'),
@@ -159,7 +158,7 @@ WHERE r.code = 'admin' AND NOT r.deleted
 -- 前端菜单清单（code / 路由 / 可见条件）：
 --   TOP:      top-home /home, top-appcenter /appcenter
 --   ACCOUNT:  account-profile /profile(账密), account-space /space, account-appcenter /appcenter,
---             account-app-access /appAccess(账密+auth:app:query), account-fav /fav, account-history /history, account-data /data
+--             account-app-access /appAccess(账密+auth:app:query), account-history /history, account-data /data
 --   APPCENTER:center-apps /appcenter, center-discover /appcenter?section=discover,
 --             center-account /appcenter?section=account, center-preferences /appcenter?section=preferences,
 --             center-access /appAccess(系统管理,账密+auth:app:query),

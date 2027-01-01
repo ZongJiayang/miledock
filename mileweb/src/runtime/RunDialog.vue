@@ -73,9 +73,6 @@ function remove() {
             <Icon name="heart" :size="17" />
           </button>
           <button v-if="!tool.owned" class="run-act run-add" @click="install">＋ 加入空间</button>
-          <button class="run-act" @click="ui.open('share', tool.id)">
-            <Icon name="share" :size="16" /><span>分享</span>
-          </button>
           <button
             v-if="tool.owned"
             class="run-act run-del"

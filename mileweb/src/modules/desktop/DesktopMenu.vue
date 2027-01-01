@@ -81,14 +81,12 @@ onUnmounted(() => {
   <Teleport to="body">
     <div v-if="tool" id="menu" ref="menu" class="menu show" role="menu"
       :style="{ left: left + 'px', top: top + 'px' }" @click="close">
-      <button @click="ui.open('info', id)"><Icon name="box" />工具详情</button>
       <button @click="ui.run(id)"><Icon name="compass" />打开工具</button>
       <button @click="store.favorite(id)"><Icon name="heart" />{{ tool.fav ? '取消收藏' : '收藏工具' }}</button>
       <button @click="pin"><Icon name="clock" />{{ tool.pinned ? '取消置顶' : '置顶桌面' }}</button>
       <button @click="ui.open('moveGroup', id)"><Icon name="grid" />移动分组</button>
       <button @click="emit('arrange')"><Icon name="edit" />整理桌面</button>
       <button @click="hide"><Icon name="x" />隐藏工具</button>
-      <button @click="ui.open('share', id)"><Icon name="share" />分享工具</button>
       <hr />
       <button class="danger" @click="store.removeFromDesk(id)"><Icon name="trash" />移除桌面</button>
     </div>

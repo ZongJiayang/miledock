@@ -121,10 +121,3 @@ export function saveJson(name: string, data: unknown) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-export function exportTool(a: Tool, category: string) {
-  saveJson('MileDock-工具-' + a.name.replace(/[\\/:*?"<>|]/g, '_') + '.json', {
-    format: 'miledock-tool-v1',
-    builtin: a.type === 'builtin' ? a.id : undefined,
-    tool: { ...releaseFields(a), category },
-  })
-}

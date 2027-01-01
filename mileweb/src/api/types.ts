@@ -106,7 +106,5 @@ export interface Workspace {
   theme: 'light' | 'dark'
   wall: number
   tags: DeskTag[]
-  marketView: 'grid' | 'list'
-  marketSort: 'default' | 'popular' | 'new' | 'name'
   desktop: Desktop
 }

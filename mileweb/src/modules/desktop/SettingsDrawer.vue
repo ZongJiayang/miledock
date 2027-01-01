@@ -26,7 +26,6 @@ const sections = [
     rows: [
       ['grid', '应用中心', '查看我的应用', '/appcenter'],
       ['grid', '管理桌面', '隐藏、恢复、分组和调整顺序', 'manage'],
-      ['heart', '我的收藏', '查看所有收藏的工具', '/fav'],
       ['clock', '使用记录', '查看最近打开的工具', '/history'],
     ],
   },

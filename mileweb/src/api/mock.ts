@@ -67,8 +67,6 @@ export function initialWorkspace(dark = false): Workspace {
     theme: dark ? 'dark' : 'light',
     wall: 0,
     tags: defaultDeskTags(),
-    marketView: 'grid',
-    marketSort: 'default',
     desktop: { positions: {}, page: 0, size: 'normal' },
   }
 }
