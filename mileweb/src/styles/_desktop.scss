@@ -189,22 +189,6 @@ body.desk {
   background: white;
   color: #3c3374;
 }
-.wall7 {
-  display: flex;
-  gap: 10px;
-  margin: 14px 0;
-}
-.wall7 button {
-  flex: 1;
-  color: white;
-  height: 90px;
-  align-items: end;
-  text-shadow: 0 1px 4px #161b34;
-}
-.wall7 .active7 {
-  outline: 3px solid var(--accent);
-  outline-offset: 2px;
-}
 @media (max-width: 810px) {
   .top nav {
     position: static;

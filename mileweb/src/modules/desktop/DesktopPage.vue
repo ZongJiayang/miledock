@@ -7,6 +7,7 @@ import type { Tool } from '@/api/types'
 import { useHtmlApps } from '@/composables/useHtmlApps'
 import { useWorkspace } from '@/stores/workspace'
 import { useUi } from '@/stores/ui'
+import { useWallpaper } from '@/stores/wallpaper'
 import Icon from '@/components/Icon.vue'
 import AppTileIcon from '@/components/AppTileIcon.vue'
 import AccountMenu from '@/layouts/AccountMenu.vue'
@@ -17,6 +18,7 @@ import DesktopSearch from './DesktopSearch.vue'
 // 个人空间提供桌面搜索、响应式图标网格和 Dock。图标按「我的自建应用 / 标签类应用 / 应用库新增的应用」分类。
 const store = useWorkspace()
 const ui = useUi()
+const wallpaper = useWallpaper()
 const router = useRouter()
 const { ownerId, htmlApps, loadError, load, appLabel } = useHtmlApps()
 const runner = ref<InstanceType<typeof HtmlRunner>>()
@@ -54,13 +56,6 @@ const greeting = computed(() => {
           ? '下午好，继续创造'
           : '美好的夜晚'
 })
-const wallFilter = computed(() =>
-  store.wall === 1
-    ? 'hue-rotate(24deg) saturate(.78) brightness(1.08)'
-    : store.wall === 2
-      ? 'hue-rotate(35deg) brightness(.62) saturate(.9)'
-      : 'none',
-)
 
 // 桌面工具沿用 store.order 中的顺序，默认与原型一致展示 8 个已发布工具。
 const tools = computed(() =>
@@ -278,9 +273,10 @@ function openSettingsFromMenu() {
   menu.value = null
   settingsOpen.value = true
 }
-function setWall(wall: number) {
-  store.wall = wall
-  ui.toast('壁纸已切换')
+function openWallpaperLibrary() {
+  menu.value = null
+  settingsOpen.value = false
+  ui.open('wallpaper')
 }
 function toggleOrganize() {
   organizing.value = !organizing.value
@@ -329,8 +325,8 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="desktop" id="desktop" :class="{ organizing }" @contextmenu="openBlankContext">
-    <div class="wallpaper" id="wallpaper" :style="{ filter: wallFilter }">
-      <img src="@/assets/desktop-alpine-lake.jpg" alt="" aria-hidden="true" />
+    <div class="wallpaper" id="wallpaper" :style="{ backgroundColor: wallpaper.view.color }" aria-hidden="true">
+      <img v-if="wallpaper.view.src" :src="wallpaper.view.src" :style="{ filter: wallpaper.view.filter }" alt="" />
     </div>
 
     <div class="desktop-top">
@@ -532,36 +528,9 @@ onBeforeUnmount(() => {
     <div class="settings-panel" id="settingsPanel" :class="{ show: settingsOpen }">
       <h3>桌面偏好</h3>
       <div class="setting-row"><span>桌面图标</span><span>大号 · 网格</span></div>
-      <div class="setting-row"><span>壁纸主题</span></div>
-      <div class="wallpaper-options">
-        <button
-          type="button"
-          class="wallpaper-choice"
-          :class="{ active: store.wall === 0 }"
-          data-wall="sunset"
-          title="暮色山湖"
-          aria-label="暮色山湖"
-          @click="setWall(0)"
-        />
-        <button
-          type="button"
-          class="wallpaper-choice"
-          :class="{ active: store.wall === 1 }"
-          data-wall="dawn"
-          title="清晨薄雾"
-          aria-label="清晨薄雾"
-          @click="setWall(1)"
-        />
-        <button
-          type="button"
-          class="wallpaper-choice"
-          :class="{ active: store.wall === 2 }"
-          data-wall="night"
-          title="深蓝夜色"
-          aria-label="深蓝夜色"
-          @click="setWall(2)"
-        />
-      </div>
+      <button type="button" class="panel-secondary-btn" @click="openWallpaperLibrary">
+        <Icon name="pic" :size="15" /> 壁纸库
+      </button>
       <p class="settings-hint">
         单击打开应用，双击编辑图标；右键图标有更多操作。整理模式下可拖动图标与点右上角角标移除。
       </p>
@@ -582,6 +551,7 @@ onBeforeUnmount(() => {
       <template v-if="menu?.blank">
         <button type="button" @click="openAddIcon"><Icon name="plus" :size="14" /> 新增应用</button>
         <button type="button" @click="toggleOrganizeFromMenu"><Icon name="grid" :size="14" /> {{ organizing ? '完成整理' : '整理桌面' }}</button>
+        <button type="button" @click="openWallpaperLibrary"><Icon name="pic" :size="14" /> 壁纸库</button>
         <button type="button" @click="openSettingsFromMenu"><Icon name="gear" :size="14" /> 桌面设置</button>
       </template>
       <template v-else-if="menu?.tagId">

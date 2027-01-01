@@ -140,7 +140,7 @@ test('拖动图标重排顺序并在刷新后保持', async ({ page }) => {
   await expect(page.locator('#desktopGrid .desk-icon .icon-label')).toHaveText(reordered)
 })
 
-test('右键菜单、整理桌面与壁纸主题按原型工作', async ({ page }) => {
+test('右键菜单与整理桌面按原型工作', async ({ page }) => {
   await page.goto('/')
   const icon = page.getByRole('button', { name: '星夜漫游', exact: true })
   await icon.click({ button: 'right' })
@@ -156,15 +156,6 @@ test('右键菜单、整理桌面与壁纸主题按原型工作', async ({ page 
   await menu.getByRole('button', { name: '编辑图标' }).click()
   await expect(page.getByRole('dialog', { name: '自定义图标' })).toBeVisible()
   await page.getByRole('button', { name: '关闭' }).click()
-
-  await page.getByRole('button', { name: '桌面设置' }).click()
-  const settings = page.locator('#settingsPanel')
-  await expect(settings).toBeVisible()
-  await expect(settings.getByRole('button', { name: '暮色山湖' })).toHaveClass(/active/)
-  await settings.getByRole('button', { name: '清晨薄雾' }).click()
-  await expect(page.locator('#wallpaper')).toHaveCSS('filter', /hue-rotate\(24deg\)/)
-  await page.reload()
-  await expect(page.locator('#wallpaper')).toHaveCSS('filter', /hue-rotate\(24deg\)/)
 
   await page.locator('#organizeBtn').click()
   await expect(page.locator('#organizeBtn')).toHaveText('完成整理')

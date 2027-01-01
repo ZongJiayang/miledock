@@ -8,6 +8,7 @@ import AppWorkspace from './AppWorkspace.vue'
 import { ApiError } from '@/api/auth'
 import { useUi } from '@/stores/ui'
 import { useWorkspace } from '@/stores/workspace'
+import { useWallpaper } from '@/stores/wallpaper'
 import { useMenu } from '@/stores/menu'
 import { isMenuRouteActive, type MenuItem } from '@/api/menu'
 import { appCenterApi, readAppAppearance, type AppAppearance, type CenterApp } from '@/api/appCenter'
@@ -25,6 +26,7 @@ const route = useRoute()
 const router = useRouter()
 const ui = useUi()
 const store = useWorkspace()
+const wallpaper = useWallpaper()
 
 const apps = ref<CenterApp[]>([])
 const loadingApps = ref(false)
@@ -33,15 +35,6 @@ const creatingApp = ref(false)
 const createError = ref('')
 let listRequest = 0
 let accountScope = 0
-
-// 应用中心沿用个人桌面的壁纸与壁纸色调，从桌面切入时保持同一视觉底色。
-const wallFilter = computed(() =>
-  store.wall === 1
-    ? 'hue-rotate(24deg) saturate(.78) brightness(1.08)'
-    : store.wall === 2
-      ? 'hue-rotate(35deg) brightness(.62) saturate(.9)'
-      : 'none',
-)
 
 // 毛玻璃主题独立于全局界面主题，默认暗色以避免从深色桌面进入时闪白。
 type GlassTheme = 'dark' | 'light'
@@ -300,8 +293,8 @@ function switchSettingsTab(tab: string) {
       @reload="loadApps"
       @toggle-theme="toggleGlassTheme"
     />
-    <div class="glass-wallpaper" aria-hidden="true">
-      <img src="@/assets/desktop-alpine-lake.jpg" alt="" :style="{ filter: wallFilter }" />
+    <div class="glass-wallpaper" aria-hidden="true" :style="{ backgroundColor: wallpaper.view.color }">
+      <img v-if="wallpaper.view.src" :src="wallpaper.view.src" :style="{ filter: wallpaper.view.filter }" alt="" />
     </div>
     <div class="glass-scrim" aria-hidden="true"></div>
     <div v-if="!workspaceCode" class="center-shell">

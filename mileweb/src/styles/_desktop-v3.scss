@@ -6,7 +6,6 @@
   --desk-highlight: rgb(255 255 255 / 13%);
   --desk-text-soft: #dbe3df;
   --desk-shadow: 0 12px 36px rgb(0 0 0 / 22%);
-  --desk-wallpaper: url('../assets/desktop-alpine-lake.jpg');
 
   position: fixed;
   inset: 0;
@@ -20,7 +19,6 @@
   position: absolute;
   inset: 0;
   background: #334649;
-  transition: filter 0.4s;
 }
 
 .desktop .wallpaper img {
@@ -654,30 +652,6 @@
   font-size: 12px;
 }
 
-.desktop .wallpaper-options {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 7px;
-}
-.desktop .wallpaper-choice {
-  min-width: 0;
-  height: 40px;
-  padding: 0;
-  border: 1px solid var(--desk-border);
-  border-radius: 7px;
-  background: var(--desk-wallpaper) center / cover;
-}
-
-.desktop .wallpaper-choice[data-wall='dawn'] {
-  filter: hue-rotate(24deg) saturate(0.78) brightness(1.08);
-}
-.desktop .wallpaper-choice[data-wall='night'] {
-  filter: hue-rotate(35deg) brightness(0.62) saturate(0.9);
-}
-.desktop .wallpaper-choice.active {
-  outline: 2px solid #e3f9ed;
-  outline-offset: 1px;
-}
 .desktop .category-chips {
   display: grid;
   gap: 5px;

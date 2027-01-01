@@ -1,0 +1,448 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
+import AppDialog from '@/components/AppDialog.vue'
+import Icon from '@/components/Icon.vue'
+import { useUi } from '@/stores/ui'
+import {
+  loadWallpaperImage, presets, useWallpaper, type WallpaperChoice,
+} from '@/stores/wallpaper'
+import { prepareWallpaper } from './wallpaperUpload'
+
+const wallpaper = useWallpaper()
+const ui = useUi()
+const categories = [
+  { id: 'preset', name: '内置壁纸', icon: 'pic' },
+  { id: 'color', name: '纯色', icon: 'layers' },
+  { id: 'local', name: '本地上传', icon: 'share' },
+] as const
+const colors = [
+  { name: '墨青', value: '#163b3c' },
+  { name: '深海蓝', value: '#213c61' },
+  { name: '暮紫', value: '#4a355f' },
+  { name: '苔绿', value: '#425345' },
+  { name: '暖棕', value: '#6a473c' },
+  { name: '石墨灰', value: '#343941' },
+]
+const category = ref<(typeof categories)[number]['id']>(
+  wallpaper.ready ? wallpaper.choice.kind : 'preset',
+)
+const draft = shallowRef<{ choice: WallpaperChoice; name: string; src?: string; color?: string }>()
+const selected = computed(() => draft.value?.choice ?? wallpaper.choice)
+const preview = computed(() => draft.value ?? wallpaper.view)
+const previewFilter = computed(() => draft.value ? undefined : wallpaper.view.filter)
+const loading = ref(false)
+const applying = ref(false)
+const error = ref('')
+let request = 0
+
+const canApply = computed(() => {
+  if (!draft.value || loading.value || applying.value || !wallpaper.ready) return false
+  const current = wallpaper.choice
+  const next = draft.value.choice
+  if (next.kind === 'preset' && current.kind === 'preset') return next.id !== current.id
+  if (next.kind === 'color' && current.kind === 'color') return next.color !== current.color
+  return true
+})
+
+function clearDraft() {
+  const old = draft.value
+  if (old?.choice.kind === 'local' && old.src) URL.revokeObjectURL(old.src)
+  draft.value = undefined
+}
+
+onBeforeUnmount(() => {
+  request++
+  clearDraft()
+})
+
+// 只接收最后一次预览请求的结果，慢图或关闭弹窗都不会覆盖后来选择。
+async function pickPreset(preset: (typeof presets)[number]) {
+  const ticket = ++request
+  loading.value = true
+  error.value = ''
+  try {
+    await loadWallpaperImage(preset.src)
+    if (ticket !== request) return
+    clearDraft()
+    draft.value = { choice: { kind: 'preset', id: preset.id }, name: preset.name, src: preset.src }
+  } catch {
+    if (ticket === request) error.value = '高清壁纸加载失败，请重新选择。'
+  } finally {
+    if (ticket === request) loading.value = false
+  }
+}
+
+function pickColor(color: string, name: string) {
+  request++
+  loading.value = false
+  error.value = ''
+  clearDraft()
+  draft.value = { choice: { kind: 'color', color }, name, color }
+}
+
+async function pickFile(event: Event) {
+  const input = event.currentTarget as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  const ticket = ++request
+  loading.value = true
+  error.value = ''
+  try {
+    const image = await prepareWallpaper(file)
+    if (ticket !== request) return
+    clearDraft()
+    draft.value = {
+      choice: { kind: 'local', name: file.name, image },
+      name: file.name,
+      src: URL.createObjectURL(image),
+    }
+  } catch (cause) {
+    if (ticket === request) {
+      error.value = cause instanceof Error && cause.name === 'Error'
+        ? cause.message
+        : '无法读取这张图片，请选择其他文件。'
+    }
+  } finally {
+    if (ticket === request) loading.value = false
+  }
+}
+
+function previewDefault() {
+  category.value = 'preset'
+  void pickPreset(presets[0])
+}
+
+async function apply() {
+  if (!canApply.value || !draft.value) return
+  applying.value = true
+  error.value = ''
+  try {
+    await wallpaper.apply(draft.value.choice)
+    ui.close()
+    ui.toast('壁纸已应用')
+  } catch {
+    error.value = '壁纸保存失败，请检查浏览器存储空间后重试。'
+  } finally {
+    applying.value = false
+  }
+}
+</script>
+
+<template>
+  <AppDialog title="壁纸库" wide :busy="applying" class="wallpaper-library">
+    <div class="library-layout">
+      <nav class="library-categories" aria-label="壁纸分类">
+        <button
+          v-for="item in categories"
+          :key="item.id"
+          type="button"
+          :aria-pressed="category === item.id"
+          :disabled="applying"
+          @click="category = item.id"
+        >
+          <Icon :name="item.icon" :size="16" /> {{ item.name }}
+        </button>
+      </nav>
+      <div class="library-content">
+        <div class="library-preview" :style="{ backgroundColor: preview.color }" aria-label="壁纸预览" role="img">
+          <img v-if="preview.src" :src="preview.src" :style="{ filter: previewFilter }" alt="" />
+        </div>
+        <div class="preview-caption">
+          <strong>{{ preview.name }}</strong>
+          <span v-if="loading" role="status">正在准备预览…</span>
+          <span v-else>{{ draft ? '预览' : '当前壁纸' }}</span>
+        </div>
+        <p v-if="error" class="library-error" role="alert">{{ error }}</p>
+
+        <div v-if="category === 'preset'" class="library-grid">
+          <button
+            v-for="preset in presets"
+            :key="preset.id"
+            type="button"
+            class="library-tile"
+            :aria-pressed="selected.kind === 'preset' && selected.id === preset.id"
+            :disabled="applying"
+            @click="pickPreset(preset)"
+          >
+            <img :src="preset.thumbnail" alt="" loading="lazy" />
+            <span>{{ preset.name }}</span>
+          </button>
+        </div>
+        <div v-else-if="category === 'color'" class="library-grid">
+          <button
+            v-for="color in colors"
+            :key="color.value"
+            type="button"
+            class="library-tile"
+            :aria-pressed="selected.kind === 'color' && selected.color === color.value"
+            :disabled="applying"
+            @click="pickColor(color.value, color.name)"
+          >
+            <span class="swatch" :style="{ backgroundColor: color.value }" />
+            <span>{{ color.name }}</span>
+          </button>
+          <label class="custom-color">
+            <input
+              type="color"
+              :value="selected.kind === 'color' ? selected.color : colors[0].value"
+              :disabled="applying"
+              @input="pickColor(($event.target as HTMLInputElement).value, '自定义颜色')"
+            />
+            自定义颜色
+          </label>
+        </div>
+        <div v-else class="library-upload">
+          <label class="upload-button">
+            <Icon name="share" :size="17" /> 选择图片
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/avif"
+              :disabled="applying"
+              @change="pickFile"
+            />
+          </label>
+          <small>支持 JPG、PNG、WebP 和 AVIF，最大 20 MiB。图片保存在当前浏览器。</small>
+        </div>
+      </div>
+    </div>
+    <footer class="library-footer">
+      <button type="button" class="reset-button" :disabled="applying" @click="previewDefault">恢复默认</button>
+      <button type="button" class="apply-button" :disabled="!canApply" @click="apply">
+        {{ applying ? '正在应用…' : '应用壁纸' }}
+      </button>
+    </footer>
+  </AppDialog>
+</template>
+
+<style scoped lang="scss">
+.wallpaper-library {
+  width: min(820px, calc(100% - 24px));
+  --wall-accent: var(--accent);
+}
+
+.library-layout {
+  display: grid;
+  grid-template-columns: 142px minmax(0, 1fr);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.library-categories {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  padding: 12px;
+  border-inline-end: 1px solid var(--line);
+
+  button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 10px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    color: var(--ink2);
+    text-align: start;
+    white-space: nowrap;
+  }
+
+  button:hover,
+  button[aria-pressed='true'] {
+    background: var(--surface2);
+    color: var(--ink);
+  }
+
+  button[aria-pressed='true'] {
+    border-color: var(--line);
+  }
+}
+
+.library-content {
+  min-width: 0;
+  padding: 14px;
+}
+
+// 预览保持桌面常用比例，并复用同类暗化效果来呈现背景的实际亮度。
+.library-preview {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 16 / 7;
+  border-radius: 10px;
+  background: #253638;
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 47%;
+  }
+
+  &::after {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgb(8 15 17 / 40%), transparent 45%, rgb(7 16 18 / 30%));
+    content: '';
+  }
+}
+
+.preview-caption {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin: 8px 0 12px;
+  font-size: 13px;
+
+  strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  span {
+    flex: none;
+    color: var(--ink2);
+    font-size: 12px;
+  }
+}
+
+.library-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.library-tile {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  padding: 4px 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--ink);
+  font-size: 12px;
+
+  &:hover,
+  &[aria-pressed='true'] {
+    background: var(--surface2);
+  }
+
+  &[aria-pressed='true'] {
+    border-color: var(--wall-accent);
+    box-shadow: inset 0 0 0 1px var(--wall-accent);
+    font-weight: 700;
+  }
+
+  img,
+  .swatch {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    border-radius: 5px;
+  }
+
+  .swatch {
+    aspect-ratio: 3 / 1;
+  }
+}
+
+.custom-color,
+.library-upload {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  color: var(--ink2);
+  font-size: 12px;
+}
+
+.custom-color {
+  grid-column: 1 / -1;
+
+  input {
+    width: 38px;
+    height: 30px;
+    cursor: pointer;
+  }
+}
+
+.upload-button,
+.reset-button,
+.apply-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface2);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.upload-button {
+  position: relative;
+  cursor: pointer;
+
+  &:focus-within {
+    outline: 2px solid var(--wall-accent);
+    outline-offset: 2px;
+  }
+
+  input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    opacity: 0;
+    cursor: pointer;
+  }
+}
+
+.library-error {
+  margin: 0 0 10px;
+  color: var(--danger);
+  font-size: 13px;
+}
+
+.library-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.apply-button:not(:disabled) {
+  border-color: transparent;
+  background: var(--wall-accent);
+  color: #fff;
+}
+
+@media (max-width: 620px) {
+  .library-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .library-categories {
+    display: flex;
+    flex-wrap: wrap;
+    padding: 6px;
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .library-content {
+    padding: 10px;
+  }
+}
+
+@media (max-width: 370px) {
+  .library-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+</style>
