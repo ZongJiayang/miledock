@@ -48,9 +48,6 @@ sa-token:
   is-log: false
   is-print: false
 miledock:
-  app-function:
-    runtime-url: ${MILEDOCK_FUNCTION_RUNTIME_URL:}
-    runtime-token: ${MILEDOCK_FUNCTION_RUNTIME_TOKEN:}
   permit: /clientApi/auth/login,/clientApi/auth/login/challenge,/clientApi/auth/register,/clientApi/auth/refresh,/openApi/auth/verify-token
   origins: ${CORS_ORIGINS:}
   auth:
