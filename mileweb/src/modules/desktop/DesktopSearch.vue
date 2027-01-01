@@ -41,6 +41,11 @@ function leave(event: FocusEvent) {
   if (!root.value?.contains(event.relatedTarget as Node | null)) focused.value = false
 }
 
+function clearQuery() {
+  query.value = ''
+  void nextTick(() => input.value?.focus())
+}
+
 function close() {
   focused.value = false
   if (root.value?.contains(document.activeElement)) (document.activeElement as HTMLElement).blur()
@@ -95,7 +100,16 @@ function keydown(event: KeyboardEvent) {
       @focus="focused = true"
       :aria-controls="visible ? 'suggest' : undefined"
     />
-    <kbd class="shortcut">Ctrl K</kbd>
+    <button
+      v-if="query"
+      type="button"
+      class="clear"
+      aria-label="清除搜索"
+      @click="clearQuery"
+    >
+      <Icon name="x" :size="13" />
+    </button>
+    <kbd v-else class="shortcut">Ctrl K</kbd>
     <div v-if="visible" id="suggest" ref="suggestion" class="show" @mousedown.prevent>
       <template v-for="group in groups" :key="group.title">
         <h6 v-if="group.tools.length">{{ group.title }}</h6>

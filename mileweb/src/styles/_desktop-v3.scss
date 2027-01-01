@@ -1018,3 +1018,64 @@ body.desk .workReveal9 {
 .search-wrap .clear {
   display: none;
 }
+
+// 我的空间：Dock 新增入口、空状态与设置面板次级操作
+.desktop .desk-empty {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 28px;
+  padding: 14px 20px;
+  border: 1px solid var(--desk-border);
+  border-radius: 12px;
+  background: var(--desk-glass);
+  backdrop-filter: blur(16px);
+  color: var(--desk-text-soft);
+  font-size: 13px;
+}
+.desktop .desk-empty button {
+  padding: 6px 14px;
+  border: 1px solid rgb(255 255 255 / 50%);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 14%);
+  color: #fff;
+  font-size: 12px;
+}
+.desktop .dock-add { color: #a5e8c8; }
+.desktop .organize { display: inline-flex; align-items: center; gap: 6px; }
+.desktop .context-menu button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.desktop .settings-hint {
+  margin: 10px 0 12px;
+  color: var(--desk-text-soft);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.desktop .panel-secondary-btn {
+  justify-content: center;
+  width: 100%;
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid var(--desk-border);
+  border-radius: 9px;
+  background: rgb(255 255 255 / 6%);
+  color: var(--desk-text-soft);
+  font-size: 12px;
+}
+.desktop .panel-secondary-btn:hover { background: var(--desk-highlight); color: #fff; }
+.desktop .search-wrap .clear {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--desk-border);
+  border-radius: 50%;
+  background: rgb(255 255 255 / 10%);
+  color: #fff;
+}
+.desktop .search-wrap .clear:hover { background: rgb(255 255 255 / 22%); }

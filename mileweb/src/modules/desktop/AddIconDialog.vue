@@ -6,33 +6,73 @@ import { useUi } from '@/stores/ui'
 import { useWorkspace } from '@/stores/workspace'
 import DesktopBookmarks from './DesktopBookmarks.vue'
 
-// 桌面图标按来源分为自建应用、标签类应用与应用库新增应用；标签类复用「自定义图标」面板交互。
-type Tab = 'self' | 'tag' | 'library'
-const tabs: { id: Tab; label: string; icon: string }[] = [
-  { id: 'self', label: '我的自建应用', icon: 'sparkles' },
-  { id: 'tag', label: '标签类应用', icon: 'edit' },
-  { id: 'library', label: '应用库新增的应用', icon: 'layers' },
+// 个人空间弹窗固定高度：顶部组件库 / 应用库 / 自定义书签页签，切页只滚动内容区，不改变框高。
+type Tab = 'widgets' | 'apps' | 'bookmarks'
+type AppScope = 'mine' | 'all'
+const tabs: { id: Tab; label: string; icon: string; en: string }[] = [
+  { id: 'widgets', label: '组件库', icon: 'grid', en: 'Widgets' },
+  { id: 'apps', label: '应用库', icon: 'layers', en: 'Apps' },
+  { id: 'bookmarks', label: '自定义书签', icon: 'compass', en: '' },
 ]
 const store = useWorkspace()
 const ui = useUi()
 const router = useRouter()
 const dialog = ref<HTMLDialogElement>()
 const panel = ref<HTMLDivElement>()
-const tab = ref<Tab>('tag')
+const tab = ref<Tab>('bookmarks')
+const appScope = ref<AppScope>('mine')
+type WidgetScope = 'all' | 'added' | 'todo'
+// 组件库 / 应用库共用搜索与分类筛选，切页签时重置，避免旧筛选带到另一库。
+const catalogQuery = ref('')
+const catalogCat = ref(-1)
+const widgetScope = ref<WidgetScope>('all')
+const tileColors = ['#3b82c4', '#e0664f', '#7a6fd0', '#3d9b78', '#d9943a', '#c2517d']
 const editingToolId = ref(-1)
 
-const selfApps = computed(() => store.apps.filter((a) => a.mine && !a.deleted))
-const libraryApps = computed(() => store.apps.filter((a) => !a.mine && !a.deleted))
+// 组件库收录内置工具组件；应用库在「我的应用 / 全部应用」之间切换查看范围。
+const widgetApps = computed(() => store.apps.filter((a) => !a.deleted && a.type === 'builtin'))
+const myApps = computed(() => store.apps.filter((a) => a.mine && !a.deleted))
+const allApps = computed(() => store.apps.filter((a) => !a.deleted))
+const visibleApps = computed(() => (appScope.value === 'mine' ? myApps.value : allApps.value))
+function matchesCatalog(app: (typeof store.apps)[number]) {
+  const key = catalogQuery.value.trim().toLowerCase()
+  const hit = !key || [app.name, app.desc, store.cats[app.cat]].join(' ').toLowerCase().includes(key)
+  return hit && (catalogCat.value < 0 || app.cat === catalogCat.value)
+}
+const filteredWidgets = computed(() =>
+  widgetApps.value.filter(
+    (a) => matchesCatalog(a) && (widgetScope.value === 'all' || (widgetScope.value === 'added') === a.owned),
+  ),
+)
+const filteredApps = computed(() => visibleApps.value.filter(matchesCatalog))
+function catCount(list: (typeof store.apps)[number][], cat: number) {
+  return list.filter((a) => a.cat === cat).length
+}
+const widgetCats = computed(() => store.cats.map((name, i) => ({ name, i })).filter((c) => catCount(widgetApps.value, c.i) > 0))
+const appCats = computed(() => store.cats.map((name, i) => ({ name, i })).filter((c) => catCount(visibleApps.value, c.i) > 0))
+function tileColor(app: (typeof store.apps)[number]) {
+  return tileColors[Math.abs(app.cat) % tileColors.length]
+}
 function gotoCatalog() {
   ui.close()
-  void router.push(tab.value === 'self' ? '/appcenter' : '/games')
+  void router.push('/appcenter')
 }
-
+function switchTab(next: Tab) {
+  tab.value = next
+  catalogQuery.value = ''
+  catalogCat.value = -1
+  panel.value?.scrollTo({ top: 0 })
+}
 onMounted(() => {
   const tool = ui.editToolId >= 0 ? store.apps[ui.editToolId] : undefined
   if (tool && !tool.deleted) {
     editingToolId.value = tool.id
-    tab.value = tool.mine ? 'self' : 'library'
+    if (tool.type === 'builtin') {
+      tab.value = 'widgets'
+    } else {
+      tab.value = 'apps'
+      appScope.value = tool.mine ? 'mine' : 'all'
+    }
   }
   dialog.value?.showModal()
   if (editingToolId.value >= 0) {
@@ -45,82 +85,165 @@ onBeforeUnmount(() => dialog.value?.close())
 <template>
   <dialog
     ref="dialog"
-    class="custom-icon-dialog"
+    class="custom-icon-dialog add-icon-single-body"
     aria-label="自定义图标"
     @cancel.prevent="ui.close"
     @click.self="ui.close"
   >
-    <header class="icon-dialog-head">
-      <div>
-        <h2>
-          {{ ui.tagId ? '编辑标签类应用' : editingToolId >= 0 ? '编辑应用图标' : '自定义图标' }}
-        </h2>
-        <p>按来源管理个人空间图标，或创建自己的网址标签</p>
-      </div>
-      <div class="head-right">
-        <span class="lights" aria-hidden="true"><i class="green"></i><i class="red"></i></span>
-        <button type="button" class="icon-close" aria-label="关闭" @click="ui.close">
-          <Icon name="x" :size="16" />
-        </button>
-      </div>
-    </header>
-
     <div class="icon-dialog-body">
-      <nav class="icon-cats" aria-label="图标分类">
+      <div class="dialog-top">
+        <nav class="icon-cats" aria-label="图标分类">
         <button
           v-for="item in tabs"
           :key="item.id"
           type="button"
           :class="{ active: tab === item.id }"
           :aria-pressed="tab === item.id"
-          @click="tab = item.id"
+          @click="switchTab(item.id)"
         >
           <Icon :name="item.icon" :size="16" />
-          <span>{{ item.label }}</span>
+          <span>{{ item.label }}<small v-if="item.en"> ({{ item.en }})</small></span>
         </button>
-        <div class="cat-foot">提交网址</div>
-      </nav>
+        </nav>
+        <button type="button" class="icon-close" aria-label="关闭" @click="ui.close">
+          <Icon name="x" :size="15" />
+        </button>
+      </div>
 
-      <div ref="panel" class="icon-panel" :class="{ 'bookmark-panel': tab === 'tag' }">
-        <DesktopBookmarks v-show="tab === 'tag'" :active="tab === 'tag'" />
+      <div ref="panel" class="icon-panel" :class="{ 'bookmark-panel': tab === 'bookmarks' }">
+        <DesktopBookmarks v-show="tab === 'bookmarks'" :active="tab === 'bookmarks'" />
 
-        <template v-if="tab !== 'tag'">
-          <section class="icon-card app-list-card">
-            <div class="list-head">
-              <h3>{{ tab === 'self' ? '我的自建应用' : '应用库新增的应用' }}</h3>
-              <p>
-                {{
-                  tab === 'self'
-                    ? '从应用中心创建或归属于我的小应用，可直接固定到个人空间。'
-                    : '从应用库挑选并加入到个人空间的工具。'
-                }}
-              </p>
-            </div>
-            <div class="app-list">
-              <div
-                v-for="app in tab === 'self' ? selfApps : libraryApps"
-                :key="app.id"
-                class="app-row"
-                :class="{ current: editingToolId === app.id }"
-                :data-tool-id="app.id"
-              >
-                <span class="app-badge"><Icon :name="app.icon" :size="18" /></span>
-                <span class="app-info"><b>{{ app.name }}</b><small>{{ app.desc }}</small></span>
+        <!-- 组件库：参考网址导航的玻璃卡片样式，左侧范围导航 + 顶部搜索/分类 + 卡片网格 -->
+        <template v-if="tab === 'widgets'">
+          <div class="catalog-layout">
+            <aside class="catalog-side" aria-label="组件范围">
+              <h3>组件库</h3>
+              <button type="button" :aria-pressed="widgetScope === 'all'" @click="widgetScope = 'all'">
+                <Icon name="grid" :size="15" /> 全部组件 <b>{{ widgetApps.length }}</b>
+              </button>
+              <button type="button" :aria-pressed="widgetScope === 'added'" @click="widgetScope = 'added'">
+                <Icon name="layers" :size="15" /> 已在桌面 <b>{{ widgetApps.filter((a) => a.owned).length }}</b>
+              </button>
+              <button type="button" :aria-pressed="widgetScope === 'todo'" @click="widgetScope = 'todo'">
+                <Icon name="plus" :size="15" /> 未添加 <b>{{ widgetApps.filter((a) => !a.owned).length }}</b>
+              </button>
+              <button type="button" class="catalog-side-foot" @click="gotoCatalog">
+                <Icon name="external" :size="14" /> 前往应用库
+              </button>
+            </aside>
+            <div class="catalog-main">
+              <div class="catalog-tools">
+                <label class="catalog-search">
+                  <Icon name="search" :size="14" />
+                  <input v-model="catalogQuery" type="search" placeholder="输入并搜索" aria-label="搜索组件" />
+                </label>
+                <span class="catalog-count">共 {{ filteredWidgets.length }} 个组件</span>
+              </div>
+              <div class="catalog-chips" role="group" aria-label="组件分类">
+                <button type="button" :aria-pressed="catalogCat < 0" @click="catalogCat = -1">全部</button>
                 <button
+                  v-for="cat in widgetCats"
+                  :key="cat.i"
                   type="button"
-                  class="row-btn"
-                  :class="{ added: app.owned }"
-                  @click="app.owned ? store.removeFromDesk(app.id) : store.addToDesk(app.id)"
+                  :aria-pressed="catalogCat === cat.i"
+                  @click="catalogCat = cat.i"
                 >
-                  {{ app.owned ? '已在桌面' : '加到桌面' }}
+                  {{ cat.name }}
                 </button>
               </div>
+              <p v-if="!filteredWidgets.length" class="app-empty">
+                {{ widgetApps.length ? '没有匹配的组件，换个关键词或分类试试。' : '组件库暂无可用组件。' }}
+              </p>
+              <div v-else class="catalog-grid">
+                <article
+                  v-for="app in filteredWidgets"
+                  :key="app.id"
+                  class="app-row app-card"
+                  :class="{ current: editingToolId === app.id }"
+                  :data-tool-id="app.id"
+                >
+                  <span class="app-badge app-card-icon" :style="{ background: tileColor(app) }">
+                    <Icon :name="app.icon" :size="20" />
+                  </span>
+                  <span class="app-info app-card-info"><b>{{ app.name }}</b><small>{{ app.desc }}</small></span>
+                  <Icon name="external" :size="13" class="card-link-icon" />
+                  <button
+                    type="button"
+                    class="row-btn card-add"
+                    :class="{ added: app.owned }"
+                    :title="app.owned ? '点击移除出桌面' : '添加到桌面'"
+                    @click="app.owned ? store.removeFromDesk(app.id) : store.addToDesk(app.id)"
+                  >
+                    {{ app.owned ? '已在桌面' : '添加' }}
+                  </button>
+                </article>
+              </div>
             </div>
-          </section>
-          <div class="icon-actions">
-            <button type="button" class="continue-btn" @click="gotoCatalog">
-              {{ tab === 'self' ? '前往应用中心创建应用' : '前往应用库浏览更多' }}
-            </button>
+          </div>
+        </template>
+
+        <template v-else-if="tab === 'apps'">
+          <div class="catalog-layout">
+            <aside class="catalog-side" aria-label="应用范围">
+              <h3>应用库</h3>
+              <button type="button" :aria-pressed="appScope === 'mine'" @click="appScope = 'mine'; catalogCat = -1">
+                <Icon name="user" :size="15" /> 我的应用 <b>{{ myApps.length }}</b>
+              </button>
+              <button type="button" :aria-pressed="appScope === 'all'" @click="appScope = 'all'; catalogCat = -1">
+                <Icon name="layers" :size="15" /> 全部应用 <b>{{ allApps.length }}</b>
+              </button>
+              <button type="button" class="catalog-side-foot" @click="gotoCatalog">
+                <Icon name="external" :size="14" /> {{ appScope === 'mine' ? '前往应用中心创建' : '前往应用库浏览' }}
+              </button>
+            </aside>
+            <div class="catalog-main">
+              <div class="catalog-tools">
+                <label class="catalog-search">
+                  <Icon name="search" :size="14" />
+                  <input v-model="catalogQuery" type="search" placeholder="输入并搜索" aria-label="搜索应用" />
+                </label>
+                <span class="catalog-count">共 {{ filteredApps.length }} 个应用</span>
+              </div>
+              <div class="catalog-chips" role="group" aria-label="应用分类">
+                <button type="button" :aria-pressed="catalogCat < 0" @click="catalogCat = -1">全部</button>
+                <button
+                  v-for="cat in appCats"
+                  :key="cat.i"
+                  type="button"
+                  :aria-pressed="catalogCat === cat.i"
+                  @click="catalogCat = cat.i"
+                >
+                  {{ cat.name }}
+                </button>
+              </div>
+              <p v-if="!filteredApps.length" class="app-empty">
+                {{ appScope === 'mine' ? '还没有自建应用，可前往应用中心创建。' : '应用库暂无应用。' }}
+              </p>
+              <div v-else class="catalog-grid">
+                <article
+                  v-for="app in filteredApps"
+                  :key="app.id"
+                  class="app-row app-card"
+                  :class="{ current: editingToolId === app.id }"
+                  :data-tool-id="app.id"
+                >
+                  <span class="app-badge app-card-icon" :style="{ background: tileColor(app) }">
+                    <Icon :name="app.icon" :size="20" />
+                  </span>
+                  <span class="app-info app-card-info"><b>{{ app.name }}</b><small>{{ app.desc }}</small></span>
+                  <Icon name="external" :size="13" class="card-link-icon" />
+                  <button
+                    type="button"
+                    class="row-btn card-add"
+                    :class="{ added: app.owned }"
+                    :title="app.owned ? '点击移除出桌面' : '添加到桌面'"
+                    @click="app.owned ? store.removeFromDesk(app.id) : store.addToDesk(app.id)"
+                  >
+                    {{ app.owned ? '已在桌面' : '添加' }}
+                  </button>
+                </article>
+              </div>
+            </div>
           </div>
         </template>
       </div>
@@ -130,64 +253,39 @@ onBeforeUnmount(() => dialog.value?.close())
 
 <style scoped lang="scss">
 .custom-icon-dialog {
-  width: min(980px, 94vw);
-  max-width: 94vw;
-  max-height: min(680px, 90vh);
+  width: min(880px, 96vw);
+  max-width: 96vw;
+  height: min(600px, 92dvh);
+  max-height: min(600px, 92dvh);
   padding: 0;
   overflow: hidden;
-  border: 1px solid rgb(255 255 255 / 18%);
-  border-radius: 20px;
-  background: rgb(24 32 30 / 86%);
-  color: #f1f5f9;
-  box-shadow: 0 28px 90px rgb(0 0 0 / 45%);
-  backdrop-filter: blur(28px);
-  -webkit-backdrop-filter: blur(28px);
+  border: 1px solid rgb(255 255 255 / 19%);
+  border-radius: 16px;
+  background: rgb(16 26 28 / 88%);
+  color: #fafcfb;
+  font-size: 13px;
+  box-shadow: 0 16px 44px rgb(0 0 0 / 30%);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+.custom-icon-dialog.add-icon-single-body[open] {
+  grid-template-rows: minmax(0, 1fr);
 }
 .custom-icon-dialog::backdrop {
-  background: rgb(8 12 14 / 44%);
-  backdrop-filter: blur(8px);
+  background: rgb(8 12 14 / 36%);
+  backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(8px);
 }
-.icon-dialog-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 22px 24px 12px;
-  h2 {
-    font-size: 19px;
-    font-weight: 650;
-  }
-  p {
-    margin-top: 3px;
-    color: rgb(241 245 249 / 62%);
-    font-size: 12px;
-  }
-}
-.head-right {
+.dialog-top {
   display: flex;
   align-items: center;
-  gap: 12px;
-}
-.lights {
-  display: flex;
-  gap: 7px;
-  i {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    display: block;
-  }
-  .green {
-    background: #4ade80;
-  }
-  .red {
-    background: #f87171;
-  }
+  gap: 8px;
+  padding: 14px 14px 0 20px;
 }
 .icon-close {
-  width: 28px;
-  height: 28px;
+  flex: none;
+  width: 30px;
+  height: 30px;
   padding: 0;
   border-radius: 8px;
   color: rgb(241 245 249 / 70%);
@@ -198,26 +296,33 @@ onBeforeUnmount(() => dialog.value?.close())
 }
 .icon-dialog-body {
   display: grid;
-  grid-template-columns: 190px minmax(0, 1fr);
-  height: min(580px, calc(90vh - 84px));
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+  height: 100%;
 }
 .icon-cats {
   display: flex;
-  flex-direction: column;
+  flex: 1;
+  min-width: 0;
   gap: 4px;
-  padding: 14px 12px;
-  border-top: 1px solid rgb(255 255 255 / 10%);
+  margin: 0;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 8%);
   button {
+    flex: 1;
     position: relative;
-    justify-content: flex-start;
-    gap: 10px;
-    padding: 10px 12px;
-    border-radius: 10px;
+    justify-content: center;
+    gap: 8px;
+    min-height: 34px;
+    padding: 7px 10px;
+    border-radius: 7px;
     color: rgb(241 245 249 / 72%);
     font-size: 13px;
-    text-align: left;
+    text-align: center;
     white-space: normal;
   }
+  small { opacity: .55; font-size: 11px; }
   button:hover {
     background: rgb(255 255 255 / 8%);
     color: #fff;
@@ -227,29 +332,16 @@ onBeforeUnmount(() => dialog.value?.close())
     color: #fff;
     font-weight: 600;
   }
-  button.active::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 20%;
-    bottom: 20%;
-    width: 3px;
-    border-radius: 3px;
-    background: #38bdf8;
-  }
-}
-.cat-foot {
-  margin-top: auto;
-  padding: 8px 12px;
-  color: rgb(241 245 249 / 48%);
-  font-size: 11px;
+  button.active::before { display: none; }
 }
 .icon-panel {
   display: grid;
   align-content: start;
-  gap: 10px;
-  padding: 4px 24px 18px;
-  overflow: auto;
+  gap: 12px;
+  min-height: 0;
+  height: 100%;
+  padding: 14px 20px 16px;
+  overflow-y: auto;
   overscroll-behavior: contain;
   border-top: 1px solid rgb(255 255 255 / 10%);
 }
@@ -263,68 +355,33 @@ onBeforeUnmount(() => dialog.value?.close())
 .icon-card {
   display: grid;
   gap: 8px;
-  padding: 13px 18px;
+  padding: 14px 16px;
   border: 1px solid rgb(255 255 255 / 12%);
-  border-radius: 15px;
+  border-radius: 12px;
   background: rgb(255 255 255 / 7%);
 }
 .custom-icon-dialog :focus-visible {
   outline: 2px solid #38bdf8;
   outline-offset: 1px;
 }
-.icon-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-.save-btn,
-.continue-btn,
-.cancel-edit {
-  height: 38px;
-  padding: 0 20px;
-  border-radius: 9px;
-  font-size: 13px;
-  font-weight: 600;
-}
-.save-btn {
-  background: #0a84ff;
-  color: #fff;
-}
-.save-btn:hover {
-  background: #2c9aff;
-}
-.continue-btn {
-  background: rgb(24 42 68 / 92%);
-  color: #9dd4ff;
-  border: 1px solid rgb(56 189 248 / 30%);
-}
-.continue-btn:hover {
-  background: rgb(32 56 90 / 92%);
-}
-.cancel-edit {
-  background: rgb(255 255 255 / 10%);
-  color: rgb(241 245 249 / 80%);
-}
-.list-head h3 {
-  font-size: 15px;
-}
-.list-head p {
-  margin-top: 3px;
-  color: rgb(241 245 249 / 60%);
+.app-empty {
+  padding: 18px 12px;
+  border: 1px dashed rgb(255 255 255 / 18%);
+  border-radius: 12px;
+  color: rgb(241 245 249 / 62%);
   font-size: 12px;
+  text-align: center;
 }
 .app-list {
   display: grid;
-  gap: 8px;
-  max-height: 340px;
-  overflow: auto;
+  gap: 7px;
   scrollbar-width: thin;
 }
 .app-row {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 9px 10px;
+  padding: 8px 12px;
   border: 1px solid rgb(255 255 255 / 10%);
   border-radius: 10px;
   background: rgb(12 18 20 / 30%);
@@ -336,8 +393,8 @@ onBeforeUnmount(() => dialog.value?.close())
 .app-badge {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   flex: none;
   border-radius: 9px;
   background: rgb(255 255 255 / 12%);
@@ -362,7 +419,8 @@ onBeforeUnmount(() => dialog.value?.close())
 }
 .row-btn {
   flex: none;
-  padding: 6px 11px;
+  min-height: 30px;
+  padding: 5px 12px;
   border-radius: 8px;
   background: #0a84ff;
   color: #fff;
@@ -372,23 +430,180 @@ onBeforeUnmount(() => dialog.value?.close())
   background: rgb(255 255 255 / 12%);
   color: rgb(241 245 249 / 72%);
 }
+
+.catalog-layout {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+  min-width: 0;
+}
+.catalog-side {
+  position: sticky;
+  top: 0;
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  min-width: 0;
+  h3 { margin: 2px 8px 8px; font-size: 13px; font-weight: 650; }
+  button {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 32px;
+    padding: 6px 9px;
+    border-radius: 8px;
+    color: rgb(219 227 223 / 82%);
+    font-size: 12px;
+    text-align: left;
+  }
+  button:hover { background: rgb(255 255 255 / 8%); color: #fff; }
+  button[aria-pressed='true'] {
+    background: rgb(56 189 248 / 18%);
+    color: #fff;
+    box-shadow: inset 2px 0 0 #38bdf8;
+    font-weight: 600;
+  }
+  b { margin-inline-start: auto; opacity: .65; font-size: 11px; font-weight: 500; }
+  .catalog-side-foot { margin-top: 14px; color: rgb(219 227 223 / 60%); font-size: 11px; }
+}
+.catalog-main { display: grid; gap: 10px; align-content: start; min-width: 0; }
+.catalog-tools { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.catalog-search {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 11px;
+  border: 1px solid rgb(255 255 255 / 16%);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 8%);
+  color: rgb(219 227 223 / 65%);
+  input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #fafcfb;
+    font-size: 12px;
+  }
+  input::placeholder { color: rgb(219 227 223 / 45%); }
+  &:focus-within { border-color: rgb(56 189 248 / 65%); }
+}
+.catalog-count { flex: none; color: rgb(219 227 223 / 55%); font-size: 11px; white-space: nowrap; }
+.catalog-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  button {
+    min-height: 26px;
+    padding: 4px 11px;
+    border: 1px solid rgb(255 255 255 / 14%);
+    border-radius: 999px;
+    background: rgb(255 255 255 / 7%);
+    color: rgb(219 227 223 / 78%);
+    font-size: 11px;
+  }
+  button:hover { background: rgb(255 255 255 / 13%); color: #fff; }
+  button[aria-pressed='true'] { border-color: rgb(56 189 248 / 55%); background: rgb(56 189 248 / 20%); color: #fff; font-weight: 600; }
+}
+.catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.app-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: start;
+  min-width: 0;
+  min-height: 92px;
+  padding: 12px;
+  border: 1px solid rgb(255 255 255 / 14%);
+  border-radius: 12px;
+  background: rgb(255 255 255 / 7%);
+}
+.app-card:hover { background: rgb(255 255 255 / 11%); }
+.app-card.current { border-color: rgb(56 189 248 / 65%); background: rgb(56 189 248 / 13%); }
+.app-card-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  color: #fff;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 22%);
+}
+.app-card-info {
+  padding-right: 16px;
+  small {
+    display: -webkit-box;
+    overflow: hidden;
+    line-height: 1.45;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+}
+.card-link-icon {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  color: rgb(219 227 223 / 45%);
+}
+.card-add {
+  grid-column: 2;
+  justify-self: end;
+  align-self: end;
+  margin-top: 8px;
+  min-height: 26px;
+  padding: 4px 13px;
+  border-radius: 999px;
+  font-size: 11px;
+}
+
+@media (max-width: 900px) {
+  .bookmark-layout { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 700px) {
+  .catalog-layout { grid-template-columns: minmax(0, 1fr); }
+  .catalog-side {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    h3 { margin: 0 6px 0 0; }
+    button[aria-pressed='true'] { box-shadow: none; }
+    .catalog-side-foot { margin: 0 0 0 auto; }
+  }
+  .catalog-grid { grid-template-columns: minmax(0, 1fr); }
   .custom-icon-dialog {
     width: 96vw;
-    max-height: 94vh;
+    height: min(600px, 94dvh);
+    max-height: 94dvh;
   }
   .icon-dialog-body {
     grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
     height: auto;
-    max-height: calc(94vh - 84px);
-    overflow: auto;
+    min-height: 0;
+    overflow: hidden;
   }
+  .dialog-top { padding: 10px 10px 0 14px; }
   .icon-cats {
     flex-direction: row;
     flex-wrap: wrap;
+    margin: 0;
     border-top: 0;
-    border-bottom: 1px solid rgb(255 255 255 / 10%);
   }
+  .dialog-foot { padding: 14px; }
+  .foot-actions { width: 100%; }
+  .foot-actions :is(.save-btn, .continue-btn, .cancel-edit) { flex: 1; }
   .icon-cats button.active::before {
     top: auto;
     bottom: 0;

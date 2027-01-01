@@ -46,7 +46,7 @@ test('按原型展示壁纸、顶部信息、三类共 20 个图标与 Dock，�
   }
 })
 
-test('宽屏应用区排列紧凑，标签类图标支持编辑与分类筛选', async ({ page }) => {
+test('宽屏应用区排列紧凑，标签类图标支持编辑', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
   const grid = page.locator('#desktopGrid')
@@ -69,18 +69,13 @@ test('宽屏应用区排列紧凑，标签类图标支持编辑与分类筛选',
   await expect(page.locator('#tagName')).toHaveValue('GitHub')
   await page.getByRole('button', { name: '关闭' }).click()
 
-  await page.getByRole('button', { name: '桌面设置' }).click()
-  const settings = page.locator('#settingsPanel')
-  await settings.getByRole('button', { name: /标签类应用/ }).click()
-  await expect(grid.locator('.desk-icon')).toHaveCount(12)
-  await settings.getByRole('button', { name: /标签类应用/ }).click()
-  await expect(grid.locator('.desk-icon')).toHaveCount(20)
+  await expect(page.locator('.desk-filters')).toHaveCount(0)
 
   await page.setViewportSize({ width: 360, height: 640 })
   await checkViewport(page)
   await expect(grid).toHaveCSS('width', '328px')
   await page.getByRole('searchbox', { name: '搜索应用' }).fill('JSON')
-  await expect(tags).toHaveCount(0)
+  await expect(tags.filter({ hasText: 'GitHub' })).toHaveCSS('opacity', '0.22')
 })
 
 test('按自定义图标面板创建标签类应用并持久化，也可移除', async ({ page }) => {
@@ -132,6 +127,7 @@ test('搜索淡化不匹配图标，Ctrl K 聚焦并回车启动首个匹配', a
 
 test('拖动图标重排顺序并在刷新后保持', async ({ page }) => {
   await page.goto('/')
+  await page.locator('#organizeBtn').click()
   const first = page.getByRole('button', { name: 'JSON 格式化', exact: true })
   const target = page.getByRole('button', { name: '时间戳转换', exact: true })
   await first.dragTo(target)
@@ -153,12 +149,13 @@ test('右键菜单、整理桌面与壁纸主题按原型工作', async ({ page 
   await expect(menu.getByRole('button')).toHaveText([
     '打开',
     '在新标签页打开',
-    '固定到桌面',
-    '整理方式',
+    '编辑图标',
+    '整理桌面',
     '新增应用',
   ])
-  await menu.getByRole('button', { name: '固定到桌面' }).click()
-  await expect(page.getByRole('status')).toContainText('桌面快捷方式已固定')
+  await menu.getByRole('button', { name: '编辑图标' }).click()
+  await expect(page.getByRole('dialog', { name: '自定义图标' })).toBeVisible()
+  await page.getByRole('button', { name: '关闭' }).click()
 
   await page.getByRole('button', { name: '桌面设置' }).click()
   const settings = page.locator('#settingsPanel')
@@ -189,6 +186,36 @@ test('右键菜单、整理桌面与壁纸主题按原型工作', async ({ page 
   await expect(page.locator('#organizeBtn')).toHaveText('整理桌面')
 })
 
+test('自定义图标弹窗固定框高，切库与应用范围只换内容不改框高', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  await page.getByRole('button', { name: '桌面设置' }).click()
+  await page.locator('#settingsPanel').getByRole('button', { name: '新增应用' }).click()
+  const dialog = page.getByRole('dialog', { name: '自定义图标' })
+  await expect(dialog).toBeVisible()
+  const nav = dialog.getByRole('navigation', { name: '图标分类' })
+  await expect(nav.getByRole('button')).toHaveText(['组件库 (Widgets)', '应用库 (Apps)', '自定义书签'])
+  const boxHeight = () => dialog.evaluate((el) => el.clientHeight)
+  const box = await boxHeight()
+  expect(box).toBeGreaterThan(0)
+  await nav.getByRole('button', { name: '组件库' }).click()
+  await expect(dialog.getByRole('heading', { name: '组件库' })).toBeVisible()
+  expect(await boxHeight()).toBeCloseTo(box, 0)
+  await nav.getByRole('button', { name: '应用库' }).click()
+  await expect(dialog.getByRole('button', { name: /我的应用/ })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: /全部应用/ })).toBeVisible()
+  await expect(dialog.locator('.app-row').first()).toContainText('JSON 格式化')
+  await dialog.getByRole('button', { name: /全部应用/ }).click()
+  const count = await dialog.locator('.app-row').count()
+  expect(count).toBeGreaterThan(3)
+  expect(await boxHeight()).toBeCloseTo(box, 0)
+  await nav.getByRole('button', { name: '自定义书签' }).click()
+  await expect(dialog.locator('#tagUrl')).toBeVisible()
+  await dialog.getByRole('button', { name: /管理书签/ }).click()
+  await expect(dialog.getByRole('heading', { name: '已有书签' })).toBeVisible()
+  expect(await boxHeight()).toBeCloseTo(box, 0)
+})
+
 test('单击打开应用，双击进入编辑面板而不启动应用', async ({ page }) => {
   await page.goto('/')
   const icon = page.getByRole('button', { name: 'JSON 格式化', exact: true })
@@ -199,7 +226,7 @@ test('单击打开应用，双击进入编辑面板而不启动应用', async ({
   await page.mouse.move(60, 3)
   await expect(title.getByRole('heading', { name: 'JSON 格式化' })).toBeVisible()
   await expect(title.locator('small')).toContainText('内置工具')
-  await expect(title.getByRole('button', { name: '分享' })).toBeVisible()
+  await expect(title.getByRole('button', { name: '分享' })).toHaveCount(0)
   await page.mouse.move(80, 260)
   await expect(title).toBeHidden()
   await page.keyboard.press('Escape')
@@ -207,7 +234,10 @@ test('单击打开应用，双击进入编辑面板而不启动应用', async ({
 
   await icon.dblclick()
   await expect(page.getByRole('dialog', { name: '自定义图标' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: '编辑应用图标' })).toBeVisible()
+  // 顶部标题区已移除：双击内置组件应直接定位到组件库并高亮当前行
+  await expect(
+    page.getByRole('dialog', { name: '自定义图标' }).getByRole('button', { name: /组件库/ }),
+  ).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('dialog', { name: 'JSON 格式化' })).toHaveCount(0)
   await expect(page.locator('.app-row.current')).toContainText('JSON 格式化')
   await page.getByRole('button', { name: '关闭' }).click()
@@ -334,4 +364,25 @@ test('应用中心登录后创建应用并更新统计', async ({ page }) => {
   await page.getByRole('dialog', { name: '退出登录？' }).getByRole('button', { name: '退出登录', exact: true }).click()
   await expect(page).toHaveURL(/#\/home$/)
   await expect(page.locator('.app-center-page')).toHaveCount(0)
+})
+
+test('我的空间：Dock 新增应用、搜索清除与无结果空状态', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('.dock-btn')).toHaveCount(4)
+  await page.locator('.dock-btn[aria-label="新增应用"]').click()
+  await expect(page.getByRole('dialog', { name: '自定义图标' })).toBeVisible()
+  await page.getByRole('button', { name: '关闭' }).click()
+  const search = page.getByRole('searchbox', { name: '搜索应用' })
+  await search.fill('不存在的图标xyz')
+  await expect(page.locator('.desk-empty')).toContainText('没有找到')
+  await expect(page.getByRole('button', { name: '清除搜索' })).toBeVisible()
+  await page.getByRole('button', { name: '清除搜索' }).click()
+  await expect(search).toHaveValue('')
+  await expect(page.locator('.desk-empty')).toHaveCount(0)
+  // 建议下拉在输入聚焦时打开，会盖住下方筛选条，先按 Esc 收起再点筛选。
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.desk-filters')).toHaveCount(0)
+  await page.locator('.dock-btn[aria-label="新增应用"]').click()
+  await page.getByRole('dialog', { name: '自定义图标' }).getByRole('button', { name: /应用库/ }).click()
+  await expect(page.getByRole('dialog', { name: '自定义图标' }).locator('.app-row').first()).toBeVisible()
 })

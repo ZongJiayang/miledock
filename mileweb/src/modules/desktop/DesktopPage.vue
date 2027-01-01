@@ -26,7 +26,6 @@ const dragged = ref<number | null>(null)
 const dropTarget = ref<number | null>(null)
 const organizing = ref(false)
 const settingsOpen = ref(false)
-const category = ref<'all' | 'self' | 'tag' | 'library'>('all')
 const brokenTags = ref<string[]>([])
 const menu = ref<{
   x: number
@@ -77,26 +76,8 @@ const filtered = computed(() =>
     match: !keyword.value || store.matches(tool, keyword.value),
   })),
 )
-const categories = computed(() => [
-  {
-    id: 'all' as const,
-    label: '全部图标',
-    count: htmlApps.value.length + tools.value.length + store.tags.length,
-  },
-  {
-    id: 'self' as const,
-    label: '我的自建应用',
-    count: htmlApps.value.length + tools.value.filter((t) => t.mine).length,
-  },
-  { id: 'tag' as const, label: '标签类应用', count: store.tags.length },
-  {
-    id: 'library' as const,
-    label: '应用库新增的应用',
-    count: tools.value.filter((t) => !t.mine).length,
-  },
-])
 // 账号网页排在本机工具之前，不参与本机桌面的拖动排序与备份。
-const showHtmlApps = computed(() => category.value === 'all' || category.value === 'self')
+const showHtmlApps = computed(() => true)
 const visibleHtmlApps = computed(() => {
   if (!showHtmlApps.value) return []
   return htmlApps.value.map((app) => {
@@ -107,15 +88,25 @@ const visibleHtmlApps = computed(() => {
     return { app, label, match, appearance: readAppAppearance(app.appearanceJson) }
   })
 })
-const visibleTools = computed(() =>
-  filtered.value.filter(({ tool }) => {
-    if (category.value === 'tag') return false
-    return category.value === 'all' || (category.value === 'self') === tool.mine
-  }),
-)
+const visibleTools = computed(() => filtered.value)
+// 标签类与工具一致：搜索未命中时淡化而不是直接消失。
 const visibleTags = computed(() =>
-  !keyword.value && (category.value === 'all' || category.value === 'tag') ? store.tags : [],
+  store.tags.map((tag) => ({
+    tag,
+    match:
+      !keyword.value ||
+      [tag.name, tag.url].some((text) => text.toLowerCase().includes(keyword.value)),
+  })),
 )
+const hasVisibleIcons = computed(
+  () =>
+    visibleHtmlApps.value.some((item) => item.match) ||
+    visibleTools.value.some((item) => item.match) ||
+    visibleTags.value.some((item) => item.match),
+)
+function clearDesktopFilter() {
+  query.value = ''
+}
 // 右键菜单操作当前工具，搜索则以网格中第一个匹配项为准，异步加载后同步更新。
 const selected = computed(() => {
   if (menu.value) return menu.value.appCode ?? menu.value.id
@@ -187,12 +178,9 @@ function openSelectedTab() {
   if (typeof target === 'string') openAppTab({ appCode: target })
   else if (typeof target === 'number') openAppTab({ toolId: target })
 }
-function pinSelected() {
-  if (typeof selected.value !== 'number') return
-  const tool = store.apps[selected.value]
-  if (tool) tool.pinned = true
-  ui.toast('桌面快捷方式已固定')
+function openAppDetail(appCode?: string) {
   menu.value = null
+  if (appCode) void router.push(`/appcenter/apps/${appCode}`)
 }
 function removeToolIcon(id: number) {
   store.removeFromDesk(id)
@@ -206,7 +194,7 @@ function openContext(event: MouseEvent, target: { id: number } | { appCode: stri
   cancelScheduled()
   menu.value = {
     x: Math.min(event.clientX, window.innerWidth - 185),
-    y: Math.min(event.clientY, window.innerHeight - 186),
+    y: Math.max(8, Math.min(event.clientY, window.innerHeight - 250)),
     ...target,
   }
 }
@@ -216,7 +204,7 @@ function openTagContext(event: MouseEvent, tagId: string) {
   cancelScheduled()
   menu.value = {
     x: Math.min(event.clientX, window.innerWidth - 175),
-    y: Math.min(event.clientY, window.innerHeight - 140),
+    y: Math.max(8, Math.min(event.clientY, window.innerHeight - 190)),
     tagId,
   }
 }
@@ -231,7 +219,7 @@ function openBlankContext(event: MouseEvent) {
   cancelScheduled()
   menu.value = {
     x: Math.min(event.clientX, window.innerWidth - 175),
-    y: Math.min(event.clientY, window.innerHeight - 160),
+    y: Math.max(8, Math.min(event.clientY, window.innerHeight - 170)),
     blank: true,
   }
 }
@@ -254,9 +242,6 @@ function deleteTag(tagId?: string) {
   ui.confirm('移除标签图标？', '仅从个人空间移除该图标，不影响浏览器书签。', '移除图标', () =>
     store.removeTag(tagId!),
   )
-}
-function toggleCategory(id: 'all' | 'self' | 'tag' | 'library') {
-  category.value = category.value === id ? 'all' : id
 }
 function openAddIcon() {
   settingsOpen.value = false
@@ -410,7 +395,7 @@ onBeforeUnmount(() => {
           :aria-label="tool.name"
           :title="`${tool.name} · 单击打开 / 双击编辑`"
           :style="{ opacity: match ? '1' : '.22', pointerEvents: match ? 'auto' : 'none' }"
-          draggable="true"
+          :draggable="organizing"
           @click="schedule($event as PointerEvent, tool.id, () => openTool(tool.id))"
           @dblclick="editTool(tool.id)"
           @dragstart="dragStart($event, tool.id)"
@@ -439,7 +424,7 @@ onBeforeUnmount(() => {
         </div>
         <!-- 标签类应用与工具共用网格，可创建、编辑与删除，单击打开网址、双击编辑。 -->
         <div
-          v-for="tag in visibleTags"
+          v-for="{ tag, match } in visibleTags"
           :key="tag.id"
           class="desk-icon tag-icon"
           :class="{ selected: pendingIcon === tag.id }"
@@ -450,6 +435,7 @@ onBeforeUnmount(() => {
           :data-tag-id="tag.id"
           :aria-label="tag.name"
           :title="`${tag.name} · 单击打开 / 双击编辑`"
+          :style="{ opacity: match ? '1' : '.22', pointerEvents: match ? 'auto' : 'none' }"
           @click="schedule($event as PointerEvent, tag.id, () => openTag(tag))"
           @dblclick="editTag(tag.id)"
           @contextmenu="openTagContext($event, tag.id)"
@@ -482,6 +468,10 @@ onBeforeUnmount(() => {
           </span>
           <span class="icon-label">{{ tag.name }}</span>
         </div>
+      </div>
+      <div v-if="!hasVisibleIcons" class="desk-empty" role="status">
+        <span>{{ keyword ? `没有找到「${query.trim()}」对应的图标` : '这个分类下还没有图标' }}</span>
+        <button type="button" @click="clearDesktopFilter">显示全部</button>
       </div>
     </section>
 
@@ -519,12 +509,12 @@ onBeforeUnmount(() => {
         </button>
         <button
           type="button"
-          class="dock-btn"
-          data-tip="帮助中心"
-          aria-label="帮助中心"
-          @click="ui.toast('帮助中心即将开放')"
+          class="dock-btn dock-add"
+          data-tip="新增应用"
+          aria-label="新增应用"
+          @click="openAddIcon"
         >
-          <Icon name="help" :size="20" />
+          <Icon name="plus" :size="20" />
         </button>
       </div>
     </div>
@@ -535,7 +525,8 @@ onBeforeUnmount(() => {
       :aria-pressed="organizing"
       @click="toggleOrganize"
     >
-      {{ organizing ? '完成整理' : '整理桌面' }}
+      <Icon name="grid" :size="15" />
+      <span>{{ organizing ? '完成整理' : '整理桌面' }}</span>
     </button>
 
     <div class="settings-panel" id="settingsPanel" :class="{ show: settingsOpen }">
@@ -571,21 +562,14 @@ onBeforeUnmount(() => {
           @click="setWall(2)"
         />
       </div>
-      <div class="setting-row"><span>单击打开应用</span><span>已启用</span></div>
-      <div class="setting-row"><span>桌面图标分类</span></div>
-      <div class="category-chips" role="group" aria-label="桌面图标分类">
-        <button
-          v-for="cat in categories.slice(1)"
-          :key="cat.id"
-          type="button"
-          :aria-pressed="category === cat.id"
-          @click="toggleCategory(cat.id)"
-        >
-          <span>{{ cat.label }}</span><b>{{ cat.count }}</b>
-        </button>
-      </div>
+      <p class="settings-hint">
+        单击打开应用，双击编辑图标；右键图标有更多操作。整理模式下可拖动图标与点右上角角标移除。
+      </p>
       <button type="button" class="add-icon-btn" @click="openAddIcon">
         <Icon name="plus" :size="14" /> 新增应用
+      </button>
+      <button type="button" class="panel-secondary-btn" @click="toggleOrganize">
+        <Icon name="grid" :size="14" /> {{ organizing ? '完成整理' : '整理桌面' }}
       </button>
     </div>
 
@@ -596,29 +580,28 @@ onBeforeUnmount(() => {
       :style="menu ? { left: menu.x + 'px', top: menu.y + 'px' } : undefined"
     >
       <template v-if="menu?.blank">
-        <button type="button" @click="openAddIcon">新增应用</button>
-        <button type="button" @click="toggleOrganizeFromMenu">整理桌面</button>
-        <button type="button" @click="openSettingsFromMenu">桌面设置</button>
+        <button type="button" @click="openAddIcon"><Icon name="plus" :size="14" /> 新增应用</button>
+        <button type="button" @click="toggleOrganizeFromMenu"><Icon name="grid" :size="14" /> {{ organizing ? '完成整理' : '整理桌面' }}</button>
+        <button type="button" @click="openSettingsFromMenu"><Icon name="gear" :size="14" /> 桌面设置</button>
       </template>
       <template v-else-if="menu?.tagId">
         <button
           type="button"
           @click="openTag(store.tags.find((t) => t.id === menu?.tagId))"
         >
-          打开链接
+          <Icon name="external" :size="14" /> 打开链接
         </button>
-        <button type="button" @click="editTag(menu.tagId)">编辑图标</button>
-        <button type="button" @click="deleteTag(menu.tagId)">移除图标</button>
+        <button type="button" @click="editTag(menu.tagId)"><Icon name="edit" :size="14" /> 编辑图标</button>
+        <button type="button" @click="deleteTag(menu.tagId)"><Icon name="trash" :size="14" /> 移除图标</button>
       </template>
       <template v-else>
-        <button type="button" @click="openSelected">打开</button>
-        <button type="button" @click="openSelectedTab">在新标签页打开</button>
-        <template v-if="menu?.id !== undefined">
-          <button type="button" @click="pinSelected">固定到桌面</button>
-          <button type="button" @click="toggleOrganizeFromMenu">整理方式</button>
-        </template>
+        <button type="button" @click="openSelected"><Icon name="external" :size="14" /> 打开</button>
+        <button type="button" @click="openSelectedTab"><Icon name="share" :size="14" /> 在新标签页打开</button>
+        <button v-if="menu?.id !== undefined" type="button" @click="editTool(menu.id)"><Icon name="edit" :size="14" /> 编辑图标</button>
+        <button v-if="menu?.appCode" type="button" @click="openAppDetail(menu.appCode)"><Icon name="layers" :size="14" /> 查看应用详情</button>
+        <button v-if="menu?.id !== undefined" type="button" @click="toggleOrganizeFromMenu"><Icon name="grid" :size="14" /> {{ organizing ? '完成整理' : '整理桌面' }}</button>
       </template>
-      <button v-if="!menu?.blank" type="button" @click="openAddIcon">新增应用</button>
+      <button v-if="!menu?.blank" type="button" @click="openAddIcon"><Icon name="plus" :size="14" /> 新增应用</button>
     </div>
     <HtmlRunner
       v-if="ownerId !== null"
