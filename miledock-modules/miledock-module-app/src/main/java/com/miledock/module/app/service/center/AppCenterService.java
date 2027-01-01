@@ -1,6 +1,7 @@
 package com.miledock.module.app.service.center;
 
 import static com.miledock.framework.common.constant.GlobalErrorCodeConstants.HTTP_403;
+import static com.miledock.framework.common.constant.GlobalErrorCodeConstants.HTTP_404;
 import static com.miledock.framework.common.util.ServiceExceptionUtil.require;
 
 import com.miledock.framework.common.exception.ErrorCode;
@@ -9,6 +10,7 @@ import com.miledock.framework.common.model.CurrentUser;
 import com.miledock.module.app.controller.client.center.vo.CenterAppCreateReqVO;
 import com.miledock.module.app.controller.client.center.vo.CenterAppCreateReqVO.Appearance;
 import com.miledock.module.app.controller.client.center.vo.CenterAppRespVO;
+import com.miledock.module.app.controller.client.center.vo.CenterAppUpdateReqVO;
 import com.miledock.module.app.dal.mapper.AppCenterMapper;
 import com.miledock.module.system.api.permission.PermissionApi;
 import lombok.RequiredArgsConstructor;
@@ -59,6 +61,27 @@ public class AppCenterService {
         return apps.create(owner, code, "app-" + code, request.name().strip(),
                 request.description() == null ? null : request.description().strip(),
                 json.writeValueAsString(request.appearance()));
+    }
+
+    /**
+     * 在一个事务中更新当前账号应用的资料，保留编码、启停状态和已关联的网页及后端资源。
+     *
+     * @param request 已校验的应用编码、名称、可选简介及图标
+     * @return 本次更新后由数据库返回的卡片
+     * @throws ServiceException 账号无效、图标格式不匹配，或应用不可访问
+     */
+    @Transactional
+    public CenterAppRespVO update(CenterAppUpdateReqVO request) {
+        long owner = ownerId();
+        String appearanceJson = null;
+        if (request.appearance() != null) {
+            validateAppearance(request.appearance());
+            appearanceJson = json.writeValueAsString(request.appearance());
+        }
+        CenterAppRespVO updated = apps.updateProfile(owner, request.appCode(), request.name().strip(),
+                request.description() == null ? null : request.description().strip(), appearanceJson);
+        require(updated != null, HTTP_404);
+        return updated;
     }
 
     /**

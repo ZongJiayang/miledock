@@ -11,7 +11,7 @@ import { useWorkspace } from '@/stores/workspace'
 import { useWallpaper } from '@/stores/wallpaper'
 import { useMenu } from '@/stores/menu'
 import { isMenuRouteActive, type MenuItem } from '@/api/menu'
-import { appCenterApi, readAppAppearance, type AppAppearance, type CenterApp } from '@/api/appCenter'
+import { appCenterApi, readAppAppearance, type AppAppearance, type AppProfile, type CenterApp } from '@/api/appCenter'
 import { loadPanel } from '@/components/loadPanel'
 
 // 进入对应功能后再加载页面，避免首次打开工作台下载整套管理界面。
@@ -276,6 +276,15 @@ async function confirmCreate() {
     if (scope === accountScope) creatingApp.value = false
   }
 }
+// 保存返回的资料直接更新列表，避免返回列表前再等一次拉取。
+async function saveAppProfile(appCode: string, profile: AppProfile) {
+  const scope = accountScope
+  if (ownerId.value === null) throw new Error('请先登录后再保存')
+  const saved = await appCenterApi.update(appCode, profile)
+  if (scope !== accountScope) return
+  apps.value = apps.value.map((item) => item.appCode === saved.appCode ? saved : item)
+  if (loadingApps.value) void loadApps()
+}
 function switchSettingsTab(tab: string) {
   settingsTab.value = tab
 }
@@ -290,6 +299,7 @@ function switchSettingsTab(tab: string) {
       :loading="loadingApps || (store.isAccount && ownerId === null)"
       :error="appsError"
       :theme="glassTheme"
+      :save-profile="saveAppProfile"
       @reload="loadApps"
       @toggle-theme="toggleGlassTheme"
     />

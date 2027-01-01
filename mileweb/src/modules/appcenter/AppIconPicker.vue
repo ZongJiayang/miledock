@@ -28,10 +28,10 @@ const colors = [
   ['#263946', '深青色'],
 ]
 const initial = appearance.value
-const mode = ref<'symbol' | 'image'>('symbol')
+const mode = ref<'symbol' | 'image'>(initial?.type ?? 'symbol')
 const icon = ref(initial?.type === 'symbol' ? initial.icon : 'box')
 const background = ref(initial?.type === 'symbol' ? initial.background : colors[0][0])
-const image = ref('')
+const image = ref(initial?.type === 'image' ? initial.src : '')
 const picker = ref<HTMLInputElement>()
 const error = ref('')
 const reading = ref(false)

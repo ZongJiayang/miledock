@@ -12,14 +12,14 @@
         WHERE a.owner_id = #{ownerId} AND a.status = 'ENABLED' AND NOT a.deleted
     </sql>
 
-    <!-- 关联应用按用户和应用中心编码原子替换，独立作品始终新增。停用作品没有返回行，正文也不会写入。 -->
+    <!-- 关联应用按用户和应用中心编码原子替换，独立作品始终新增。停用作品没有返回行。替换文件保留应用中心已保存的名称。 -->
     <select id="save" affectData="true" flushCache="true"
             resultType="com.miledock.module.app.controller.client.html.vo.HtmlAppRespVO">
         WITH saved AS (
             INSERT INTO app_application (owner_id, app_code, center_code, name, creator, updater)
             VALUES (#{ownerId}, #{appCode}, #{centerCode}, #{name}, #{ownerId}::text, #{ownerId}::text)
             ON CONFLICT (owner_id, center_code) WHERE NOT deleted AND center_code IS NOT NULL
-            DO UPDATE SET name = EXCLUDED.name, updater = EXCLUDED.updater,
+            DO UPDATE SET updater = EXCLUDED.updater,
                           update_time = GREATEST(clock_timestamp(), app_application.update_time + INTERVAL '1 microsecond')
             WHERE app_application.status = 'ENABLED'
             RETURNING id, app_code, center_code, name, create_time, update_time, appearance

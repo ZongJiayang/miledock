@@ -21,4 +21,16 @@
                 #{ownerId}::text, #{ownerId}::text)
         RETURNING <include refid="card"/>
     </select>
+
+    <!-- 修改展示信息时保留网页关联字段；单次更新同时返回已保存的资料。 -->
+    <select id="updateProfile" affectData="true" flushCache="true"
+            resultType="com.miledock.module.app.controller.client.center.vo.CenterAppRespVO">
+        UPDATE app_application
+        SET name = #{name}, description = NULLIF(#{description}, ''),
+            appearance = COALESCE(CAST(#{appearanceJson} AS jsonb), appearance),
+            updater = #{ownerId}::text,
+            update_time = GREATEST(clock_timestamp(), update_time + INTERVAL '1 microsecond')
+        WHERE owner_id = #{ownerId} AND center_code = #{centerCode} AND NOT deleted
+        RETURNING <include refid="card"/>
+    </select>
 </mapper>

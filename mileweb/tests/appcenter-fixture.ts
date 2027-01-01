@@ -45,7 +45,7 @@ export async function stubAppCenter(page: Page, token: string) {
 /** 通过账密登录打开指定页面，并保留同一接口桩用于刷新验证。 */
 export async function openAppCenter(page: Page, path = '/#/appcenter') {
   const account = await stubAuth(page)
-  await stubAppCenter(page, account.token)
+  const apps = await stubAppCenter(page, account.token)
   await page.route('**/clientApi/htmlApp/list', (route) =>
     route.fulfill({ json: { code: 0, data: [] } }),
   )
@@ -56,4 +56,5 @@ export async function openAppCenter(page: Page, path = '/#/appcenter') {
   await login.getByLabel('密码', { exact: true }).fill(account.password)
   await login.getByRole('button', { name: '账密登录', exact: true }).click()
   await expect(page.locator('#appGrid')).toBeVisible()
+  return apps
 }

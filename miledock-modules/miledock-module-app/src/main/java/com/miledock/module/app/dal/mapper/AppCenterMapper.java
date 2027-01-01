@@ -17,4 +17,9 @@ public interface AppCenterMapper {
     CenterAppRespVO create(@Param("ownerId") long ownerId, @Param("appCode") String appCode,
                            @Param("centerCode") String centerCode, @Param("name") String name,
                            @Param("description") String description, @Param("appearanceJson") String appearanceJson);
+
+    /** 仅更新指定所有者未删除应用的资料，返回保存后的卡片。 */
+    CenterAppRespVO updateProfile(@Param("ownerId") long ownerId, @Param("centerCode") String centerCode,
+                                  @Param("name") String name, @Param("description") String description,
+                                  @Param("appearanceJson") String appearanceJson);
 }

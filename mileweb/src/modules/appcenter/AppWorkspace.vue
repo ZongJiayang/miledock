@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '@/api/auth'
-import { readAppAppearance, type CenterApp } from '@/api/appCenter'
+import { readAppAppearance, type AppProfile, type CenterApp } from '@/api/appCenter'
 import { htmlAppApi } from '@/api/htmlApp'
 import { appDataApi, type AppDataEndpoint, type AppDataTable } from '@/api/appData'
 import AppTileIcon from '@/components/AppTileIcon.vue'
@@ -10,6 +10,7 @@ import Icon from '@/components/Icon.vue'
 import { useHtmlApps } from '@/composables/useHtmlApps'
 import HtmlRunner from '@/runtime/HtmlRunner.vue'
 import { loadPanel } from '@/components/loadPanel'
+import AppWorkspaceProfile from './AppWorkspaceProfile.vue'
 
 // 进入对应功能后再加载页面，避免首次打开工作台下载整套管理界面。
 const AppBackendPanel = loadPanel(() => import('./AppBackendPanel.vue'))
@@ -20,6 +21,7 @@ const props = defineProps<{
   loading: boolean
   error: string
   theme: 'dark' | 'light'
+  saveProfile: (appCode: string, profile: AppProfile) => Promise<void>
 }>()
 const emit = defineEmits<{ reload: []; 'toggle-theme': [] }>()
 const route = useRoute()
@@ -89,15 +91,6 @@ watch(
   },
   { immediate: true },
 )
-
-const appDate = new Intl.DateTimeFormat('zh-CN', {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-})
-function formatAppDate(value: string) {
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? '—' : appDate.format(date)
-}
 
 const {
   ownerId,
@@ -390,26 +383,11 @@ function runDetail(appCode: string) {
               </template>
             </section>
 
-            <section v-if="section.id === 'overview'" class="detail-card overview-app-info">
-              <h3>应用信息</h3>
-              <dl class="workspace-facts">
-                <dt>应用名称</dt>
-                <dd>{{ app.name }}</dd>
-                <dt>应用编码</dt>
-                <dd>
-                  <code>{{ app.appCode }}</code>
-                </dd>
-                <dt>创建时间</dt>
-                <dd>{{ formatAppDate(app.createdAt) }}</dd>
-                <dt>应用描述</dt>
-                <dd>{{ app.description || '暂无描述' }}</dd>
-                <dt>当前状态</dt>
-                <dd>
-                  <span class="overview-status-dot" :data-on="app.status === 'ENABLED'" />
-                  {{ app.status === 'ENABLED' ? '已启用，可正常运行与调用后端' : '已停用，后端与入口文件不可用' }}
-                </dd>
-              </dl>
-            </section>
+            <AppWorkspaceProfile
+              v-if="section.id === 'overview'"
+              :app="app"
+              :save-profile="saveProfile"
+            />
 
             <section v-if="section.id === 'overview'" class="detail-card overview-refs" aria-label="做到哪一步了">
               <div class="overview-refs-head">
@@ -587,7 +565,12 @@ function runDetail(appCode: string) {
             :center-code="app.appCode"
             :app-name="app.name"
           />
-          <p v-else-if="section.id === 'settings'" class="workspace-empty">暂无可编辑的应用设置。</p>
+          <AppWorkspaceProfile
+            v-else-if="section.id === 'settings'"
+            :app="app"
+            :save-profile="saveProfile"
+            start-editing
+          />
           <p v-else class="workspace-empty" role="status">
             {{ app.status !== 'ENABLED' ? '应用已停用。' : '正在验证账号…' }}
           </p>
