@@ -22,16 +22,19 @@ let mounted = false
 const bridgeEnabled = computed(() => typeof props.invoke === 'function')
 
 // 编辑预览与正式打开共用隔离边界，策略必须在工具源码之前生效。
-// 多文件应用允许 data URL 加载包内资源，仍禁止外部网络和访问平台数据。
+// 上传应用常用 Tailwind 等 CDN 脚本与样式（含图标字体），故放行 https 的脚本、样式、
+// 字体与媒体资源；但仍禁止 fetch/XHR 等连接、嵌套框架与表单提交，且 iframe 无
+// allow-same-origin，外部脚本只能在不透明来源中运行，无法访问平台页面与令牌。
+// 多文件应用另外允许 data URL 加载包内资源。
 const documentSource = computed(() => {
   const data = props.assets === undefined ? '' : ' data:'
   const policy = [
     "default-src 'none'",
-    "script-src 'unsafe-inline'" + data,
-    "style-src 'unsafe-inline'" + data,
-    'img-src data: blob:',
-    'media-src data: blob:',
-    'font-src' + (data || " 'none'"),
+    "script-src 'unsafe-inline' https:" + data,
+    "style-src 'unsafe-inline' https:" + data,
+    'img-src data: blob: https:',
+    'media-src data: blob: https:',
+    'font-src data: blob: https:',
     "connect-src 'none'",
     "frame-src 'none'",
     "form-action 'none'",
@@ -43,9 +46,21 @@ const documentSource = computed(() => {
     '<meta name="referrer" content="no-referrer">' +
     (bridgeEnabled.value ? buildBridgeScript(docNonce.value) : '')
   return props.assets === undefined
-    ? preamble + props.code
+    ? normalizeDocument(preamble, props.code)
     : siteDocument(preamble, props.code, props.assets)
 })
+
+
+/** 把前导策略与上传正文合并为单一 html 文档。直接拼接会形成嵌套 head/body，
+ * 规范化后外部脚本仍由解析器加载执行，桥接脚本保持在正文脚本之前。 */
+function normalizeDocument(preamble: string, code: string): string {
+  try {
+    const parsed = new DOMParser().parseFromString(preamble + code, 'text/html')
+    return '<!doctype html>' + parsed.documentElement.outerHTML
+  } catch {
+    return preamble + code
+  }
+}
 
 // 文档正文变化时重新生成 nonce，原文档的凭证随即失效。
 watch(

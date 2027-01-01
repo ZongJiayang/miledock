@@ -77,7 +77,7 @@ function onClose() {
 // 外层代理固定使用当前运行实例绑定的 appCode，iframe 无法自行指定应用或环境。
 function invokeFor(app: HtmlAppDetail) {
   return (endpointCode: string, data: Record<string, unknown>) =>
-    appDataApi.invoke({ appCode: app.appCode, endpointCode, data })
+    appDataApi.invoke({ appCode: app.centerCode ?? app.appCode, endpointCode, data })
 }
 
 defineExpose({ openApp, stopApp, opening })

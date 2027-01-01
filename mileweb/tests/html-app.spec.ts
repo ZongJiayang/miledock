@@ -78,6 +78,81 @@ test('同名网页各自运行，切换保留状态，关闭只销毁选中的�
   await expect(first).toHaveText('0')
 })
 
+test('上传页面可加载 https CDN 脚本与样式，隐藏面板不再错位堆叠', async ({ page }) => {
+  const account = await stubAuth(page)
+  await stubAppCenter(page, account.token)
+  const source = `<!doctype html>
+    <head>
+      <script src="https://cdn.jsdelivr.net/tailwind.js"></script>
+      <link rel="stylesheet" href="https://cdn.jsdelivr.net/icons.css">
+    </head>
+    <body>
+      <div id="visible" class="cdn-style">可见面板</div>
+      <div id="hiddenPanel" class="hidden cdn-style">隐藏面板</div>
+      <script>
+        window.__markCdn = () => { if (window.__cdnLoaded === true) document.getElementById('visible').dataset.cdn = 'true' }; window.__markCdn(); window.addEventListener('load', window.__markCdn); setInterval(window.__markCdn, 100)
+      </script>
+    </body>`
+  const app = {
+    appCode: 'cdn-app',
+    fileName: 'admin.html',
+    name: 'cdn应用',
+    size: Buffer.byteLength(source),
+    createTime: new Date().toISOString(),
+  }
+  await page.context().route('**/cdn.jsdelivr.net/**', async (route) => {
+    const pathname = new URL(route.request().url()).pathname
+    if (pathname.endsWith('.js')) {
+      return route.fulfill({
+        headers: {
+          'Content-Type': 'text/javascript; charset=utf-8',
+          'Access-Control-Allow-Origin': '*',
+          'Cross-Origin-Resource-Policy': 'cross-origin',
+          'Cache-Control': 'no-store',
+        },
+        body: "window.__cdnLoaded = true; var s = document.createElement('style');"
+          + "s.textContent = '.hidden{display:none}'; document.head.appendChild(s);"
+          + "var v = document.getElementById('visible'); if (v) v.dataset.cdn = 'true';",
+      })
+    }
+    return route.fulfill({
+      headers: {
+        'Content-Type': 'text/css; charset=utf-8',
+        'Access-Control-Allow-Origin': '*',
+        'Cross-Origin-Resource-Policy': 'cross-origin',
+        'Cache-Control': 'no-store',
+      },
+      body: '.cdn-style { color: rgb(12, 42, 89) } .hidden { display: none }',
+    })
+  })
+  await page.route('**/clientApi/htmlApp/**', async (route) => {
+    const url = new URL(route.request().url())
+    const respond = (data: unknown) => route.fulfill({ json: { code: 0, msg: '', data } })
+    if (url.pathname.endsWith('/list')) return respond([app])
+    return respond({ ...app, source })
+  })
+
+  await page.goto('/#/appcenter')
+  const login = page.getByRole('dialog', { name: '登录 MileDock' })
+  await login.getByLabel('账号', { exact: true }).fill(account.username)
+  await login.getByLabel('密码', { exact: true }).fill(account.password)
+  await login.getByRole('button', { name: '账密登录', exact: true }).click()
+  await expect(page.locator('#appGrid')).toBeVisible()
+  await page.locator('.brand-home').click()
+  await page.locator('#desktopGrid [data-html-code="cdn-app"]').click()
+
+  const frame = page.frameLocator('iframe')
+  // 沙箱策略必须放行 https 外部脚本与样式（Tailwind/图标库等 CDN），iframe 仍无 allow-same-origin。
+  const srcdoc = await page.locator('iframe').first().getAttribute('srcdoc') ?? ''
+  expect(srcdoc).toContain("script-src 'unsafe-inline' https:")
+  expect(srcdoc).toContain("style-src 'unsafe-inline' https:")
+  // CDN 样式表确实被加载生效（颜色与 .hidden 都来自拦截返回的 CSS）。
+  await expect(frame.locator('#visible')).toHaveCSS('color', 'rgb(12, 42, 89)')
+  // hidden 面板被 CDN 生成的规则隐藏，不再与可见面板一起堆叠在页面上。
+  await expect(frame.locator('#hiddenPanel')).toBeHidden()
+  await expect(page.locator('iframe')).toHaveAttribute('sandbox', 'allow-scripts')
+})
+
 test('详情上传和替换绑定同一应用，在我的空间刷新、搜索和运行，退出后移除', async ({ page }) => {
   const account = await stubAuth(page)
   await stubAppCenter(page, account.token)
@@ -130,7 +205,7 @@ test('详情上传和替换绑定同一应用，在我的空间刷新、搜索�
       buffer: Buffer.from(`<p>私有版本${version}</p>`),
     })
   await send('first.html', 1)
-  await expect(workspace.getByText('first.html', { exact: true })).toBeVisible()
+  await expect(workspace.locator('.html-file-info').getByText('first.html', { exact: true })).toBeVisible()
   await workspace.getByRole('button', { name: '运行', exact: true }).click()
   const frame = page.frameLocator('iframe')
   await expect(frame.locator('p')).toHaveText('私有版本1')
@@ -139,9 +214,9 @@ test('详情上传和替换绑定同一应用，在我的空间刷新、搜索�
   await workspace.getByRole('link', { name: '资料与文件' }).click()
   await send('invalid.txt', 2)
   await expect(workspace.getByRole('alert')).toContainText('HTML 或 ZIP 文件')
-  await expect(workspace.getByText('first.html', { exact: true })).toBeVisible()
+  await expect(workspace.locator('.html-file-info').getByText('first.html', { exact: true })).toBeVisible()
   await send('second.htm', 2)
-  await expect(workspace.getByText('second.htm')).toBeVisible()
+  await expect(workspace.locator('.html-file-info').getByText('second.htm')).toBeVisible()
   await expect(page.locator('iframe')).toHaveCount(0)
   await workspace.getByRole('button', { name: '去我的空间' }).click()
   const icon = page.locator('#desktopGrid').getByRole('button', { name, exact: true })
@@ -307,7 +382,7 @@ test('应用详情上传 ZIP 或文件夹，沙箱加载相对路径的样式和
     mimeType: 'application/zip',
     buffer: Buffer.from('mocked zip upload'),
   })
-  await expect(workspace.getByText('demo.zip')).toBeVisible()
+  await expect(workspace.locator('.html-file-info').getByText('demo.zip')).toBeVisible()
   // 注入 webkitRelativePath 模拟浏览器原生目录选择的 FileList。
   await workspace.getByLabel('选择应用文件夹').evaluate((input) => {
     const transfer = new DataTransfer()
