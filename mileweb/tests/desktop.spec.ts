@@ -94,6 +94,7 @@ test('按自定义图标面板创建标签类应用并持久化，也可移除',
   await dialog.getByRole('button', { name: '获取图标' }).click()
   await expect(dialog.locator('#tagName')).toHaveValue('example.com')
   await dialog.locator('#tagName').fill('示例站点')
+  await dialog.getByRole('button', { name: '文字图标' }).click()
   await dialog.locator('#tagText').fill('示')
   await dialog.getByRole('button', { name: '天蓝' }).click()
   await dialog.getByRole('button', { name: '保存', exact: true }).click()

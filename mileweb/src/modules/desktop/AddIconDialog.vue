@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import Icon from '@/components/Icon.vue'
 import { useUi } from '@/stores/ui'
 import { useWorkspace } from '@/stores/workspace'
-import { tagColors } from './sitePlaceholders'
-import type { DeskTag } from '@/api/types'
+import DesktopBookmarks from './DesktopBookmarks.vue'
 
 // 桌面图标按来源分为自建应用、标签类应用与应用库新增应用；标签类复用「自定义图标」面板交互。
 type Tab = 'self' | 'tag' | 'library'
@@ -19,143 +18,26 @@ const ui = useUi()
 const router = useRouter()
 const dialog = ref<HTMLDialogElement>()
 const panel = ref<HTMLDivElement>()
-const urlInput = ref<HTMLInputElement>()
 const tab = ref<Tab>('tag')
-const editingId = ref('')
 const editingToolId = ref(-1)
-const iconBroken = ref(false)
-const form = reactive({ url: '', name: '', text: '', color: tagColors[0].value, icon: '' })
 
 const selfApps = computed(() => store.apps.filter((a) => a.mine && !a.deleted))
 const libraryApps = computed(() => store.apps.filter((a) => !a.mine && !a.deleted))
-const previewChar = computed(() => (form.text.trim() || form.name.trim() || 'A').slice(0, 1).toUpperCase())
-
-function normalizeUrl(raw: string) {
-  const value = raw.trim()
-  if (!value) return ''
-  const withScheme = /^https?:\/\//i.test(value) ? value : 'https://' + value
-  try {
-    const parsed = new URL(withScheme)
-    return ['http:', 'https:'].includes(parsed.protocol) ? parsed.href : ''
-  } catch {
-    return ''
-  }
-}
-
-/** 获取网站图标仅使用站点自带的 favicon；无法加载时自动回退到文字图标。 */
-function fetchIcon() {
-  const url = normalizeUrl(form.url)
-  if (!url) return ui.toast('请输入有效的网址，例如 https://example.com')
-  const origin = new URL(url).origin
-  iconBroken.value = false
-  form.icon = `${origin}/favicon.ico`
-  if (!form.name.trim()) form.name = new URL(url).hostname.replace(/^www\./, '')
-  if (!form.text.trim()) form.text = previewChar.value
-  ui.toast('已尝试获取网站图标，加载失败时显示文字图标')
-}
-
-async function uploadIcon(event: Event) {
-  const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
-  input.value = ''
-  if (!file) return
-  if (!file.type.startsWith('image/')) return ui.toast('请选择图片文件')
-  if (file.size > 2 * 1024 * 1024) return ui.toast('图片请小于 2 MB')
-  try {
-    const dataUrl = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader()
-      reader.onerror = () => reject(Error('read'))
-      reader.onload = () => resolve(String(reader.result))
-      reader.readAsDataURL(file)
-    })
-    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const img = new Image()
-      img.onerror = () => reject(Error('decode'))
-      img.onload = () => resolve(img)
-      img.src = dataUrl
-    })
-    const canvas = document.createElement('canvas')
-    canvas.width = canvas.height = 64
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return ui.toast('当前浏览器不支持图片处理')
-    const side = Math.min(image.width, image.height)
-    ctx.drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, 64, 64)
-    iconBroken.value = false
-    form.icon = canvas.toDataURL('image/png')
-    ui.toast('已上传自定义图标')
-  } catch {
-    ui.toast('图片无法读取，请换一张试试')
-  }
-}
-
-function resetForm() {
-  editingId.value = ''
-  editingToolId.value = -1
-  iconBroken.value = false
-  form.url = ''
-  form.name = ''
-  form.text = ''
-  form.color = tagColors[0].value
-  form.icon = ''
-}
-
-function save(continueAdding: boolean) {
-  const name = form.name.trim()
-  if (!name) return ui.toast('请填写图标名称')
-  const url = normalizeUrl(form.url)
-  if (form.url.trim() && !url) return ui.toast('请输入有效的网址，例如 https://example.com')
-  const payload: Omit<DeskTag, 'id'> = {
-    name,
-    url,
-    text: (form.text.trim() || name.slice(0, 1)).slice(0, 2).toUpperCase(),
-    color: form.color,
-    icon: iconBroken.value ? '' : form.icon,
-  }
-  if (editingId.value) {
-    store.updateTag(editingId.value, payload)
-    ui.toast('标签图标已更新')
-  } else {
-    store.addTag(payload)
-    ui.toast('已添加标签类应用')
-  }
-  if (continueAdding) {
-    resetForm()
-    void nextTick(() => urlInput.value?.focus())
-  } else {
-    ui.close()
-  }
-}
-
 function gotoCatalog() {
   ui.close()
   void router.push(tab.value === 'self' ? '/appcenter' : '/games')
 }
 
 onMounted(() => {
-  dialog.value?.showModal()
-  const tag = ui.tagId ? store.tags.find((t) => t.id === ui.tagId) : undefined
   const tool = ui.editToolId >= 0 ? store.apps[ui.editToolId] : undefined
-  tab.value = 'tag'
-  if (tag) {
-    editingId.value = tag.id
-    form.url = tag.url
-    form.name = tag.name
-    form.text = tag.text
-    form.color = tag.color
-    form.icon = tag.icon
-  } else if (tool && !tool.deleted) {
+  if (tool && !tool.deleted) {
     editingToolId.value = tool.id
     tab.value = tool.mine ? 'self' : 'library'
-  } else {
-    resetForm()
   }
-  void nextTick(() => {
-    if (editingToolId.value >= 0) {
-      panel.value?.querySelector('.app-row.current')?.scrollIntoView({ block: 'nearest' })
-    } else {
-      urlInput.value?.focus({ preventScroll: true })
-    }
-  })
+  dialog.value?.showModal()
+  if (editingToolId.value >= 0) {
+    void nextTick(() => panel.value?.querySelector('.app-row.current')?.scrollIntoView({ block: 'nearest' }))
+  }
 })
 onBeforeUnmount(() => dialog.value?.close())
 </script>
@@ -171,7 +53,7 @@ onBeforeUnmount(() => dialog.value?.close())
     <header class="icon-dialog-head">
       <div>
         <h2>
-          {{ editingId ? '编辑标签类应用' : editingToolId >= 0 ? '编辑应用图标' : '自定义图标' }}
+          {{ ui.tagId ? '编辑标签类应用' : editingToolId >= 0 ? '编辑应用图标' : '自定义图标' }}
         </h2>
         <p>按来源管理个人空间图标，或创建自己的网址标签</p>
       </div>
@@ -199,91 +81,10 @@ onBeforeUnmount(() => dialog.value?.close())
         <div class="cat-foot">提交网址</div>
       </nav>
 
-      <div class="icon-panel" ref="panel">
-        <template v-if="tab === 'tag'">
-          <section class="icon-card">
-            <label class="field-label" for="tagUrl">网址</label>
-            <div class="url-row">
-              <span class="input-box url-box">
-                <Icon name="compass" :size="15" />
-                <input
-                  id="tagUrl"
-                  ref="urlInput"
-                  v-model="form.url"
-                  type="url"
-                  placeholder="https://"
-                  @keydown.enter.prevent="fetchIcon"
-                />
-              </span>
-              <button type="button" class="fetch-btn" @click="fetchIcon">获取图标</button>
-            </div>
-            <label class="field-label" for="tagName">名称</label>
-            <span class="input-box name-box">
-              <b>T</b>
-              <input id="tagName" v-model="form.name" placeholder="网站名称" maxlength="40" />
-            </span>
-          </section>
+      <div ref="panel" class="icon-panel" :class="{ 'bookmark-panel': tab === 'tag' }">
+        <DesktopBookmarks v-show="tab === 'tag'" :active="tab === 'tag'" />
 
-          <section class="icon-card">
-            <div class="icon-picker">
-              <div class="preview-wrap">
-                <span class="icon-preview" :style="{ background: form.color }">
-                  <img
-                    v-if="form.icon && !iconBroken"
-                    :src="form.icon"
-                    alt=""
-                    @error="iconBroken = true"
-                  />
-                  <b v-else>{{ previewChar }}</b>
-                  <i class="edit-badge"><Icon name="edit" :size="11" /></i>
-                </span>
-                <span class="picker-caption">文字图标</span>
-              </div>
-              <label class="upload-wrap" title="上传图片作为图标">
-                <span class="upload-preview"><Icon name="plus" :size="20" /></span>
-                <input type="file" accept="image/*" @change="uploadIcon" />
-                <span class="picker-caption">上传</span>
-              </label>
-            </div>
-
-            <label class="field-label" for="tagText">图标文字</label>
-            <span class="input-box text-box">
-              <b>Tt</b>
-              <input
-                id="tagText"
-                v-model="form.text"
-                placeholder="A"
-                maxlength="2"
-                @input="iconBroken = false; form.icon = ''"
-              />
-            </span>
-
-            <div class="field-label">图标颜色</div>
-            <div class="swatches" role="group" aria-label="图标颜色">
-              <button
-                v-for="swatch in tagColors"
-                :key="swatch.value"
-                type="button"
-                class="swatch"
-                :style="{ background: swatch.value }"
-                :title="swatch.name"
-                :aria-label="swatch.name"
-                :aria-pressed="form.color === swatch.value"
-                @click="form.color = swatch.value; iconBroken = false; form.icon = ''"
-              />
-            </div>
-          </section>
-
-          <div class="icon-actions">
-            <button type="button" class="save-btn" @click="save(false)">保存</button>
-            <button type="button" class="continue-btn" @click="save(true)">保存并继续</button>
-            <button v-if="editingId" type="button" class="cancel-edit" @click="resetForm">
-              取消编辑
-            </button>
-          </div>
-        </template>
-
-        <template v-else>
+        <template v-if="tab !== 'tag'">
           <section class="icon-card app-list-card">
             <div class="list-head">
               <h3>{{ tab === 'self' ? '我的自建应用' : '应用库新增的应用' }}</h3>
@@ -452,6 +253,13 @@ onBeforeUnmount(() => dialog.value?.close())
   overscroll-behavior: contain;
   border-top: 1px solid rgb(255 255 255 / 10%);
 }
+// 书签内部固定标题和提交区，外层只负责应用库和组件库滚动。
+.custom-icon-dialog .icon-panel.bookmark-panel {
+  display: block;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
 .icon-card {
   display: grid;
   gap: 8px;
@@ -463,144 +271,6 @@ onBeforeUnmount(() => dialog.value?.close())
 .custom-icon-dialog :focus-visible {
   outline: 2px solid #38bdf8;
   outline-offset: 1px;
-}
-.field-label {
-  color: rgb(241 245 249 / 88%);
-  font-size: 12px;
-  font-weight: 550;
-}
-.url-row {
-  display: flex;
-  gap: 10px;
-}
-.input-box {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 38px;
-  padding: 0 12px;
-  border: 1px solid rgb(255 255 255 / 12%);
-  border-radius: 9px;
-  background: rgb(12 18 20 / 38%);
-  color: rgb(241 245 249 / 60%);
-  b {
-    font-size: 12px;
-    font-weight: 600;
-  }
-  input {
-    flex: 1;
-    min-width: 0;
-    height: 100%;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: #f1f5f9;
-    font-size: 13px;
-  }
-  input::placeholder {
-    color: rgb(241 245 249 / 42%);
-  }
-  &:focus-within {
-    border-color: rgb(56 189 248 / 70%);
-  }
-}
-.url-box {
-  flex: 1;
-}
-.name-box,
-.text-box {
-  max-width: 420px;
-}
-.fetch-btn {
-  flex: none;
-  padding: 0 16px;
-  border-radius: 9px;
-  background: rgb(255 255 255 / 12%);
-  color: #f1f5f9;
-  font-size: 12px;
-}
-.fetch-btn:hover {
-  background: rgb(255 255 255 / 20%);
-}
-.icon-picker {
-  display: flex;
-  gap: 14px;
-}
-.preview-wrap,
-.upload-wrap {
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: rgb(241 245 249 / 75%);
-}
-.icon-preview,
-.upload-preview {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 64px;
-  height: 64px;
-  border-radius: 15px;
-}
-.icon-preview {
-  border: 1px solid rgb(255 255 255 / 55%);
-  color: #fff;
-  overflow: visible;
-  img {
-    width: 100%;
-    height: 100%;
-    border-radius: inherit;
-    object-fit: cover;
-    background: rgb(255 255 255 / 85%);
-  }
-  b {
-    font-size: 32px;
-    font-weight: 550;
-    text-shadow: 0 1px 4px rgb(0 0 0 / 25%);
-  }
-}
-.edit-badge {
-  position: absolute;
-  right: -5px;
-  bottom: -5px;
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border: 2px solid rgb(24 32 30 / 95%);
-  border-radius: 50%;
-  background: #0a84ff;
-  color: #fff;
-}
-.upload-preview {
-  border: 1px dashed rgb(255 255 255 / 28%);
-  color: rgb(241 245 249 / 65%);
-  cursor: pointer;
-}
-.upload-wrap:hover .upload-preview {
-  border-color: rgb(255 255 255 / 60%);
-  color: #fff;
-}
-.upload-wrap input {
-  display: none;
-}
-.swatches {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-.swatch {
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border: 1px solid rgb(255 255 255 / 30%);
-  border-radius: 50%;
-}
-.swatch[aria-pressed='true'] {
-  outline: 2px solid #38bdf8;
-  outline-offset: 2px;
 }
 .icon-actions {
   display: flex;
@@ -733,6 +403,26 @@ onBeforeUnmount(() => dialog.value?.close())
   .icon-panel {
     border-top: 0;
     padding: 14px;
+  }
+}
+
+// 应用分类有自己的布局，不继承桌面顶部 nav 的固定高度和排序。
+.custom-icon-dialog .icon-cats {
+  order: 0;
+  width: auto;
+  height: auto;
+}
+@media (max-width: 650px) {
+  .custom-icon-dialog .icon-cats {
+    flex-wrap: nowrap;
+  }
+  .custom-icon-dialog .icon-cats button {
+    flex: 1 1 0;
+    min-width: 0;
+    white-space: normal;
+  }
+  .custom-icon-dialog .icon-cats small {
+    display: none;
   }
 }
 </style>
