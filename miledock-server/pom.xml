@@ -38,6 +38,8 @@
         </dependency>
     </dependencies>
     <build>
+        <!-- 打包产物固定名为 miledock-server.jar，不携带版本号，便于部署脚本引用 -->
+        <finalName>miledock-server</finalName>
         <plugins>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
