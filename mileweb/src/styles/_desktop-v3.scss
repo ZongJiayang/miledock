@@ -1,4 +1,4 @@
-// 桌面玻璃层共用一组色值，壁纸亮部经过遮罩后仍能清楚衬托文字和图标。
+// 桌面玻璃层共用一组色值，内置照片适度压暗，上传照片保留原有亮度。
 .desktop {
   --desk-glass: rgb(14 24 25 / 56%);
   --desk-glass-strong: rgb(16 26 28 / 91%);
@@ -29,7 +29,7 @@
   object-position: center 47%;
 }
 
-.desktop .wallpaper:has(img)::after {
+.desktop .wallpaper.wallpaper-shaded:has(img)::after {
   content: '';
   position: absolute;
   inset: 0;

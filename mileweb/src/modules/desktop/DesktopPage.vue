@@ -331,7 +331,13 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="desktop" id="desktop" :class="{ organizing }" @contextmenu="openBlankContext">
-    <div class="wallpaper" id="wallpaper" :style="{ backgroundColor: wallpaper.view.color }" aria-hidden="true">
+    <div
+      id="wallpaper"
+      class="wallpaper"
+      :class="{ 'wallpaper-shaded': wallpaper.choice.kind === 'preset' }"
+      :style="{ backgroundColor: wallpaper.view.color }"
+      aria-hidden="true"
+    >
       <img v-if="wallpaper.view.src" :src="wallpaper.view.src" :style="{ filter: wallpaper.view.filter }" alt="" />
     </div>
 

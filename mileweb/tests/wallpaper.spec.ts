@@ -48,6 +48,7 @@ test('内置壁纸按需加载高清图，应用后同步工作台并可恢复�
   await expect(desktop).toHaveCount(0)
   await library.getByRole('button', { name: '应用壁纸' }).click()
   await expect(desktop).toHaveAttribute('src', /\/coast\.jpg$/)
+  await expect.poll(() => background.evaluate((el) => getComputedStyle(el, '::after').content)).not.toBe('none')
   await page.unroute('**/wallpapers/coast.jpg')
 
   await page.locator('.dock').getByRole('button', { name: '我的应用' }).click()
@@ -124,7 +125,9 @@ test('窄屏下可应用纯色和本地壁纸，关闭预览保留旧壁纸', as
   })
   await expect(library.getByRole('alert')).toHaveText('无法读取这张图片，请选择其他文件。')
   await filePicker.setInputFiles('public/wallpapers/alpine-thumb.jpg')
-  await expect(library.locator('.library-preview img')).toHaveAttribute('src', /^blob:/)
+  const preview = library.getByRole('img', { name: '壁纸预览' })
+  await expect(preview.locator('img')).toHaveAttribute('src', /^blob:/)
+  await expect.poll(() => preview.evaluate((el) => getComputedStyle(el, '::after').content)).toBe('none')
   await library.getByRole('button', { name: '关闭' }).click()
   await expect(background.locator('img')).toHaveCount(0)
 
@@ -133,7 +136,9 @@ test('窄屏下可应用纯色和本地壁纸，关闭预览保留旧壁纸', as
   await filePicker.setInputFiles('public/wallpapers/alpine-thumb.jpg')
   await library.getByRole('button', { name: '应用壁纸' }).click()
   await expect(background.locator('img')).toHaveAttribute('src', /^blob:/)
+  await expect.poll(() => background.evaluate((el) => getComputedStyle(el, '::after').content)).toBe('none')
   await page.reload()
   await expect(background.locator('img')).toHaveAttribute('src', /^blob:/)
   await expect.poll(() => background.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(420)
+  await expect.poll(() => background.evaluate((el) => getComputedStyle(el, '::after').content)).toBe('none')
 })

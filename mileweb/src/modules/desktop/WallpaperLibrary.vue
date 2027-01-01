@@ -146,7 +146,13 @@ async function apply() {
         </button>
       </nav>
       <div class="library-content">
-        <div class="library-preview" :style="{ backgroundColor: preview.color }" aria-label="壁纸预览" role="img">
+        <div
+          class="library-preview"
+          :class="{ 'wallpaper-shaded': selected.kind === 'preset' }"
+          :style="{ backgroundColor: preview.color }"
+          aria-label="壁纸预览"
+          role="img"
+        >
           <img v-if="preview.src" :src="preview.src" :style="{ filter: previewFilter }" alt="" />
         </div>
         <div class="preview-caption">
@@ -264,7 +270,7 @@ async function apply() {
   padding: 14px;
 }
 
-// 预览保持桌面常用比例，并复用同类暗化效果来呈现背景的实际亮度。
+// 预览沿用桌面的暗化规则，让上传照片以原有亮度显示。
 .library-preview {
   position: relative;
   overflow: hidden;
@@ -280,7 +286,7 @@ async function apply() {
     object-position: center 47%;
   }
 
-  &::after {
+  &.wallpaper-shaded:has(img)::after {
     position: absolute;
     inset: 0;
     background: linear-gradient(180deg, rgb(8 15 17 / 40%), transparent 45%, rgb(7 16 18 / 30%));
