@@ -300,10 +300,10 @@ function switchSettingsTab(tab: string) {
       @reload="loadApps"
       @toggle-theme="toggleGlassTheme"
     />
-    <div v-else class="glass-wallpaper" aria-hidden="true">
+    <div class="glass-wallpaper" aria-hidden="true">
       <img src="@/assets/desktop-alpine-lake.jpg" alt="" :style="{ filter: wallFilter }" />
     </div>
-    <div v-if="!workspaceCode" class="glass-scrim" aria-hidden="true"></div>
+    <div class="glass-scrim" aria-hidden="true"></div>
     <div v-if="!workspaceCode" class="center-shell">
       <aside class="sidebar">
         <button type="button" class="brand-home" title="返回个人桌面" @click="backHome">
@@ -757,6 +757,7 @@ function switchSettingsTab(tab: string) {
             <textarea
               id="appDesc"
               v-model="newDesc"
+              rows="4"
               placeholder="它可以帮你做什么？写下一点想法吧（选填）"
               maxlength="512"
             ></textarea>

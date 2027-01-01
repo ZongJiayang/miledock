@@ -194,8 +194,8 @@ async function readImage(event: Event) {
 <style scoped>
 .icon-picker {
   min-width: 0;
-  margin: 12px 0 16px;
-  padding: 10px;
+  margin: 18px 0 20px;
+  padding: 18px;
   border: 1px solid var(--glass-border);
   border-radius: 10px;
   background: var(--glass-input);
@@ -210,22 +210,25 @@ async function readImage(event: Event) {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 10px;
+}
+.icon-main {
+  gap: 14px;
 }
 .icon-preview.app-logo {
-  width: 46px;
-  height: 46px;
+  width: 58px;
+  height: 58px;
   margin-right: 4px;
 }
 .icon-symbols,
 .icon-colors {
-  margin-top: 10px;
+  margin-top: 14px;
 }
 .icon-symbols button {
-  width: 32px;
-  height: 32px;
+  width: 42px;
+  height: 42px;
   padding: 0;
-  border-radius: 7px;
+  border-radius: 10px;
 }
 button[aria-pressed='true']:not(.swatch) {
   color: var(--center-accent);
@@ -233,10 +236,10 @@ button[aria-pressed='true']:not(.swatch) {
   box-shadow: inset 0 0 0 1px var(--center-accent);
 }
 .swatch {
-  width: 21px;
-  height: 21px;
+  width: 28px;
+  height: 28px;
   padding: 0;
-  margin: 2px;
+  margin: 3px;
   border-radius: 50%;
 }
 .swatch[aria-pressed='true'] {
@@ -251,8 +254,8 @@ button[aria-pressed='true']:not(.swatch) {
   font-size: 12px;
 }
 .custom-color input {
-  width: 25px;
-  height: 25px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   cursor: pointer;
 }

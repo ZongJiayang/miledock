@@ -6,6 +6,7 @@ import { ApiError } from '@/api/auth'
 import {
   appDataApi,
   type AppDataEndpoint,
+  type AppDataEndpointsState,
   type AppDataEndpointVersion,
   type AppDataTable,
   type EndpointOp,
@@ -31,6 +32,12 @@ const operationLabels: Record<EndpointOp, string> = {
 }
 
 const versions = ref<AppDataEndpointVersion[]>([])
+const endpointsState = ref<AppDataEndpointsState>()
+const globalBusy = ref(false)
+const globalEnabled = computed(() => endpointsState.value?.endpointsEnabled === true)
+const globalDraftCount = computed(() => endpointsState.value?.draftCount ?? endpoints.value.filter((e) => e.status === 'DRAFT').length)
+const globalPublishedCount = computed(() => endpointsState.value?.publishedCount ?? endpoints.value.filter((e) => e.status === 'PUBLISHED').length)
+const globalDisabledCount = computed(() => endpointsState.value?.disabledCount ?? endpoints.value.filter((e) => e.status === 'DISABLED').length)
 const busy = ref(false)
 const error = ref('')
 const notice = ref('')
@@ -181,12 +188,14 @@ async function operate(action: () => Promise<void>) {
 
 async function load() {
   await operate(async () => {
-    const [endpointList, tableList] = await Promise.all([
+    const [endpointList, tableList, state] = await Promise.all([
       appDataApi.endpointList(props.centerCode),
       appDataApi.tableList(props.centerCode),
+      appDataApi.endpointState(props.centerCode).catch(() => undefined),
     ])
     endpoints.value = endpointList
     tables.value = tableList
+    if (state && typeof state === 'object' && !Array.isArray(state)) endpointsState.value = state
     if (!tableList.length) {
       error.value = '请先在「数据表」中导入 Schema'
       return
@@ -407,6 +416,44 @@ async function copyExample() {
   }
 }
 
+async function enableAllEndpoints() {
+  if (globalBusy.value || busy.value) return
+  if (globalDraftCount.value > 0 && !window.confirm(`将发布 ${globalDraftCount.value} 个未发布草稿并启用全部接口调用，确认继续？任一草稿校验失败将整批回滚。`)) return
+  globalBusy.value = true
+  error.value = ''
+  notice.value = ''
+  try {
+    const state = await appDataApi.endpointEnableAll({ centerCode: props.centerCode })
+    endpointsState.value = state
+    endpoints.value = await appDataApi.endpointList(props.centerCode)
+    if (selectedCode.value && endpoints.value.some((e) => e.endpointCode === selectedCode.value)) {
+      await selectEndpoint(selectedCode.value)
+    }
+    notice.value = state.publishedNow > 0 ? `已发布 ${state.publishedNow} 个草稿，接口调用已全局启用` : '接口调用已全局启用'
+  } catch (cause) {
+    error.value = cause instanceof ApiError ? cause.message : '全局启用失败，请稍后重试'
+  } finally {
+    globalBusy.value = false
+  }
+}
+
+async function toggleAllEndpoints() {
+  if (globalBusy.value || busy.value) return
+  const next = !globalEnabled.value
+  if (!next && !window.confirm('确认暂停全部接口调用？HTML 页面与本地开发调用将立即被拒绝（已发布配置不会删除）。')) return
+  globalBusy.value = true
+  error.value = ''
+  notice.value = ''
+  try {
+    endpointsState.value = await appDataApi.endpointToggleAll({ centerCode: props.centerCode, enabled: next })
+    notice.value = next ? '接口调用已全局启用' : '接口调用已暂停，调用方将收到接口已暂停提示'
+  } catch (cause) {
+    error.value = cause instanceof ApiError ? cause.message : '切换总开关失败，请稍后重试'
+  } finally {
+    globalBusy.value = false
+  }
+}
+
 function statusLabel(status: AppDataEndpoint['status']) {
   return status === 'PUBLISHED' ? '已发布' : status === 'DISABLED' ? '已禁用' : '草稿'
 }
@@ -415,6 +462,28 @@ onMounted(load)
 </script>
 
 <template>
+  <div class="endpoint-page">
+    <div class="global-bar" :data-enabled="globalEnabled">
+      <div class="global-copy">
+        <div class="global-title">
+          <strong>接口调用总开关</strong>
+          <span class="badge" :data-status="globalEnabled ? 'PUBLISHED' : 'DISABLED'">{{ globalEnabled ? '已启用' : '已暂停' }}</span>
+        </div>
+        <p v-if="globalEnabled">HTML 沙箱与本地开发均可调用已发布接口。</p>
+        <p v-else>当前暂停：HTML 与本地调用会被立即拒绝，先启用后再调试发布接口。</p>
+        <p class="global-counts">已发布 {{ globalPublishedCount }} · 草稿 {{ globalDraftCount }} · 已禁用 {{ globalDisabledCount }}</p>
+      </div>
+      <div class="global-actions">
+        <button type="button" class="global-switch" role="switch" :aria-checked="globalEnabled"
+          :aria-label="globalEnabled ? '暂停全部接口调用' : '启用全部接口调用'" :disabled="globalBusy || busy" @click="toggleAllEndpoints">
+          <span class="switch-track"><span class="switch-thumb" /></span>
+          <span>{{ globalEnabled ? '已启用' : '已暂停' }}</span>
+        </button>
+        <button type="button" class="btn btn-primary" :disabled="globalBusy || busy || endpoints.length === 0 || (globalEnabled && globalDraftCount === 0)" @click="enableAllEndpoints">
+          {{ globalBusy ? '处理中…' : '一键发布待发布草稿并启用' }}
+        </button>
+      </div>
+    </div>
   <section class="endpoint-panel" aria-label="接口配置">
     <aside class="endpoint-catalog" aria-label="接口目录">
       <header class="catalog-header">
@@ -472,14 +541,15 @@ onMounted(load)
           </button>
         </div>
       </header>
-      <div v-if="error || notice || busy" class="endpoint-feedback">
+      <div v-if="error || notice" class="endpoint-feedback">
         <p v-if="error" role="alert">{{ error }}</p>
         <p v-if="notice" role="status">{{ notice }}</p>
-        <p v-if="busy" role="status">处理中…</p>
       </div>
+      <span v-if="busy && !selected" class="busy-pill busy-pill--corner" role="status"><span class="busy-dot" aria-hidden="true" />处理中…</span>
       <div v-if="selected && !creating" class="inspector-tabs" role="group" aria-label="接口操作">
         <button v-for="item in inspectorTabs" :key="item.id" type="button"
           :aria-pressed="inspector === item.id" @click="inspector = item.id">{{ item.label }}</button>
+                <span v-if="busy" class="busy-pill" role="status"><span class="busy-dot" aria-hidden="true" />处理中…</span>
       </div>
       <div v-if="creating || selected" v-show="inspector === 'config'" class="endpoint-form">
       <div class="form-grid">
@@ -851,22 +921,39 @@ onMounted(load)
       <p v-if="!selected && !creating && !busy && !error" class="catalog-empty">请选择一个接口。</p>
     </div>
   </section>
+  </div>
 </template>
 
 <style scoped>
 /* 目录有独立滚动区，接口增多时编辑器仍从同一位置开始。 */
+.endpoint-page { display: grid; gap: 16px; min-width: 0; }
+.global-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border: 1px solid var(--center-line); border-radius: var(--center-radius); background: var(--workspace-panel); box-shadow: var(--glass-shadow); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.global-bar[data-enabled='false'] { border-color: var(--workspace-red); }
+.global-copy { display: grid; gap: 3px; min-width: 0; }
+.global-title { display: flex; align-items: center; gap: 8px; }
+.global-copy p { margin: 0; color: var(--center-muted); font-size: 12px; }
+.global-counts { font-weight: 600; }
+.global-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.global-switch { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 10px 4px 4px; color: var(--center-text); font-weight: 650; }
+.switch-track { display: inline-flex; align-items: center; width: 44px; height: 24px; padding: 3px; border-radius: 999px; background: var(--center-muted); transition: background .2s; }
+.switch-thumb { width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .2s; }
+.global-switch[aria-checked='true'] .switch-track { background: var(--center-accent); }
+.global-switch[aria-checked='true'] .switch-thumb { transform: translateX(20px); }
 .endpoint-panel {
   display: grid;
   grid-template-columns: minmax(220px, 285px) minmax(0, 1fr);
   align-items: start;
-  gap: 20px;
+  gap: 16px;
 }
-.endpoint-catalog,
+endpoint-catalog,
 .endpoint-editor {
   min-width: 0;
   border: 1px solid var(--center-line);
-  border-radius: 12px;
+  border-radius: var(--center-radius);
   background: var(--workspace-panel);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 .endpoint-editor {
   container-type: inline-size;
@@ -876,7 +963,7 @@ onMounted(load)
   top: 0;
   display: flex;
   flex-direction: column;
-  max-height: calc(100dvh - 155px);
+  max-height: calc(100dvh - 110px);
   overflow: hidden;
 }
 .catalog-header,
@@ -1027,7 +1114,7 @@ onMounted(load)
 .endpoint-form,
 .test-block,
 .versions-block {
-  padding: clamp(14px, 2vw, 24px);
+  padding: clamp(14px, 2vw, 20px);
 }
 .endpoint-heading {
   border-bottom: 1px solid var(--center-line);
@@ -1047,10 +1134,61 @@ onMounted(load)
   border-bottom: 1px solid var(--center-line);
 }
 .inspector-tabs {
+  position: relative;
   display: flex;
   gap: 6px;
   padding: 0 clamp(10px, 2vw, 24px);
   border-bottom: 1px solid var(--center-line);
+}
+.endpoint-editor {
+  position: relative;
+}
+/* 处理中浮层：绝对定位不改变布局高度，延迟淡入避免快速请求闪烁。 */
+.busy-pill {
+  position: absolute;
+  top: 50%;
+  right: clamp(10px, 2vw, 24px);
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border: 1px solid var(--center-line);
+  border-radius: 999px;
+  background: var(--workspace-panel);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: var(--center-muted);
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateY(-50%);
+  animation: busy-pill-in 0.25s ease 0.15s backwards;
+}
+.busy-pill--corner {
+  top: 14px;
+  right: 16px;
+  transform: none;
+}
+.busy-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--center-accent);
+  animation: busy-dot-pulse 1s ease-in-out infinite;
+}
+@keyframes busy-pill-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes busy-dot-pulse {
+  0%, 100% { opacity: 0.3; }
+  50% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .busy-pill { animation: none; }
+  .busy-dot { animation: none; }
 }
 .inspector-tabs button {
   padding: 11px 10px;

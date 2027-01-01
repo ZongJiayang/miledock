@@ -61,6 +61,16 @@ export interface AppDataEndpointVersion {
   publishTime: string
 }
 
+/** 接口调用总开关状态；publishedNow 为本次一键发布实际发布的接口数。 */
+export interface AppDataEndpointsState {
+  endpointsEnabled: boolean
+  publishedCount: number
+  draftCount: number
+  disabledCount: number
+  totalCount: number
+  publishedNow: number
+}
+
 export interface AppDataTestResult {
   success: boolean
   result: unknown
@@ -160,6 +170,12 @@ export const appDataApi = {
     request<AppDataEndpoint>({ path: '/appData/endpoint/rollback', method: 'POST', body }),
   endpointDisable: (body: { centerCode: string; endpointCode: string }) =>
     request<AppDataEndpoint>({ path: '/appData/endpoint/disable', method: 'POST', body }),
+  endpointState: (centerCode: string) =>
+    request<AppDataEndpointsState>({ path: '/appData/endpoint/state', query: { centerCode } }),
+  endpointEnableAll: (body: { centerCode: string }) =>
+    request<AppDataEndpointsState>({ path: '/appData/endpoint/enableAll', method: 'POST', body }),
+  endpointToggleAll: (body: { centerCode: string; enabled: boolean }) =>
+    request<AppDataEndpointsState>({ path: '/appData/endpoint/toggleAll', method: 'POST', body }),
   invoke: (body: { appCode: string; endpointCode: string; data: Record<string, unknown> }) =>
     request<unknown>({ path: '/appData/invoke', method: 'POST', body }),
 }

@@ -4,9 +4,6 @@ import { openAppCenter } from './appcenter-fixture'
 test('接口草稿提示标识格式并按关联表生成新增模板', async ({ page }) => {
   await openAppCenter(page)
   const fields = [{ name: 'quantity', type: 'INTEGER', required: true }]
-  await page.route('**/clientApi/appFunction/list?**', (route) =>
-    route.fulfill({ json: { code: 0, data: [] } }),
-  )
   await page.route('**/clientApi/appData/**', (route) => {
     const path = new URL(route.request().url()).pathname
     const data = path.endsWith('/table/list')
@@ -115,4 +112,56 @@ test('接口目录按表分组且可搜索，切换配置与调试保留草稿',
 
   await page.setViewportSize({ width: 390, height: 700 })
   expect(await workspace.locator('main').evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0)
+})
+
+
+test('接口总开关可暂停与一键启用', async ({ page }) => {
+  await openAppCenter(page)
+  const tables = [{ tableCode: 'orders', name: '订单', schema: { fields: [{ name: 'quantity', type: 'INTEGER' }] }, indexes: [] }]
+  const endpoints = [
+    { tableCode: 'orders', endpointCode: 'listOrders', name: '订单列表', op: 'FIND', draftConfig: { select: ['quantity'] }, publishedVersion: 1, status: 'PUBLISHED' },
+    { tableCode: 'orders', endpointCode: 'saveOrders', name: '保存订单', op: 'INSERT_MANY', draftConfig: {}, publishedVersion: null, status: 'DRAFT' },
+  ]
+  let enabled = false
+  let enableAllCalls = 0
+  let toggleCalls: unknown[] = []
+  await page.route('**/clientApi/appData/endpoint/state?**', (route) => route.fulfill({
+    json: { code: 0, data: { endpointsEnabled: enabled, publishedCount: 1, draftCount: 1, disabledCount: 0, totalCount: 2, publishedNow: 0 } },
+  }))
+  await page.route('**/clientApi/appData/endpoint/toggleAll', (route) => {
+    toggleCalls.push(route.request().postDataJSON())
+    enabled = true
+    return route.fulfill({ json: { code: 0, data: { endpointsEnabled: true, publishedCount: 1, draftCount: 1, disabledCount: 0, totalCount: 2, publishedNow: 0 } } })
+  })
+  await page.route('**/clientApi/appData/endpoint/enableAll', (route) => {
+    enableAllCalls++
+    enabled = true
+    return route.fulfill({ json: { code: 0, data: { endpointsEnabled: true, publishedCount: 2, draftCount: 0, disabledCount: 0, totalCount: 2, publishedNow: 1 } } })
+  })
+  await page.route('**/clientApi/appData/**', (route) => {
+    const url = new URL(route.request().url())
+    const path = url.pathname
+    if (path.endsWith('/endpoint/toggleAll')) { toggleCalls.push(route.request().postDataJSON()); enabled = true; return route.fulfill({ json: { code: 0, data: { endpointsEnabled: true, publishedCount: 1, draftCount: 1, disabledCount: 0, totalCount: 2, publishedNow: 0 } } }) }
+    if (path.endsWith('/endpoint/enableAll')) { enableAllCalls++; enabled = true; return route.fulfill({ json: { code: 0, data: { endpointsEnabled: true, publishedCount: 2, draftCount: 0, disabledCount: 0, totalCount: 2, publishedNow: 1 } } }) }
+    if (path.endsWith('/endpoint/state')) return route.fulfill({ json: { code: 0, data: { endpointsEnabled: enabled, publishedCount: 1, draftCount: 1, disabledCount: 0, totalCount: 2, publishedNow: 0 } } })
+    const data = path.endsWith('/table/list') ? tables
+      : path.endsWith('/endpoint/list') ? endpoints
+      : path.endsWith('/endpoint/get') ? endpoints.find((e) => e.endpointCode === url.searchParams.get('endpointCode'))
+      : path.endsWith('/endpoint/versions') ? []
+      : []
+    return route.fulfill({ json: { code: 0, data } })
+  })
+  await page.locator('#appGrid').getByRole('link', { name: '知识库助手' }).click()
+  const workspace = page.locator('.app-workspace')
+  await workspace.getByRole('link', { name: '接口配置', exact: true }).click()
+  const panel = workspace.getByRole('region', { name: '接口配置' })
+  await expect(workspace.getByText('接口调用总开关')).toBeVisible()
+  await expect(workspace.getByRole('switch', { name: '启用全部接口调用' })).toBeVisible()
+  await workspace.getByRole('switch', { name: '启用全部接口调用' }).click()
+  await expect(workspace.getByText('接口调用已全局启用')).toBeVisible()
+  expect(toggleCalls).toEqual([{ centerCode: 'knowledge-hub', enabled: true }])
+  page.once('dialog', (dialog) => dialog.accept())
+  await workspace.getByRole('button', { name: /一键发布待发布草稿并启用/ }).click()
+  await expect(workspace.getByText(/已发布 1 个草稿/)).toBeVisible()
+  expect(enableAllCalls).toBe(1)
 })

@@ -830,6 +830,97 @@
     width: min(480px, calc(100% - 24px));
     max-height: calc(100% - 24px);
   }
+  /* 创建应用弹窗内容较多（名称 + 图标 + 描述），单独放宽，避免拥挤小气。 */
+  .center-modal#createModal {
+    width: min(680px, calc(100% - 32px));
+    max-height: calc(100% - 32px);
+    border-radius: var(--center-radius);
+    overflow: hidden;
+
+    form {
+      display: flex;
+      flex-direction: column;
+      max-height: inherit;
+      padding: 0;
+      overflow-y: auto;
+    }
+
+    .modal-head {
+      padding: 24px 28px 4px;
+
+      h2 {
+        font-size: 21px;
+      }
+
+      .close {
+        width: 36px;
+        height: 36px;
+        min-height: 36px;
+        padding: 0;
+        display: grid;
+        place-items: center;
+        border-radius: 10px;
+      }
+    }
+
+    .modal-body {
+      padding: 8px 28px 0;
+    }
+
+    .field {
+      margin: 16px 0;
+
+      label {
+        display: block;
+        margin-bottom: 8px;
+        font-size: 14px;
+        font-weight: 600;
+      }
+
+      input,
+      textarea {
+        width: 100%;
+        padding: 12px 14px;
+        font-size: 15px;
+        line-height: 1.5;
+      }
+
+      textarea {
+        min-height: 112px;
+      }
+
+      .hint {
+        margin-top: 8px;
+        font-size: 13px;
+      }
+    }
+
+    .modal-actions {
+      gap: 12px;
+      padding: 16px 28px 24px;
+
+      .btn {
+        min-height: 42px;
+        padding: 0 22px;
+        font-size: 14px;
+      }
+    }
+
+    @media (max-width: 560px) {
+      width: calc(100% - 24px);
+      max-height: calc(100% - 24px);
+
+      .modal-head,
+      .modal-body,
+      .modal-actions {
+        padding-inline: 20px;
+      }
+
+      .modal-actions .btn {
+        flex: 1;
+      }
+    }
+  }
   .center-modal form {
     padding: 16px;
   }
@@ -1128,16 +1219,16 @@
 }
 
 .app-center-page .app-workspace {
-  --workspace-bg: #151a21;
-  --workspace-panel: #1d242d;
-  --workspace-nav: #181f27;
-  --glass-border: #313d4b;
+  --workspace-bg: transparent;
+  --workspace-panel: rgba(29, 36, 45, 0.72);
+  --workspace-nav: rgba(24, 31, 39, 0.62);
+  --glass-border: rgba(255, 255, 255, 0.08);
   --center-line: var(--glass-border);
-  --glass-chip: #27323e;
-  --glass-input: #151c24;
-  --card-bg: var(--workspace-panel);
-  --glass-shadow: none;
-  --center-soft: #233a36;
+  --glass-chip: rgba(255, 255, 255, 0.06);
+  --glass-input: rgba(15, 21, 27, 0.48);
+  --card-bg: rgba(28, 35, 43, 0.68);
+  --glass-shadow: 0 18px 48px rgba(4, 9, 14, 0.28);
+  --center-soft: rgba(110, 231, 183, 0.12);
   --workspace-blue: #9cc7ff;
   --workspace-blue-soft: #24364c;
   --workspace-amber: #f5cc8f;
@@ -1150,6 +1241,8 @@
   --accent: var(--center-accent);
   --accent-soft: var(--center-soft);
 
+  position: relative;
+  z-index: 1;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   height: 100%;
@@ -1158,13 +1251,15 @@
   color-scheme: dark;
 
   &[data-theme='light'] {
-    --workspace-bg: #f4f7fa;
-    --workspace-panel: #fff;
-    --workspace-nav: #fbfcfe;
-    --glass-border: #dbe2eb;
-    --glass-chip: #edf2f7;
-    --glass-input: #fff;
-    --center-soft: #e3f2ec;
+    --workspace-bg: transparent;
+    --workspace-panel: rgba(255, 255, 255, 0.78);
+    --workspace-nav: rgba(251, 252, 254, 0.62);
+    --glass-border: rgba(15, 23, 42, 0.06);
+    --glass-chip: rgba(15, 23, 42, 0.04);
+    --glass-input: rgba(255, 255, 255, 0.72);
+    --card-bg: rgba(255, 255, 255, 0.78);
+    --glass-shadow: 0 14px 36px rgba(15, 23, 42, 0.08);
+    --center-soft: rgba(45, 107, 85, 0.1);
     --workspace-blue: #235b9a;
     --workspace-blue-soft: #e3efff;
     --workspace-amber: #855215;
@@ -1320,25 +1415,298 @@
     padding: clamp(14px, 2vw, 28px);
   }
 
-  .workspace-page-heading {
-    margin-bottom: 18px;
-    padding-bottom: 12px;
-    border-bottom: 1px solid var(--center-line);
+  // 工作台内所有分区面板统一为同一外壳（毛玻璃面 + 细边框 + 同圆角与阴影），
+  // 概览/资料沿用 detail-card，AI 连接/接口/数据表的子面板在各自 scoped 样式中对齐同一组变量。
+  .detail-card,
+  .workspace-empty {
+    border: 1px solid var(--center-line);
+    border-radius: var(--center-radius);
+    background: var(--workspace-panel);
+    box-shadow: var(--glass-shadow);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
   }
 
-  .workspace-page-heading h2 {
-    margin: 0;
-    font-size: clamp(20px, 2.2vw, 28px);
+  .workspace-empty {
+    padding: clamp(14px, 2vw, 20px);
   }
 
-  .detail-card {
-    backdrop-filter: none;
+  .workspace-header,
+  .workspace-nav {
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
   }
 
   // 概览卡片高度由各自内容决定，文件说明较多时不会把应用信息卡拉成长块空白。
   .workspace-overview {
     align-items: start;
     gap: 16px;
+  }
+
+  .overview-refs {
+    grid-column: 1 / -1;
+  }
+
+  .overview-refs-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+
+    h3 {
+      margin: 0;
+    }
+  }
+
+  .overview-refs p[role='alert'] {
+    color: var(--workspace-red);
+  }
+
+  .btn-small {
+    padding: 2px 8px;
+    font-size: 12px;
+  }
+
+  .overview-status-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-inline-end: 6px;
+    border-radius: 50%;
+    background: var(--center-muted);
+    vertical-align: 1px;
+
+    &[data-on='true'] {
+      background: var(--center-accent);
+      box-shadow: 0 0 0 3px var(--center-soft);
+    }
+  }
+
+  .ref-list {
+    display: grid;
+    gap: 0;
+    margin: 12px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .ref-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 0;
+    border-top: 1px solid var(--center-line);
+  }
+
+  .ref-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: var(--center-soft);
+    color: var(--center-accent);
+  }
+
+  .ref-copy {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+    gap: 2px;
+  }
+
+  .ref-label {
+    color: var(--center-muted);
+    font-size: 12px;
+  }
+
+  .ref-value {
+    overflow-wrap: anywhere;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .ref-status {
+    flex: none;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: var(--glass-chip);
+    color: var(--center-muted);
+    font-size: 12px;
+    white-space: nowrap;
+
+    &[data-ok='true'] {
+      background: var(--center-soft);
+      color: var(--center-accent);
+    }
+  }
+
+  .ref-link {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 2px;
+    color: var(--center-accent);
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  .ref-hint {
+    margin: 12px 0 0;
+    color: var(--center-muted);
+    font-size: 12px;
+  }
+
+  @media (max-width: 560px) {
+    .ref-row {
+      flex-wrap: wrap;
+    }
+
+    .ref-status {
+      margin-inline-start: 48px;
+    }
+  }
+
+// 新手引导：三件套比喻 + 分步说明，沿用同一组毛玻璃变量，深浅色自动跟随。
+  .guide-card {
+    margin-top: 0;
+  }
+
+  .guide-intro {
+    color: var(--center-muted);
+    font-size: 13px;
+  }
+
+  .guide-parts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin: 12px 0;
+  }
+
+  .guide-part {
+    display: grid;
+    gap: 4px;
+    padding: 12px;
+    border: 1px solid var(--center-line);
+    border-radius: 10px;
+    background: var(--center-soft);
+    font-size: 13px;
+  }
+
+  .guide-part-icon {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: var(--workspace-panel);
+    color: var(--center-accent);
+  }
+
+  .guide-steps {
+    display: grid;
+    gap: 18px;
+    margin: 16px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .guide-step {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+
+  .guide-step-no {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--center-accent);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .guide-step-body {
+    min-width: 0;
+    font-size: 13px;
+
+    h4 {
+      margin: 3px 0 6px;
+      font-size: 15px;
+    }
+
+    p {
+      margin: 0 0 8px;
+    }
+  }
+
+  .guide-list {
+    margin: 0 0 8px;
+    padding-inline-start: 20px;
+  }
+
+  .guide-type-table {
+    width: 100%;
+    margin: 8px 0 12px;
+    border-collapse: collapse;
+    font-size: 13px;
+
+    td {
+      padding: 7px 10px;
+      border: 1px solid var(--center-line);
+      vertical-align: top;
+    }
+
+    td:first-child {
+      font-weight: 600;
+      white-space: nowrap;
+    }
+  }
+
+  .guide-step-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    color: var(--center-accent);
+    font-weight: 600;
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  .guide-shortcut {
+    display: grid;
+    gap: 6px;
+    margin-top: 18px;
+    padding: 14px;
+    border: 1px solid var(--center-line);
+    border-radius: 10px;
+    background: var(--center-soft);
+    font-size: 13px;
+
+    p {
+      margin: 0;
+    }
+  }
+
+  @media (max-width: 760px) {
+    .guide-parts {
+      grid-template-columns: 1fr;
+    }
   }
 
   .html-file-card .file-help {
@@ -1462,5 +1830,82 @@
   .schema-editor textarea {
     display: block;
     resize: vertical;
+  }
+}
+
+// 概览把常用的页面操作放在首位，应用信息与文件同排，资源摘要独占下一行。
+.app-center-page .app-workspace .workspace-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  align-items: stretch;
+  gap: 16px;
+  max-width: 1240px;
+
+  > .detail-card {
+    min-width: 0;
+    padding: clamp(14px, 2vw, 20px);
+  }
+
+  .overview-refs {
+    grid-column: 1 / -1;
+  }
+
+  .ref-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .ref-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto auto;
+    align-items: start;
+    gap: 8px 10px;
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid var(--center-line);
+    border-radius: 10px;
+  }
+
+  .ref-copy {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+
+  // 长名单只预览两行，完整内容可通过数据表、接口配置入口查看。
+  .ref-value {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .ref-status,
+  .ref-link {
+    grid-column: 2;
+    justify-self: start;
+    margin-inline-start: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .ref-status {
+    grid-row: 3;
+  }
+
+  .ref-link {
+    grid-row: 4;
+  }
+
+  .ref-link svg {
+    flex: none;
+  }
+
+  @media (max-width: 980px) {
+    grid-template-columns: minmax(0, 1fr);
+
+    .ref-list {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 }
