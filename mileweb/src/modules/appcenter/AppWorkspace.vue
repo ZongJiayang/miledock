@@ -433,7 +433,7 @@ function runDetail(appCode: string) {
                   <span class="ref-icon"><Icon :name="row.icon" :size="17" /></span>
                   <span class="ref-copy">
                     <span class="ref-label">{{ row.label }}</span>
-                    <span class="ref-value">{{ row.value }}</span>
+                    <span class="ref-value" :title="row.value">{{ row.value }}</span>
                   </span>
                   <span class="ref-status" :data-ok="row.ok">{{ row.status }}</span>
                   <RouterLink
@@ -447,8 +447,6 @@ function runDetail(appCode: string) {
                 </li>
               </ul>
               <p class="ref-hint">
-                三样都齐（小本子、已开通的传话窗口、页面文件），页面才能真正存东西、查东西。
-                还没开通的传话窗口，页面用不了——去「接口配置」里点开通。
                 第一次做应用？<RouterLink class="guide-step-link" :to="sectionLink('guide')">去新手引导一步步跟着做 <Icon name="chevronRight" :size="14" /></RouterLink>
               </p>
             </section>

@@ -1437,10 +1437,17 @@
     -webkit-backdrop-filter: blur(16px);
   }
 
-  // 概览卡片高度由各自内容决定，文件说明较多时不会把应用信息卡拉成长块空白。
+  // 常用的页面操作排在首位，应用信息同排，资源摘要另占一行。
   .workspace-overview {
-    align-items: start;
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
     gap: 16px;
+    max-width: 1240px;
+
+    > .detail-card {
+      min-width: 0;
+      padding: clamp(14px, 2vw, 20px);
+    }
   }
 
   .overview-refs {
@@ -1484,18 +1491,23 @@
 
   .ref-list {
     display: grid;
-    gap: 0;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
     margin: 12px 0 0;
     padding: 0;
     list-style: none;
   }
 
   .ref-row {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 12px 0;
-    border-top: 1px solid var(--center-line);
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto auto;
+    align-items: start;
+    gap: 8px 10px;
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid var(--center-line);
+    border-radius: 10px;
   }
 
   .ref-icon {
@@ -1511,7 +1523,8 @@
 
   .ref-copy {
     display: grid;
-    flex: 1;
+    grid-column: 2;
+    grid-row: 1 / 3;
     min-width: 0;
     gap: 2px;
   }
@@ -1521,20 +1534,31 @@
     font-size: 12px;
   }
 
+  // 长名单预览两行，完整内容可在数据表和接口配置中查看。
   .ref-value {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
     overflow-wrap: anywhere;
     font-size: 13px;
     font-weight: 600;
   }
 
+  .ref-status,
+  .ref-link {
+    grid-column: 2;
+    justify-self: start;
+    overflow-wrap: anywhere;
+  }
+
   .ref-status {
-    flex: none;
+    grid-row: 3;
     padding: 3px 8px;
     border-radius: 6px;
     background: var(--glass-chip);
     color: var(--center-muted);
     font-size: 12px;
-    white-space: nowrap;
 
     &[data-ok='true'] {
       background: var(--center-soft);
@@ -1544,14 +1568,17 @@
 
   .ref-link {
     display: inline-flex;
-    flex: none;
+    grid-row: 4;
     align-items: center;
     gap: 2px;
     color: var(--center-accent);
     font-size: 13px;
     font-weight: 600;
     text-decoration: none;
-    white-space: nowrap;
+
+    svg {
+      flex: none;
+    }
 
     &:hover {
       text-decoration: underline;
@@ -1564,13 +1591,10 @@
     font-size: 12px;
   }
 
-  @media (max-width: 560px) {
-    .ref-row {
-      flex-wrap: wrap;
-    }
-
-    .ref-status {
-      margin-inline-start: 48px;
+  @media (max-width: 980px) {
+    .workspace-overview,
+    .ref-list {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 
@@ -1830,82 +1854,5 @@
   .schema-editor textarea {
     display: block;
     resize: vertical;
-  }
-}
-
-// 概览把常用的页面操作放在首位，应用信息与文件同排，资源摘要独占下一行。
-.app-center-page .app-workspace .workspace-overview {
-  display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-  align-items: stretch;
-  gap: 16px;
-  max-width: 1240px;
-
-  > .detail-card {
-    min-width: 0;
-    padding: clamp(14px, 2vw, 20px);
-  }
-
-  .overview-refs {
-    grid-column: 1 / -1;
-  }
-
-  .ref-list {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 10px;
-  }
-
-  .ref-row {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-template-rows: auto 1fr auto auto;
-    align-items: start;
-    gap: 8px 10px;
-    min-width: 0;
-    padding: 12px;
-    border: 1px solid var(--center-line);
-    border-radius: 10px;
-  }
-
-  .ref-copy {
-    grid-column: 2;
-    grid-row: 1 / 3;
-  }
-
-  // 长名单只预览两行，完整内容可通过数据表、接口配置入口查看。
-  .ref-value {
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-  }
-
-  .ref-status,
-  .ref-link {
-    grid-column: 2;
-    justify-self: start;
-    margin-inline-start: 0;
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-
-  .ref-status {
-    grid-row: 3;
-  }
-
-  .ref-link {
-    grid-row: 4;
-  }
-
-  .ref-link svg {
-    flex: none;
-  }
-
-  @media (max-width: 980px) {
-    grid-template-columns: minmax(0, 1fr);
-
-    .ref-list {
-      grid-template-columns: minmax(0, 1fr);
-    }
   }
 }
