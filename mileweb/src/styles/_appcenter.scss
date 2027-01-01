@@ -1467,3 +1467,46 @@
     .workspace-identity .status { display: none; }
   }
 }
+
+// 表头、编辑器与工作区使用同一宽度基准，长字段只在表格自己的区域换行或滚动。
+.app-center-page .app-workspace .data-panel {
+  min-width: 0;
+
+  .table-catalog {
+    border: 1px solid var(--center-line);
+    border-radius: var(--center-radius);
+    background: var(--workspace-panel);
+  }
+
+  :is(.table-link, .table-chip, .schema-editor, .record-form-grid > label) {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  :is(.field-table-wrap, .preview-table-wrap) {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .field-table {
+    min-width: 520px;
+  }
+
+  .field-table th {
+    background: var(--glass-chip);
+    color: var(--center-muted);
+    font-weight: 600;
+  }
+
+  .field-table td {
+    max-width: 240px;
+    vertical-align: top;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .schema-editor textarea {
+    display: block;
+    resize: vertical;
+  }
+}
