@@ -39,25 +39,27 @@ function saveCached(db: IDBDatabase, key: IDBValidKey, app: HtmlAppDetail) {
   })
 }
 
-/** 只有已登录且服务端列表仍可见的应用，才检查当前账号的本地缓存。 */
+/** 摘要可能来自桌面快照。命中本机正文时，也必须在线确认应用仍可运行且版本有效。 */
 export async function loadHtmlResources(ownerId: number, summary: HtmlApp): Promise<HtmlAppDetail> {
   if (!summary.version) return htmlAppApi.get(summary.appCode)
 
   const key = [ownerId, summary.appCode]
   let db: IDBDatabase | undefined
+  let cached: CachedResources | undefined
   try {
     db = await openCache()
-    const cached = await readCached(db, key)
-    if (cached?.version === summary.version && typeof cached.source === 'string') {
-      db.close()
-      return { ...summary, source: cached.source, assets: cached.assets }
-    }
+    cached = await readCached(db, key)
   } catch {
     db?.close()
     db = undefined
   }
 
   try {
+    if (cached?.version && typeof cached.source === 'string') {
+      const current = await htmlAppApi.summary(summary.appCode)
+      if (current.version === cached.version)
+        return { ...current, source: cached.source, assets: cached.assets }
+    }
     const app = await htmlAppApi.get(summary.appCode)
     if (db) {
       // 缓存不可用或超出浏览器配额时，仍然可以运行已下载的网页。

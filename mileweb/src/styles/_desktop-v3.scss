@@ -1053,3 +1053,10 @@ body.desk .workReveal9 {
   color: #fff;
 }
 .desktop .search-wrap .clear:hover { background: rgb(255 255 255 / 22%); }
+
+.desktop .desktop-loading {
+  margin-top: 24px;
+  color: var(--desk-text-soft);
+  font-size: 13px;
+  text-align: center;
+}

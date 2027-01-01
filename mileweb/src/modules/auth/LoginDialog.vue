@@ -64,11 +64,16 @@ function describe(e: unknown, fallback: string) {
   return e instanceof ApiError ? e.message : fallback
 }
 
-function proceed() {
+async function proceed() {
   const target = ui.redirect
   ui.redirect = ''
   ui.close()
-  if (target && target !== route.fullPath) void router.push(target)
+  // 先离开用作登录背景的桌面，避免在目标页加载前后台读取应用列表。
+  try {
+    if (target && target !== route.fullPath) await router.push(target)
+  } finally {
+    void store.restoreAccount()
+  }
 }
 
 async function submitAccount() {
@@ -88,7 +93,7 @@ async function submitAccount() {
   busy.value = true
   try {
     await store.login(user, password.value, remember.value)
-    proceed()
+    await proceed()
   } catch (e) {
     error.value = describe(e, '无法连接服务器，请稍后重试')
   } finally {

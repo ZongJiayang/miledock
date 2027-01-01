@@ -95,9 +95,11 @@ watch(
 const {
   ownerId,
   htmlApps,
+  hasSnapshot,
   loading: loadingHtml,
   loadError: htmlLoadError,
   load: loadHtml,
+  recordUpload,
   appLabel,
 } = useHtmlApps(true, () => section.value.id === 'overview' || section.value.id === 'resources')
 const runner = ref<InstanceType<typeof HtmlRunner>>()
@@ -228,9 +230,11 @@ async function uploadDetailFile(event: Event) {
       centerCode: app.appCode,
       name: app.name,
     })
-    if (runner.value !== activeRunner || ownerId.value !== owner) return
+    if (ownerId.value !== owner) return
+    // 上传完成时用户可能已回到桌面，仍需更新同一账号的列表缓存。
+    recordUpload(uploaded)
+    if (runner.value !== activeRunner) return
     activeRunner?.stopApp(uploaded.appCode)
-    htmlApps.value = [uploaded, ...htmlApps.value.filter((item) => item.appCode !== uploaded.appCode)]
     emit('reload')
   } catch (cause) {
     if (
@@ -308,8 +312,8 @@ function runDetail(appCode: string) {
             <section class="detail-card html-file-card" aria-label="你的页面文件">
               <h3>你的页面文件</h3>
               <p v-if="app.status !== 'ENABLED'">应用已停用，暂时无法上传网页。</p>
-              <p v-else-if="ownerId === null || loadingHtml" role="status">正在加载文件…</p>
-              <template v-else-if="htmlLoadError">
+              <p v-else-if="ownerId === null || (!hasSnapshot && loadingHtml)" role="status">正在加载文件…</p>
+              <template v-else-if="!hasSnapshot && htmlLoadError">
                 <p role="alert">{{ htmlLoadError }}</p>
                 <button type="button" class="btn" @click="loadHtml">重新加载</button>
               </template>

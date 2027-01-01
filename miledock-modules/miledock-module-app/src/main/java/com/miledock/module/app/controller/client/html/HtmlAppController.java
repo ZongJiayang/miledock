@@ -30,6 +30,15 @@ import java.util.List;
 public class HtmlAppController {
     private final HtmlAppService apps;
 
+    /**
+     * 上传单个网页、文件夹或压缩包。成功为 HTTP 200；未登录、参数或权限错误返回 401、400 或 403，
+     * 超过应用包大小限制返回 413。
+     *
+     * @param files multipart 请求中的网页文件或应用包
+     * @param centerCode 可选 multipart 字段，应用中心编码
+     * @param name 可选 multipart 字段，应用名称，与编码成对提供
+     * @return 包含已保存应用摘要的响应
+     */
     @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(summary = "上传 HTML、文件夹或 ZIP", description = "多文件应用以 index.html 为入口")
     public ResponseEntity<CommonResult<HtmlAppRespVO>> upload(
@@ -40,12 +49,38 @@ public class HtmlAppController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(success(app));
     }
 
+    /**
+     * 列出当前账号可运行的应用，供桌面展示。无请求体或查询参数。
+     * 成功为 HTTP 200；未登录或平台账号无效时返回 401 或 403。
+     *
+     * @return 当前账号的应用摘要列表
+     */
     @GetMapping("/list")
     @Operation(summary = "列出我的 HTML 应用，不含正文")
     public ResponseEntity<CommonResult<List<HtmlAppRespVO>>> list() {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(success(apps.list()));
     }
 
+    /**
+     * 获取单个应用的最新摘要，用于确认本机缓存仍可运行。无请求体。
+     * 成功为 HTTP 200；未登录或账号无效时返回 401 或 403，应用不可访问时返回 404。
+     *
+     * @param appCode 查询参数中的网页应用编码
+     * @return 禁止浏览器缓存的应用摘要，不含正文
+     */
+    @GetMapping("/summary")
+    @Operation(summary = "校验单个 HTML 应用并读取最新摘要")
+    public ResponseEntity<CommonResult<HtmlAppRespVO>> summary(@RequestParam String appCode) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(success(apps.summary(appCode)));
+    }
+
+    /**
+     * 读取应用正文及资源供沙箱运行。无请求体。
+     * 成功为 HTTP 200；未登录或账号无效时返回 401 或 403，应用不可访问时返回 404。
+     *
+     * @param appCode 查询参数中的网页应用编码
+     * @return 禁止浏览器缓存的应用正文及资源
+     */
     @GetMapping("/get")
     @Operation(summary = "读取我的 HTML 应用及沙箱运行所需的正文")
     public ResponseEntity<CommonResult<HtmlAppRespVO>> get(@RequestParam String appCode) {

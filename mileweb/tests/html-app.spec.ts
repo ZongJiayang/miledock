@@ -188,6 +188,7 @@ test('详情上传和替换绑定同一应用，在我的空间刷新、搜索�
       return respond(app)
     }
     expect(url.searchParams.get('appCode')).toBe(app.appCode)
+    if (url.pathname.endsWith('/summary')) return respond(app)
     downloads++
     return respond({ ...app, source })
   })
@@ -270,6 +271,9 @@ test('私有网页可在新标签页打开，并复用当前会话和浏览器�
     expect(r.request().headers()['miledock-token']).toBe(account.token)
     if (r.request().url().endsWith('/list')) {
       return r.fulfill({ json: { code: 0, msg: '', data: [app] } })
+    }
+    if (new URL(r.request().url()).pathname.endsWith('/summary')) {
+      return r.fulfill({ json: { code: 0, msg: '', data: app } })
     }
     downloads++
     return r.fulfill({
@@ -367,6 +371,7 @@ test('应用详情上传 ZIP 或文件夹，沙箱加载相对路径的样式和
       app.version = String(uploads)
       return respond(app)
     }
+    if (url.pathname.endsWith('/summary')) return respond(app)
     downloads++
     return respond({ ...app, source, assets })
   })

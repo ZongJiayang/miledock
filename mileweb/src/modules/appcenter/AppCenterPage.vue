@@ -13,6 +13,7 @@ import { useMenu } from '@/stores/menu'
 import { isMenuRouteActive, type MenuItem } from '@/api/menu'
 import { appCenterApi, readAppAppearance, type AppAppearance, type AppProfile, type CenterApp } from '@/api/appCenter'
 import { loadPanel } from '@/components/loadPanel'
+import { useHtmlAppCatalog } from '@/composables/useHtmlApps'
 
 // 进入对应功能后再加载页面，避免首次打开工作台下载整套管理界面。
 const AppAccessPage = loadPanel(() => import('@/modules/appaccess/AppAccessPage.vue'))
@@ -283,6 +284,7 @@ async function saveAppProfile(appCode: string, profile: AppProfile) {
   const saved = await appCenterApi.update(appCode, profile)
   if (scope !== accountScope) return
   apps.value = apps.value.map((item) => item.appCode === saved.appCode ? saved : item)
+  useHtmlAppCatalog().refreshAfterProfileChange()
   if (loadingApps.value) void loadApps()
 }
 function switchSettingsTab(tab: string) {

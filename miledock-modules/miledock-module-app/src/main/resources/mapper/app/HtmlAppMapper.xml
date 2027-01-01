@@ -41,6 +41,12 @@
         ORDER BY a.create_time DESC, a.id DESC
     </select>
 
+    <select id="findSummaryByOwnerAndCode" resultType="com.miledock.module.app.controller.client.html.vo.HtmlAppRespVO">
+        SELECT <include refid="summary"/>, NULL::text AS source, NULL::text AS assets
+        <include refid="ownedApps"/>
+        AND a.app_code = #{appCode}
+    </select>
+
     <select id="findByOwnerAndCode" resultType="com.miledock.module.app.controller.client.html.vo.HtmlAppRespVO">
         SELECT <include refid="summary"/>, h.source, h.assets::text AS assets
         <include refid="ownedApps"/>

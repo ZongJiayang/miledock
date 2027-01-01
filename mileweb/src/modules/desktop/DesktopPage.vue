@@ -20,7 +20,7 @@ const store = useWorkspace()
 const ui = useUi()
 const wallpaper = useWallpaper()
 const router = useRouter()
-const { ownerId, htmlApps, loadError, load, appLabel } = useHtmlApps()
+const { ownerId, htmlApps, hasSnapshot, loading, loadError, load, appLabel } = useHtmlApps()
 const runner = ref<InstanceType<typeof HtmlRunner>>()
 const now = ref(new Date())
 const query = ref('')
@@ -71,10 +71,11 @@ const filtered = computed(() =>
     match: !keyword.value || store.matches(tool, keyword.value),
   })),
 )
-// 账号网页排在本机工具之前，不参与本机桌面的拖动排序与备份。
-const showHtmlApps = computed(() => true)
+// 等待首次完整布局；之后同步时保留当前图标，直到新列表一次性替换。
+const waitingForIcons = computed(() => store.isAccount && (ownerId.value === null
+  ? store.restoringAccount
+  : !hasSnapshot.value && !loadError.value))
 const visibleHtmlApps = computed(() => {
-  if (!showHtmlApps.value) return []
   return htmlApps.value.map((app) => {
     const label = appLabel(app)
     const match =
@@ -286,6 +287,11 @@ function toggleOrganizeFromMenu() {
   menu.value = null
   toggleOrganize()
 }
+async function syncApps() {
+  if (ownerId.value === null || loading.value) return
+  if (await load()) ui.toast('应用已同步')
+  else if (loadError.value) ui.toast(loadError.value)
+}
 function openAppCenter(section?: 'discover') {
   settingsOpen.value = false
   menu.value = null
@@ -346,15 +352,16 @@ onBeforeUnmount(() => {
       <div class="date" id="date">{{ date }}</div>
       <DesktopSearch v-model="query" :tools="tools" @launch-first="openSelected" />
       <button
-        v-if="showHtmlApps && loadError"
+        v-if="!hasSnapshot && loadError"
         type="button"
         class="html-load-error"
         :title="loadError"
-        @click="load"
+        @click="syncApps"
       >
-        HTML 应用加载失败，点击重试
+        应用同步失败，点击重试
       </button>
-      <div class="desktop-grid" id="desktopGrid">
+      <p v-if="waitingForIcons" class="desktop-loading" role="status">正在准备桌面应用…</p>
+      <div v-else class="desktop-grid" id="desktopGrid">
         <button
           v-for="{ app, label, match, appearance } in visibleHtmlApps"
           :key="`html:${app.appCode}`"
@@ -465,7 +472,7 @@ onBeforeUnmount(() => {
           <span class="icon-label">{{ tag.name }}</span>
         </div>
       </div>
-      <div v-if="!hasVisibleIcons" class="desk-empty" role="status">
+      <div v-if="!waitingForIcons && !hasVisibleIcons" class="desk-empty" role="status">
         <span>{{ keyword ? `没有找到「${query.trim()}」对应的图标` : '这个分类下还没有图标' }}</span>
         <button type="button" @click="clearDesktopFilter">显示全部</button>
       </div>
@@ -490,6 +497,18 @@ onBeforeUnmount(() => {
           @click="openAppCenter('discover')"
         >
           <Icon name="compass" :size="20" />
+        </button>
+        <button
+          v-if="ownerId !== null"
+          type="button"
+          class="dock-btn"
+          data-tip="同步应用"
+          aria-label="同步应用"
+          :aria-busy="loading"
+          :disabled="loading"
+          @click="syncApps"
+        >
+          <Icon name="sync" :size="19" />
         </button>
         <span class="dock-sep"></span>
         <button

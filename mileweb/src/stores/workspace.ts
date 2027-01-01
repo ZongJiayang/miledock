@@ -22,6 +22,8 @@ export const useWorkspace = defineStore('workspace', () => {
   const authMode = ref<AuthMode | null>(getSessionMode())
   // 账密登录后的后端账号编号；游客与未登录为 null。
   const accountId = ref<number | null>(null)
+  // 初次恢复身份期间，桌面等待私有图标摘要，避免先显示一份不完整的布局。
+  const restoringAccount = ref(authMode.value === 'account')
   const signed = computed(() => authMode.value !== null)
   const isAccount = computed(() => authMode.value === 'account')
   const isGuest = computed(() => authMode.value === 'guest')
@@ -101,24 +103,33 @@ export const useWorkspace = defineStore('workspace', () => {
     })
   }
 
-  /** 按密码策略登录，登录成功后保存会话并在后台加载账号身份。 */
+  /** 按密码策略登录，登录成功后保存会话，由登录入口在跳转完成后恢复账号身份。 */
   async function login(username: string, password: string, remember: boolean) {
     const session = await authApi.login(username, password)
     authMode.value = 'account'
     const ok = saveLogin(session, remember)
     useUi().toast(ok ? '欢迎回来，' + data.me.name : '浏览器存储不可用，登录仅本次有效')
-    void restoreAccount()
   }
 
   let accountRestoration: Promise<void> | undefined
+  let confirmedToken: string | null = null
+
+  // 其他标签页能替换共享令牌，私有缓存写入前需确认令牌仍属于已校验账号。
+  function isCurrentAccountSession() {
+    return isAccount.value && accountId.value !== null && confirmedToken !== null && getToken() === confirmedToken
+  }
   const renewBeforeMs = 60_000
 
   /** 首屏和路由守卫共用同一次校验，避免并发消耗同一刷新令牌。 */
   function restoreAccount() {
     if (!isAccount.value) return
-    accountRestoration ??= validateAccount().finally(() => {
-      accountRestoration = undefined
-    })
+    if (!accountRestoration) {
+      restoringAccount.value = true
+      accountRestoration = validateAccount().finally(() => {
+        restoringAccount.value = false
+        accountRestoration = undefined
+      })
+    }
     return accountRestoration
   }
 
@@ -139,7 +150,10 @@ export const useWorkspace = defineStore('workspace', () => {
     const checkedToken = getToken()
     try {
       const user = await authApi.userInfo()
-      if (isAccount.value && getToken() === checkedToken) accountId.value = user.accountId
+      if (isAccount.value && getToken() === checkedToken) {
+        confirmedToken = checkedToken
+        accountId.value = user.accountId
+      }
     } catch (error) {
       // 请求期间退出或在其他标签页续签时，旧请求不能清理新会话。
       if (!isAccount.value || getToken() !== checkedToken) return
@@ -206,6 +220,7 @@ export const useWorkspace = defineStore('workspace', () => {
     ...toRefs(data),
     authMode,
     accountId,
+    restoringAccount,
     signed,
     isAccount,
     isGuest,
@@ -223,6 +238,7 @@ export const useWorkspace = defineStore('workspace', () => {
     removeTag,
     login,
     restoreAccount,
+    isCurrentAccountSession,
     loginGuest,
     logout,
     reset,

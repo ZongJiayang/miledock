@@ -22,6 +22,7 @@ export interface HtmlAppDetail extends HtmlApp {
 
 export const htmlAppApi = {
   list: () => request<HtmlApp[]>({ path: '/htmlApp/list' }),
+  summary: (appCode: string) => request<HtmlApp>({ path: '/htmlApp/summary', query: { appCode } }),
   get: (appCode: string) => request<HtmlAppDetail>({ path: '/htmlApp/get', query: { appCode } }),
   upload(files: File[], target?: { centerCode: string; name: string }) {
     const body = new FormData()

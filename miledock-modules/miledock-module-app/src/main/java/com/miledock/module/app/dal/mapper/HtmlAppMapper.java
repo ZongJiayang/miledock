@@ -16,5 +16,8 @@ public interface HtmlAppMapper {
 
     List<HtmlAppRespVO> listByOwner(@Param("ownerId") long ownerId);
 
+    /** 按所有者查找可运行应用的摘要，避免加载正文与静态文件。 */
+    HtmlAppRespVO findSummaryByOwnerAndCode(@Param("ownerId") long ownerId, @Param("appCode") String appCode);
+
     HtmlAppRespVO findByOwnerAndCode(@Param("ownerId") long ownerId, @Param("appCode") String appCode);
 }

@@ -90,6 +90,21 @@ public class HtmlAppServiceImpl implements HtmlAppService {
         return apps.listByOwner(ownerId());
     }
 
+    /**
+     * 校验已缓存的应用仍可运行，并提供最新版本用于选择本机正文或重新下载。
+     * 仅执行当前账号范围内的查询，不更新应用。
+     *
+     * @param appCode 网页应用编码
+     * @return 可运行应用的最新摘要
+     * @throws com.miledock.framework.common.exception.ServiceException 账号无效或应用不可访问
+     */
+    @Override
+    public HtmlAppRespVO summary(String appCode) {
+        HtmlAppRespVO app = apps.findSummaryByOwnerAndCode(ownerId(), appCode);
+        require(app != null, HTTP_404);
+        return app;
+    }
+
     @Override
     public HtmlAppRespVO get(String appCode) {
         HtmlAppRespVO app = apps.findByOwnerAndCode(ownerId(), appCode);

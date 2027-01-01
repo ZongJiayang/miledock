@@ -32,6 +32,7 @@ export const paths: Record<string, string> = {
   copy: 'M8 8h12v12H8zM16 8V4H4v12h4',
   download: 'M12 3v12m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2',
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
+  sync: 'M20 11a8 8 0 0 0-14-5L3 9m0-6v6h6m-5 4a8 8 0 0 0 14 5l3-3m0 6v-6h-6',
   undo: 'M9 14 4 9l5-5M4 9h11a5 5 0 1 1 0 10h-3',
   image: 'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M8 9h.1',
   cal: 'M3 5h18v16H3zM3 10h18M8 3v4m8-4v4',
