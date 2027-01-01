@@ -6,16 +6,19 @@ import AppTileIcon from '@/components/AppTileIcon.vue'
 import AppIconPicker from './AppIconPicker.vue'
 import AppWorkspace from './AppWorkspace.vue'
 import { ApiError } from '@/api/auth'
-import AppAccessPage from '@/modules/appaccess/AppAccessPage.vue'
-import UsersPage from '@/modules/system/UsersPage.vue'
-import RolesPage from '@/modules/system/RolesPage.vue'
-import PermissionsPage from '@/modules/system/PermissionsPage.vue'
-import MenusPage from '@/modules/system/MenusPage.vue'
 import { useUi } from '@/stores/ui'
 import { useWorkspace } from '@/stores/workspace'
 import { useMenu } from '@/stores/menu'
 import { isMenuRouteActive, type MenuItem } from '@/api/menu'
 import { appCenterApi, readAppAppearance, type AppAppearance, type CenterApp } from '@/api/appCenter'
+import { loadPanel } from '@/components/loadPanel'
+
+// 进入对应功能后再加载页面，避免首次打开工作台下载整套管理界面。
+const AppAccessPage = loadPanel(() => import('@/modules/appaccess/AppAccessPage.vue'))
+const UsersPage = loadPanel(() => import('@/modules/system/UsersPage.vue'))
+const RolesPage = loadPanel(() => import('@/modules/system/RolesPage.vue'))
+const PermissionsPage = loadPanel(() => import('@/modules/system/PermissionsPage.vue'))
+const MenusPage = loadPanel(() => import('@/modules/system/MenusPage.vue'))
 
 // 应用中心各菜单共用一个内容滚动区，侧栏和顶栏始终保留。
 const route = useRoute()

@@ -1,25 +1,46 @@
-import { computed, ref, watch } from 'vue'
+import { computed, ref, toValue, watch, type MaybeRefOrGetter } from 'vue'
 import { ApiError } from '@/api/auth'
 import { htmlAppApi, type HtmlApp } from '@/api/htmlApp'
+import { getToken } from '@/api/storage'
 import { useWorkspace } from '@/stores/workspace'
 
-/** 私有应用只在当前页面保留摘要，不写入跨账号共享的本机工作区。 */
-export function useHtmlApps(enabled = true) {
+const pendingLists = new Map<number, { token: string | null; request: Promise<HtmlApp[]> }>()
+
+/** 同一账号和令牌只共享进行中的请求，已经返回的私有列表仍由各页面持有。 */
+function requestList(ownerId: number) {
+  const token = getToken()
+  const pending = pendingLists.get(ownerId)
+  if (pending?.token === token) return pending.request
+
+  const request = htmlAppApi.list().finally(() => {
+    if (pendingLists.get(ownerId)?.request === request) pendingLists.delete(ownerId)
+  })
+  pendingLists.set(ownerId, { token, request })
+  return request
+}
+
+/** 进入需要网页文件的功能区时再读取账号的文件摘要。 */
+export function useHtmlApps(enabled = true, loadOnEntry: MaybeRefOrGetter<boolean> = true) {
   const store = useWorkspace()
   const ownerId = computed(() => (enabled && store.isAccount ? store.accountId : null))
   const htmlApps = ref<HtmlApp[]>([])
   const loading = ref(false)
   const loadError = ref('')
   let requestId = 0
+  let loaded = false
 
   async function load() {
-    if (ownerId.value === null) return
+    const owner = ownerId.value
+    if (owner === null) return
     const id = ++requestId
     loading.value = true
     loadError.value = ''
     try {
-      const apps = await htmlAppApi.list()
-      if (id === requestId) htmlApps.value = apps
+      const apps = await requestList(owner)
+      if (id === requestId && ownerId.value === owner) {
+        htmlApps.value = apps
+        loaded = true
+      }
     } catch (cause) {
       if (id === requestId)
         loadError.value = cause instanceof ApiError ? cause.message : '无法加载 HTML 应用'
@@ -30,13 +51,20 @@ export function useHtmlApps(enabled = true) {
 
   watch(
     ownerId,
-    (owner, _, onCleanup) => {
+    (_owner, _, onCleanup) => {
       htmlApps.value = []
       loadError.value = ''
       loading.value = false
-      if (owner !== null) void load()
+      loaded = false
       // 离开页面或切换账号后丢弃原请求的结果。
       onCleanup(() => requestId++)
+    },
+    { immediate: true },
+  )
+  watch(
+    [ownerId, () => toValue(loadOnEntry)],
+    ([owner, shouldLoad]) => {
+      if (owner !== null && shouldLoad && !loaded && !loading.value) void load()
     },
     { immediate: true },
   )

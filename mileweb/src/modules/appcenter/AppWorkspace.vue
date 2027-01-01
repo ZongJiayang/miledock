@@ -8,8 +8,11 @@ import AppTileIcon from '@/components/AppTileIcon.vue'
 import Icon from '@/components/Icon.vue'
 import { useHtmlApps } from '@/composables/useHtmlApps'
 import HtmlRunner from '@/runtime/HtmlRunner.vue'
-import AppBackendPanel from './AppBackendPanel.vue'
-import AppDataAiImport from './data/AppDataAiImport.vue'
+import { loadPanel } from '@/components/loadPanel'
+
+// 进入对应功能后再加载页面，避免首次打开工作台下载整套管理界面。
+const AppBackendPanel = loadPanel(() => import('./AppBackendPanel.vue'))
+const AppDataAiImport = loadPanel(() => import('./data/AppDataAiImport.vue'))
 
 const props = defineProps<{
   app?: CenterApp
@@ -91,7 +94,7 @@ const {
   loadError: htmlLoadError,
   load: loadHtml,
   appLabel,
-} = useHtmlApps()
+} = useHtmlApps(true, () => section.value.id === 'overview' || section.value.id === 'resources')
 const runner = ref<InstanceType<typeof HtmlRunner>>()
 const uploadingHtml = ref(false)
 const htmlBusy = computed(() => uploadingHtml.value || !!runner.value?.opening)

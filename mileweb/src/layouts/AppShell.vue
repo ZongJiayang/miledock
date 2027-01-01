@@ -154,9 +154,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', shortcut))
   <div id="pageScroll9" ref="scroll" @scroll.passive="onScroll">
     <RouterView v-slot="{ Component }">
       <component v-if="runPage" :is="Component" :key="route.fullPath" />
-      <Transition v-else-if="desk || appCenter" name="desk-route">
-        <component :is="Component" :key="desk ? 'desk' : 'appcenter'" />
-      </Transition>
+      <!-- 两个页面均为固定全屏，切换时立即卸载旧页面，避免两层毛玻璃同时合成。 -->
+      <component v-else-if="desk || appCenter" :is="Component" :key="desk ? 'desk' : 'appcenter'" />
       <template v-else>
         <div v-if="market" id="hero" class="hero compact">
           <h1 id="h1">{{ route.path === '/fav' ? '我的收藏' : '小游戏' }}</h1>

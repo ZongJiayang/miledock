@@ -38,11 +38,8 @@ const menu = ref<{
 } | null>(null)
 
 const weekdays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六']
-const time = computed(() =>
-  new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false }).format(
-    now.value,
-  ),
-)
+const clockFormat = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })
+const time = computed(() => clockFormat.format(now.value))
 const date = computed(
   () => `${now.value.getMonth() + 1}月${now.value.getDate()}日 ${weekdays[now.value.getDay()]}`,
 )
@@ -153,14 +150,24 @@ const tileColors: Record<number, string> = {
   8: 'tile-yellow',
 }
 
-// 单击打开、双击编辑：单击延后一小段时间执行，双击时取消待执行的打开。
+// 鼠标保留双击编辑窗口，先显示按下反馈。触屏和辅助技术的激活立即打开。
+const pendingIcon = ref<number | string>()
 let clickTimer: ReturnType<typeof setTimeout> | undefined
-function schedule(action: () => void) {
-  clearTimeout(clickTimer)
-  clickTimer = setTimeout(action, 210)
+function schedule(event: PointerEvent, icon: number | string, action: () => void) {
+  cancelScheduled()
+  if (event.pointerType === 'touch' || event.detail === 0) {
+    action()
+    return
+  }
+  pendingIcon.value = icon
+  clickTimer = setTimeout(() => {
+    pendingIcon.value = undefined
+    action()
+  }, 210)
 }
 function cancelScheduled() {
   clearTimeout(clickTimer)
+  pendingIcon.value = undefined
 }
 function openTool(id: number) {
   ui.run(id)
@@ -317,7 +324,13 @@ function escape(event: KeyboardEvent) {
 
 let timer: number
 onMounted(() => {
-  timer = window.setInterval(() => (now.value = new Date()), 1000)
+  // 桌面只显示到分钟，秒级校时不触发无意义的渲染。
+  timer = window.setInterval(() => {
+    const current = new Date()
+    if (Math.floor(current.getTime() / 60_000) !== Math.floor(now.value.getTime() / 60_000)) {
+      now.value = current
+    }
+  }, 1000)
   document.addEventListener('click', outside)
   document.addEventListener('keydown', escape)
 })
@@ -385,7 +398,7 @@ onBeforeUnmount(() => {
           :key="tool.id"
           class="desk-icon"
           :class="{
-            selected: selected === tool.id,
+            selected: selected === tool.id || pendingIcon === tool.id,
             dragging: dragged === tool.id,
             'drop-target': dropTarget === tool.id,
           }"
@@ -398,7 +411,7 @@ onBeforeUnmount(() => {
           :title="`${tool.name} · 单击打开 / 双击编辑`"
           :style="{ opacity: match ? '1' : '.22', pointerEvents: match ? 'auto' : 'none' }"
           draggable="true"
-          @click="schedule(() => openTool(tool.id))"
+          @click="schedule($event as PointerEvent, tool.id, () => openTool(tool.id))"
           @dblclick="editTool(tool.id)"
           @dragstart="dragStart($event, tool.id)"
           @dragend="dragEnd"
@@ -429,6 +442,7 @@ onBeforeUnmount(() => {
           v-for="tag in visibleTags"
           :key="tag.id"
           class="desk-icon tag-icon"
+          :class="{ selected: pendingIcon === tag.id }"
           role="button"
           tabindex="0"
           data-category="tag"
@@ -436,7 +450,7 @@ onBeforeUnmount(() => {
           :data-tag-id="tag.id"
           :aria-label="tag.name"
           :title="`${tag.name} · 单击打开 / 双击编辑`"
-          @click="schedule(() => openTag(tag))"
+          @click="schedule($event as PointerEvent, tag.id, () => openTag(tag))"
           @dblclick="editTag(tag.id)"
           @contextmenu="openTagContext($event, tag.id)"
           @keydown.enter="openTag(tag)"

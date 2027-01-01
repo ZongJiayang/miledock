@@ -3,9 +3,12 @@ import { computed, ref, watch } from 'vue'
 import { ApiError } from '@/api/auth'
 import { appFunctionApi, type AppFunction, type FunctionTestResult } from '@/api/appFunction'
 import Icon from '@/components/Icon.vue'
-import AppDataTablesTab from './data/AppDataTablesTab.vue'
-import AppDataEndpointsTab from './data/AppDataEndpointsTab.vue'
 import AppDataPreviewTab from './data/AppDataPreviewTab.vue'
+import { loadPanel } from '@/components/loadPanel'
+
+// 进入对应功能后再加载页面，避免首次打开工作台下载整套管理界面。
+const AppDataTablesTab = loadPanel(() => import('./data/AppDataTablesTab.vue'))
+const AppDataEndpointsTab = loadPanel(() => import('./data/AppDataEndpointsTab.vue'))
 
 const props = defineProps<{
   centerCode: string
