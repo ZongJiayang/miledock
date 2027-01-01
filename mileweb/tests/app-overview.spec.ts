@@ -40,8 +40,8 @@ test('概览展示做到哪一步与新手指南，工作台使用毛玻璃', as
   await expect(guide.getByRole('heading', { name: /安排传话窗口/ })).toBeVisible()
   await expect(guide.getByRole('heading', { name: /从头到尾试一遍/ })).toBeVisible()
   await expect(guide.getByRole('link', { name: /去看页面怎么和窗口接上/ })).toBeVisible()
-  // 毛玻璃：壁纸图存在且卡片有 backdrop blur，工作台容器透明
-  await expect(page.locator('.app-center-page .glass-wallpaper img')).toHaveJSProperty('complete', true)
+  // 默认纯色仍经毛玻璃层渲染，工作台卡片保留背景模糊。
+  await expect(page.locator('.app-center-page .glass-wallpaper')).toHaveCSS('background-color', 'rgb(22, 59, 60)')
   await expect(workspace).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
   await expect.poll(() => workspace.locator('.detail-card').first().evaluate((el) => getComputedStyle(el).backdropFilter)).toBe('blur(12px)')
   await page.screenshot({ path: 'test-results/overview-glass.png' })

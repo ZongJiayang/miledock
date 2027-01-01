@@ -4,7 +4,7 @@ import AppDialog from '@/components/AppDialog.vue'
 import Icon from '@/components/Icon.vue'
 import { useUi } from '@/stores/ui'
 import {
-  loadWallpaperImage, presets, useWallpaper, type WallpaperChoice,
+  defaultWallpaper, loadWallpaperImage, presets, useWallpaper, type WallpaperChoice,
 } from '@/stores/wallpaper'
 import { prepareWallpaper } from './wallpaperUpload'
 
@@ -16,7 +16,7 @@ const categories = [
   { id: 'local', name: '本地上传', icon: 'share' },
 ] as const
 const colors = [
-  { name: '墨青', value: '#163b3c' },
+  { name: '墨青', value: defaultWallpaper.color },
   { name: '深海蓝', value: '#213c61' },
   { name: '暮紫', value: '#4a355f' },
   { name: '苔绿', value: '#425345' },
@@ -24,7 +24,7 @@ const colors = [
   { name: '石墨灰', value: '#343941' },
 ]
 const category = ref<(typeof categories)[number]['id']>(
-  wallpaper.ready ? wallpaper.choice.kind : 'preset',
+  wallpaper.choice.kind,
 )
 const draft = shallowRef<{ choice: WallpaperChoice; name: string; src?: string; color?: string }>()
 const selected = computed(() => draft.value?.choice ?? wallpaper.choice)
@@ -36,7 +36,8 @@ const error = ref('')
 let request = 0
 
 const canApply = computed(() => {
-  if (!draft.value || loading.value || applying.value || !wallpaper.ready) return false
+  if (!draft.value || loading.value || applying.value) return false
+  if (wallpaper.restoring) return true
   const current = wallpaper.choice
   const next = draft.value.choice
   if (next.kind === 'preset' && current.kind === 'preset') return next.id !== current.id
@@ -109,8 +110,8 @@ async function pickFile(event: Event) {
 }
 
 function previewDefault() {
-  category.value = 'preset'
-  void pickPreset(presets[0])
+  category.value = 'color'
+  pickColor(defaultWallpaper.color, '墨青')
 }
 
 async function apply() {

@@ -117,7 +117,7 @@ test('应用中心默认暗色毛玻璃，主题切换持久化并与工作台�
   await openAppCenter(page)
   const center = page.locator('.app-center-page')
   await expect(center).toHaveAttribute('data-glass', 'dark')
-  await expect(center.locator('.glass-wallpaper img')).toHaveJSProperty('complete', true)
+  await expect(center.locator('.glass-wallpaper')).toHaveCSS('background-color', 'rgb(22, 59, 60)')
   await expect
     .poll(() =>
       center.locator('.glass-scrim').evaluate((el) => getComputedStyle(el).backdropFilter),
@@ -134,7 +134,7 @@ test('应用中心默认暗色毛玻璃，主题切换持久化并与工作台�
   await expect(workspace).toHaveAttribute('data-theme', 'light')
   // 工作台与应用中心共用毛玻璃壁纸，容器本身透明、卡片带模糊。
   await expect(workspace).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
-  await expect(center.locator('.glass-wallpaper img')).toHaveJSProperty('complete', true)
+  await expect(center.locator('.glass-wallpaper')).toHaveCSS('background-color', 'rgb(22, 59, 60)')
   await expect
     .poll(() =>
       workspace.locator('.detail-card').first().evaluate((el) => getComputedStyle(el).backdropFilter),

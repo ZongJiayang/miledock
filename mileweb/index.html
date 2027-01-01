@@ -5,7 +5,22 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <link rel="icon" href="/src/assets/logo.svg" />
     <title>MileDock · 个人工具平台</title>
+    <style>
+      html[data-wallpaper-startup] { background: var(--startup-wallpaper-color, #163b3c); }
+      html[data-wallpaper-startup] body { background: transparent; transition: none; }
+    </style>
     <script>
+      // 在脚本分包加载前绘制纯色，避免刷新时浏览器先绘制默认白底。
+      var path = location.hash.slice(1).split('?')[0]
+      if (/^\/?(?:home|login|appcenter(?:\/.*)?|appAccess|systemUsers|systemRoles|systemPermissions|systemMenus)?\/?$/.test(path)) {
+        document.documentElement.dataset.wallpaperStartup = ''
+        try {
+          var color = localStorage.getItem('miledock.wallpaper.startup-color')
+          if (/^#[0-9a-f]{6}$/i.test(color || '')) {
+            document.documentElement.style.setProperty('--startup-wallpaper-color', color)
+          }
+        } catch (e) {}
+      }
       // 首屏渲染前恢复主题，避免深色模式下先闪一下浅色。
       try {
         var saved = JSON.parse(localStorage.getItem('miledock.web.v1') || '{}')

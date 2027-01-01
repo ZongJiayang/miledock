@@ -12,13 +12,13 @@
   isolation: isolate;
   overflow: hidden;
   color: #fafcfb;
-  background: #253638;
+  background: #163b3c;
 }
 
 .desktop .wallpaper {
   position: absolute;
   inset: 0;
-  background: #334649;
+  background: #163b3c;
 }
 
 .desktop .wallpaper img {
@@ -29,7 +29,7 @@
   object-position: center 47%;
 }
 
-.desktop .wallpaper::after {
+.desktop .wallpaper:has(img)::after {
   content: '';
   position: absolute;
   inset: 0;
