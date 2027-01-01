@@ -130,8 +130,9 @@ public class DataServiceImpl implements DataService {
         // 锁行保证并发更新串行执行，后续索引重建与记录内容保持一致。
         List<DataRecordRow> locked = records.lockByIds(context.appId(), table.getId(), context.env().name(),
                 command.ids());
-        if (locked.isEmpty()) {
-            throw new ServiceException(AppDataErrors.EXECUTION_ERROR);
+        // ids 必须是列表返回的记录主键 id；任一不存在（或已删除）整体拒绝，避免部分更新。
+        if (locked.size() != command.ids().size()) {
+            throw new ServiceException(AppDataErrors.RECORD_NOT_FOUND);
         }
         int updated = 0;
         for (DataRecordRow row : locked) {
@@ -165,8 +166,9 @@ public class DataServiceImpl implements DataService {
         AppDataTableDO table = requireEnabledTable(context, tableCode);
         List<DataRecordRow> locked = records.lockByIds(context.appId(), table.getId(), context.env().name(),
                 command.ids());
-        if (locked.isEmpty()) {
-            return 0;
+        // 与更新一致：ids 必须是列表返回的记录主键 id，任一不存在整体拒绝，避免误删子集。
+        if (locked.size() != command.ids().size()) {
+            throw new ServiceException(AppDataErrors.RECORD_NOT_FOUND);
         }
         List<Long> ids = locked.stream().map(DataRecordRow::getId).toList();
         int deleted = records.softDelete(context.appId(), table.getId(), context.env().name(), ids,

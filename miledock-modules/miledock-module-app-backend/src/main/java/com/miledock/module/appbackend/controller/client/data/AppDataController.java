@@ -9,6 +9,9 @@ import com.miledock.framework.common.exception.ServiceException;
 import com.miledock.framework.common.result.CommonResult;
 import com.miledock.module.appbackend.controller.client.data.vo.AppDataClearRespVO;
 import com.miledock.module.appbackend.controller.client.data.vo.AppDataEndpointRefReqVO;
+import com.miledock.module.appbackend.controller.client.data.vo.AppDataEndpointsRefReqVO;
+import com.miledock.module.appbackend.controller.client.data.vo.AppDataEndpointsStateRespVO;
+import com.miledock.module.appbackend.controller.client.data.vo.AppDataEndpointsToggleReqVO;
 import com.miledock.module.appbackend.controller.client.data.vo.AppDataEndpointRespVO;
 import com.miledock.module.appbackend.controller.client.data.vo.AppDataEndpointRollbackReqVO;
 import com.miledock.module.appbackend.controller.client.data.vo.AppDataEndpointSaveReqVO;
@@ -187,6 +190,27 @@ public class AppDataController {
     public ResponseEntity<CommonResult<AppDataEndpointRespVO>> endpointDisable(
             @RequestBody @Valid AppDataEndpointRefReqVO request) {
         return privateResponse(endpointService.disable(request.centerCode(), request.endpointCode()));
+    }
+
+    @GetMapping("/endpoint/state")
+    @Operation(summary = "查询接口调用总开关状态与计数")
+    public ResponseEntity<CommonResult<AppDataEndpointsStateRespVO>> endpointState(
+            @RequestParam String centerCode) {
+        return privateResponse(endpointService.state(centerCode));
+    }
+
+    @PostMapping("/endpoint/enableAll")
+    @Operation(summary = "一键发布未发布草稿并启用全部接口调用")
+    public ResponseEntity<CommonResult<AppDataEndpointsStateRespVO>> endpointEnableAll(
+            @RequestBody @Valid AppDataEndpointsRefReqVO request) {
+        return privateResponse(endpointService.enableAll(request.centerCode()));
+    }
+
+    @PostMapping("/endpoint/toggleAll")
+    @Operation(summary = "切换接口调用总开关")
+    public ResponseEntity<CommonResult<AppDataEndpointsStateRespVO>> endpointToggleAll(
+            @RequestBody @Valid AppDataEndpointsToggleReqVO request) {
+        return privateResponse(endpointService.toggle(request.centerCode(), request.enabled()));
     }
 
     // ==================== HTML 应用调用 ====================

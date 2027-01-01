@@ -6,6 +6,7 @@ import com.miledock.module.appbackend.controller.client.data.vo.AppDataEndpointS
 import com.miledock.module.appbackend.controller.client.data.vo.AppDataEndpointTestReqVO;
 import com.miledock.module.appbackend.controller.client.data.vo.AppDataEndpointTestRespVO;
 import com.miledock.module.appbackend.controller.client.data.vo.AppDataEndpointVersionRespVO;
+import com.miledock.module.appbackend.controller.client.data.vo.AppDataEndpointsStateRespVO;
 import com.miledock.module.appbackend.dal.dataobject.AppDataEndpointDO;
 import com.miledock.module.appbackend.dal.dataobject.AppDataEndpointVersionDO;
 import com.miledock.module.appbackend.dal.dataobject.AppDataTableDO;
@@ -214,6 +215,89 @@ public class AppDataEndpointServiceImpl implements AppDataEndpointService {
         endpoints.updatePublished(appId, found.getId(), found.getPublishedVersion(),
                 EndpointStatus.DISABLED.name(), ownerId);
         return toResp(endpoints.findById(appId, found.getId()), null);
+    }
+
+    @Override
+    public AppDataEndpointsStateRespVO state(String centerCode) {
+        long ownerId = access.ownerId();
+        AppDataTableMapper.ApplicationState state = requireState(ownerId, centerCode);
+        return buildState(state.appId(), state.endpointsEnabled(), 0);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public AppDataEndpointsStateRespVO enableAll(String centerCode) {
+        long ownerId = access.ownerId();
+        AppDataTableMapper.ApplicationState state = requireState(ownerId, centerCode);
+        // 1. 发布所有待发布草稿（含已发布后改过草稿的接口），任一校验失败整批回滚，避免半发布状态。
+        int publishedNow = 0;
+        for (AppDataEndpointDO endpoint : endpoints.list(state.appId())) {
+            if (needsPublish(endpoint)) {
+                publish(centerCode, endpoint.getEndpointCode());
+                publishedNow++;
+            }
+        }
+        // 2. 全部发布成功后打开总开关，HTML 应用随即可以调用已发布接口。
+        tables.updateEndpointsEnabled(state.appId(), true, ownerId);
+        return buildState(state.appId(), true, publishedNow);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public AppDataEndpointsStateRespVO toggle(String centerCode, boolean enabled) {
+        long ownerId = access.ownerId();
+        AppDataTableMapper.ApplicationState state = requireState(ownerId, centerCode);
+        tables.updateEndpointsEnabled(state.appId(), enabled, ownerId);
+        return buildState(state.appId(), enabled, 0);
+    }
+
+    private AppDataTableMapper.ApplicationState requireState(long ownerId, String centerCode) {
+        AppDataTableMapper.ApplicationState state = tables.findApplicationStateByCenter(ownerId, centerCode);
+        if (state == null) {
+            throw new ServiceException(AppDataErrors.APP_NOT_FOUND);
+        }
+        return state;
+    }
+
+    private AppDataEndpointsStateRespVO buildState(long appId, boolean enabled, int publishedNow) {
+        int published = 0;
+        int draft = 0;
+        int disabled = 0;
+        List<AppDataEndpointDO> all = endpoints.list(appId);
+        for (AppDataEndpointDO endpoint : all) {
+            if (EndpointStatus.DISABLED.name().equals(endpoint.getStatus())) {
+                disabled++;
+                continue;
+            }
+            // 待发布数包含从未发布的草稿，也包含已发布后修改过草稿的接口，前端据此提示一键发布范围。
+            if (needsPublish(endpoint)) {
+                draft++;
+            } else {
+                published++;
+            }
+        }
+        return new AppDataEndpointsStateRespVO(enabled, published, draft, disabled, all.size(), publishedNow);
+    }
+
+    /** 判断接口草稿是否待发布：已禁用不参与；从未发布或草稿与当前发布快照不一致都视为待发布。 */
+    private boolean needsPublish(AppDataEndpointDO endpoint) {
+        if (EndpointStatus.DISABLED.name().equals(endpoint.getStatus())) {
+            return false;
+        }
+        if (endpoint.getPublishedVersion() == null) {
+            return true;
+        }
+        AppDataEndpointVersionDO version = endpoints.findVersion(endpoint.getId(), endpoint.getPublishedVersion());
+        if (version == null) {
+            return true;
+        }
+        try {
+            JsonNode publishedConfig = json.readTree(version.getConfigJson()).path("config");
+            JsonNode draftConfig = json.readTree(endpoint.getDraftConfig());
+            return !publishedConfig.equals(draftConfig);
+        } catch (Exception ex) {
+            return true;
+        }
     }
 
     private long requireAppId(long ownerId, String centerCode) {

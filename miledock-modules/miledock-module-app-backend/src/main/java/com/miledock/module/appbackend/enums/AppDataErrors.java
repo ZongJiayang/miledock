@@ -9,7 +9,9 @@ public final class AppDataErrors {
     public static final ErrorCode ENDPOINT_NOT_FOUND = new ErrorCode(404, "接口不存在");
     public static final ErrorCode ENDPOINT_NOT_PUBLISHED = new ErrorCode(400, "接口未发布");
     public static final ErrorCode ENDPOINT_DISABLED = new ErrorCode(403, "接口已禁用");
+    public static final ErrorCode ENDPOINTS_PAUSED = new ErrorCode(403, "接口调用已暂停");
     public static final ErrorCode TABLE_NOT_FOUND = new ErrorCode(404, "数据表不存在");
+    public static final ErrorCode RECORD_NOT_FOUND = new ErrorCode(404, "记录不存在");
     public static final ErrorCode SCHEMA_VERSION_CONFLICT = new ErrorCode(400, "Schema 版本不兼容");
     public static final ErrorCode VALIDATION_ERROR = new ErrorCode(400, "数据校验失败");
     public static final ErrorCode LIMIT_EXCEEDED = new ErrorCode(413, "超出资源限制");

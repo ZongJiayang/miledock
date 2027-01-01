@@ -6,6 +6,7 @@ import com.miledock.module.appbackend.controller.client.data.vo.AppDataEndpointS
 import com.miledock.module.appbackend.controller.client.data.vo.AppDataEndpointTestReqVO;
 import com.miledock.module.appbackend.controller.client.data.vo.AppDataEndpointTestRespVO;
 import com.miledock.module.appbackend.controller.client.data.vo.AppDataEndpointVersionRespVO;
+import com.miledock.module.appbackend.controller.client.data.vo.AppDataEndpointsStateRespVO;
 
 import java.util.List;
 
@@ -34,4 +35,13 @@ public interface AppDataEndpointService {
 
     /** 禁用接口，禁用后 HTML 不能调用。 */
     AppDataEndpointRespVO disable(String centerCode, String endpointCode);
+
+    /** 查询应用接口调用总开关状态与接口计数。 */
+    AppDataEndpointsStateRespVO state(String centerCode);
+
+    /** 一键启用：总开关打开，并将尚无发布版的草稿接口全部发布为正式版本。 */
+    AppDataEndpointsStateRespVO enableAll(String centerCode);
+
+    /** 切换总开关并返回最新状态；关闭时不再重复发布草稿。 */
+    AppDataEndpointsStateRespVO toggle(String centerCode, boolean enabled);
 }

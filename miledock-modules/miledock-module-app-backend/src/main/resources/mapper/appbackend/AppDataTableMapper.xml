@@ -13,9 +13,25 @@
     </select>
 
     <select id="findApplicationState" resultType="com.miledock.module.appbackend.dal.mapper.AppDataTableMapper$ApplicationState">
-        SELECT id AS app_id, status FROM app_application
-        WHERE owner_id = #{ownerId} AND app_code = #{appCode} AND NOT deleted
+        SELECT id AS app_id, status, COALESCE((appearance->>'endpointsEnabled')::boolean, false) AS endpoints_enabled
+        FROM app_application
+        WHERE owner_id = #{ownerId} AND (app_code = #{appCode} OR center_code = #{appCode}) AND NOT deleted
     </select>
+
+    <select id="findApplicationStateByCenter" resultType="com.miledock.module.appbackend.dal.mapper.AppDataTableMapper$ApplicationState">
+        SELECT id AS app_id, status, COALESCE((appearance->>'endpointsEnabled')::boolean, false) AS endpoints_enabled
+        FROM app_application
+        WHERE owner_id = #{ownerId} AND center_code = #{centerCode} AND NOT deleted
+    </select>
+
+    <!-- 总开关存于既有 appearance JSONB（与图标同列），避免新增列未迁移时查询报 42703；appearance 为空时按 {} 合并。 -->
+    <update id="updateEndpointsEnabled">
+        UPDATE app_application
+        SET appearance = COALESCE(appearance, '{}'::jsonb)
+                || jsonb_build_object('endpointsEnabled', CAST(#{enabled} AS boolean)),
+            updater = CAST(#{operator} AS varchar), update_time = clock_timestamp()
+        WHERE id = #{appId} AND NOT deleted
+    </update>
 
     <!-- 按账号登记应用，复用 HTML 上传已建立的应用记录，不修改静态资源版本。 -->
     <select id="ensureApplication" affectData="true" flushCache="true" resultType="java.lang.Long">

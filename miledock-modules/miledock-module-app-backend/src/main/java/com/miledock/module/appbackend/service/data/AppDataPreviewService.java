@@ -114,7 +114,7 @@ public class AppDataPreviewService {
         int updated = data.update(new DataContext(ownerId, appId, env), table.getTableCode(),
                 command, allowFields);
         if (updated == 0) {
-            throw new ServiceException(new ErrorCode(AppDataErrors.TABLE_NOT_FOUND.code(), "记录不存在"));
+            throw new ServiceException(AppDataErrors.RECORD_NOT_FOUND);
         }
         return new AppDataRecordAffectRespVO(updated);
     }

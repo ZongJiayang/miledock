@@ -57,6 +57,9 @@ public class AppDataInvokeServiceImpl implements AppDataInvokeService {
         if (!"ENABLED".equals(state.status())) {
             throw new ServiceException(AppDataErrors.APP_DISABLED);
         }
+        if (!state.endpointsEnabled()) {
+            throw new ServiceException(AppDataErrors.ENDPOINTS_PAUSED);
+        }
         long appId = state.appId();
         // 3. 应用归属已由 owner_id 条件保证，当前用户即应用所有者。
         // 4. 按 app_id + endpoint_code 查询接口，要求已发布且未禁用。

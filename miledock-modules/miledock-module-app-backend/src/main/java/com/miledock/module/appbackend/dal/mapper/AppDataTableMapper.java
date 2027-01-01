@@ -15,6 +15,14 @@ public interface AppDataTableMapper {
     /** 按当前账号与作品编码读取应用状态，不存在或已删除时返回 null。 */
     ApplicationState findApplicationState(@Param("ownerId") long ownerId, @Param("appCode") String appCode);
 
+    /** 按当前账号与应用中心编码读取应用状态，不存在或已删除时返回 null。 */
+    ApplicationState findApplicationStateByCenter(@Param("ownerId") long ownerId,
+                                                  @Param("centerCode") String centerCode);
+
+    /** 更新应用接口调用总开关，暂停期间 HTML 调用立即被拒绝。 */
+    int updateEndpointsEnabled(@Param("appId") long appId, @Param("enabled") boolean enabled,
+                               @Param("operator") long operator);
+
     /** 按当前账号登记应用，已存在时复用原记录。 */
     Long ensureApplication(@Param("ownerId") long ownerId, @Param("centerCode") String centerCode,
                            @Param("appCode") String appCode, @Param("name") String name);
@@ -44,6 +52,6 @@ public interface AppDataTableMapper {
                      @Param("schemaJson") String schemaJson, @Param("indexDefs") String indexDefs,
                      @Param("operator") long operator);
 
-    /** 应用归属与启用状态快照。 */
-    record ApplicationState(long appId, String status) {}
+    /** 应用归属、启用状态与接口调用总开关快照。 */
+    record ApplicationState(long appId, String status, boolean endpointsEnabled) {}
 }
