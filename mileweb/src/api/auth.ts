@@ -2,8 +2,8 @@ import { getToken } from './storage'
 
 /**
  * 后端用户端和管理端客户端。所有接口返回统一信封 { code, msg, data }，code 为零表示成功。
- * 开发环境经 Vite 代理把 /clientApi 和 /adminApi 转发到后端，生产环境需由网关做同样的转发，
- * 或通过 VITE_API_BASE 指定完整地址。
+ * 同域部署：BASE 留空，接口走相对路径 /clientApi、/adminApi，由同域 Nginx 反向代理到后端（10088），
+ * 无需设置 VITE_API_BASE，也无跨域问题。仅开发环境无 Nginx 时，才通过 VITE_API_BASE 指定后端完整地址。
  */
 interface ApiResponse<T> {
   code: number

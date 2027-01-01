@@ -96,7 +96,7 @@ HTML 应用在隔离沙箱中运行时由外层注入 `window.MileDock.invoke(en
 | MILEDOCK_BOOTSTRAP_PASSWORD | 首次初始化用随机强密码，12 至 128 字符。不传则不创建 |
 | SPRING_PROFILES_ACTIVE | 本地 dev，生产 prod，测试 test |
 | CORS_ORIGINS | 允许的完整来源，多个用逗号分隔 |
-| SERVER_PORT、SESSION_TIMEOUT | 服务端口和会话秒数，默认 8080 和 86400 |
+| SERVER_PORT、SESSION_TIMEOUT | 服务端口和会话秒数，默认 10088 和 86400 |
 | MILEDOCK_AUTH_VERIFY_SERVICE_TOKEN | 网关验票共享凭据；留空时 `/open-api/auth/verifyToken` 一律拒绝，仅做密码登录可不配 |
 | MILEDOCK_AUTH_OTP_*、MILEDOCK_AUTH_LARK_*、MILEDOCK_AUTH_TUJI_* | 验证码与第三方登录的服务端凭据，按需配置，留空即不启用对应渠道 |
 
@@ -123,7 +123,7 @@ mvn -pl miledock-server spring-boot:run
 docker compose -f deploy/docker-compose.yml --profile app up -d --build server
 ```
 
-前端 `mileweb/` 使用 Vue 和 Vite。在 `mileweb/` 执行 `npm ci` 和 `npm run dev`，默认由 Vite 将 `/clientApi/` 代理到 `http://localhost:8080`。本地后端地址变更时可设置 `MILEDOCK_API`。使用 Compose 的 `web` 服务前，先在 `mileweb/` 执行 `npm run build` 生成 `dist/`，再启动 `web` 并访问 http://localhost:8081。
+前端 `mileweb/` 使用 Vue 和 Vite。在 `mileweb/` 执行 `npm ci` 和 `npm run dev`，同域部署时前端接口走相对路径、不设 `VITE_API_BASE`，开发时由 Vite 将 `/clientApi/`、`/adminApi/` 代理到 `http://localhost:10088`，生产由 Nginx 反向代理到后端 10088（Docker 见 `deploy/nginx.conf`，宿主机/宝塔见 `deploy/nginx.host.conf`）。本地后端地址变更时可设置 `MILEDOCK_API`。使用 Compose 的 `web` 服务前，先在 `mileweb/` 执行 `npm run build` 生成 `dist/`，再启动 `web` 并访问 http://localhost:8081（同域下前端与 API 同端口，路径为 `/clientApi/...`）。
 
 前端使用统一认证中心的密码登录、身份查询、续签和退出接口。登录使用已开通的账号，游客仍使用本地会话。应用中心的个人应用与桌面标签目前保存在浏览器，认证应用管理接口由具备权限的管理端使用。
 
@@ -131,9 +131,9 @@ docker compose -f deploy/docker-compose.yml --profile app up -d --build server
 
 启用 `dev` 或 `local` 配置即可查看接口文档。若页面能打开但接口列表为空，先检查 `/v3/api-docs` 是否返回 OpenAPI JSON，并核对启动时启用的配置。
 
-访问 [Knife4j](http://localhost:8080/doc.html)，在默认文档中调用 POST /clientApi/auth/login，JSON 字段为 username 和 password，可选 appCode，省略时使用内置应用 MILEDOCK。复制返回的 data.token，在全局参数或授权框设置请求头 `miledock-token`，值直接填令牌，不加 Bearer。调用 GET /clientApi/auth/getUserInfo 和 GET /admin-api/system/user/page 测试授权。超级管理员可通过应用管理接口登记后续应用。退出调用 POST /clientApi/auth/logout。生产关闭文档与静态资源。
+访问 [Knife4j](http://localhost:10088/doc.html)，在默认文档中调用 POST /clientApi/auth/login，JSON 字段为 username 和 password，可选 appCode，省略时使用内置应用 MILEDOCK。复制返回的 data.token，在全局参数或授权框设置请求头 `miledock-token`，值直接填令牌，不加 Bearer。调用 GET /clientApi/auth/getUserInfo 和 GET /admin-api/system/user/page 测试授权。超级管理员可通过应用管理接口登记后续应用。退出调用 POST /clientApi/auth/logout。生产关闭文档与静态资源。
 
-- [OpenAPI JSON](http://localhost:8080/v3/api-docs)
+- [OpenAPI JSON](http://localhost:10088/v3/api-docs)
 - [系统管理接口和权限](docs/20261223-04-rbac.md#接口清单) · [Auth 应用管理接口](docs/20261224-01-auth-architecture.md#管理接口)
 - [架构与扩展](docs/20261223-02-architecture.md) · [数据字典](docs/20261223-01-database.md) · [开发约定](docs/20261223-03-development.md)
 

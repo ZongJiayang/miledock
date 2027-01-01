@@ -30,7 +30,7 @@ services:
     build:
       context: ..
       dockerfile: deploy/Dockerfile
-    ports: ["8080:8080"]
+    ports: ["10088:10088"]
     depends_on:
       postgres:
         condition: service_healthy
@@ -45,6 +45,7 @@ services:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
       MILEDOCK_BOOTSTRAP_USERNAME: ${MILEDOCK_BOOTSTRAP_USERNAME:-root}
       MILEDOCK_BOOTSTRAP_PASSWORD: ${MILEDOCK_BOOTSTRAP_PASSWORD:-}
+      # 同域部署由 Nginx 反向代理（见 deploy/nginx.conf），无需 CORS；保持为空
       CORS_ORIGINS: ${CORS_ORIGINS:-}
       MILEDOCK_AUTH_VERIFY_SERVICE_TOKEN: ${MILEDOCK_AUTH_VERIFY_SERVICE_TOKEN:-}
       MILEDOCK_AUTH_OTP_DELIVERY_URL: ${MILEDOCK_AUTH_OTP_DELIVERY_URL:-}

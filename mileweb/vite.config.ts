@@ -3,7 +3,8 @@ import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vitest/config'
 
 const apiProxy = {
-  target: process.env.MILEDOCK_API || 'http://localhost:8080',
+  // 同域部署：前端接口走相对路径，开发时由 Vite 代理转发到后端 10088 端口。
+  target: process.env.MILEDOCK_API || 'http://localhost:10088',
   changeOrigin: true,
 }
 
