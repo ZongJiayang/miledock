@@ -2,8 +2,9 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type CSSProperties } from 'vue'
 import { useRouter } from 'vue-router'
 import { releaseView } from '@/api/tools'
-import { readAppAppearance } from '@/api/appCenter'
-import type { Tool } from '@/api/types'
+import { readAppAppearance, type AppAppearance } from '@/api/appCenter'
+import type { HtmlApp } from '@/api/htmlApp'
+import type { DeskTag, Tool } from '@/api/types'
 import { useHtmlApps } from '@/composables/useHtmlApps'
 import { useWorkspace } from '@/stores/workspace'
 import { useUi } from '@/stores/ui'
@@ -16,7 +17,12 @@ import { openAppTab } from '@/runtime/openAppTab'
 import DesktopSearch from './DesktopSearch.vue'
 import DesktopWeather from './DesktopWeather.vue'
 import AppDialog from '@/components/AppDialog.vue'
-import { createDesktopBoard, snapDesktopAnchor } from './desktopBoard'
+import {
+  DESKTOP_GRID_COLUMNS,
+  createDesktopBoard,
+  normalizeDesktopAnchor,
+  snapDesktopAnchor,
+} from './desktopBoard'
 
 // 个人空间提供桌面搜索、响应式图标网格和 Dock。图标按「我的自建应用 / 标签类应用 / 应用库新增的应用」分类。
 const store = useWorkspace()
@@ -30,7 +36,7 @@ watch(() => store.desktop.board, (current) => {
 }, { immediate: true, flush: 'sync' })
 const board = computed(() => store.desktop.board!)
 const grid = ref<HTMLElement>()
-const expandedFolder = ref('')
+const activeFolderId = ref('')
 const folderEditor = ref<{ id: string; name: string }>()
 const moveEditor = ref<{ key: string; folder: string }>()
 const dragKey = ref('')
@@ -108,25 +114,75 @@ const visibleTags = computed(() =>
       [tag.name, tag.url].some((text) => text.toLowerCase().includes(keyword.value)),
   })),
 )
-// 保留手动吸附的位置，自动摆放的快捷方式集中在独立分区。
+type BoardItem =
+  | { kind: 'html'; key: string; app: HtmlApp; label: string; match: boolean; appearance?: AppAppearance }
+  | { kind: 'tool'; key: string; tool: Tool; match: boolean }
+  | { kind: 'tag'; key: string; tag: DeskTag; match: boolean }
+
+// 文件夹卡片占 3×2 格，内部按 3 列 × 2 行最多展示 6 个槽位；超过 6 个时第 6 格改为堆叠预览。
+const FOLDER_MAX_SLOTS = 6
+const FOLDER_STACK_PREVIEW_LIMIT = 5
+
+// 文件夹与桌面快捷应用共处同一居中 CSS Grid（row dense）。
 const collections = computed(() => [
   ...board.value.folders.map((folder) => ({ ...folder, kind: 'folder' as const })),
-  { id: '', name: '', kind: 'pinned' as const },
-  { id: '', name: '', kind: 'free' as const },
+  { id: '', name: '', kind: 'desk' as const },
 ].map((collection) => {
-  const includes = (key: string) => {
-    if ((board.value.membership[key] ?? '') !== collection.id) return false
-    return collection.kind === 'folder' ||
-      Boolean(board.value.anchors[key]) === (collection.kind === 'pinned')
-  }
+  const includes = (key: string) => (board.value.membership[key] ?? '') === collection.id
+  const pages = visibleHtmlApps.value.filter(({ app }) => includes('html:' + app.appCode))
+  const folderTools = visibleTools.value.filter(({ tool }) => includes('tool:' + tool.id))
+  const folderTags = visibleTags.value.filter(({ tag }) => includes('tag:' + tag.id))
+  const items: BoardItem[] = [
+    ...pages.map((item) => ({ kind: 'html' as const, key: 'html:' + item.app.appCode, ...item })),
+    ...folderTools.map((item) => ({ kind: 'tool' as const, key: 'tool:' + item.tool.id, ...item })),
+    ...folderTags.map((item) => ({ kind: 'tag' as const, key: 'tag:' + item.tag.id, ...item })),
+  ]
+  const overflow = collection.kind === 'folder' && items.length > FOLDER_MAX_SLOTS
+  const visibleItems = overflow ? items.slice(0, FOLDER_STACK_PREVIEW_LIMIT) : items
+  const stackItems = overflow ? items.slice(FOLDER_STACK_PREVIEW_LIMIT) : []
   return {
     ...collection,
-    pages: visibleHtmlApps.value.filter(({ app }) => includes('html:' + app.appCode)),
-    tools: visibleTools.value.filter(({ tool }) => includes('tool:' + tool.id)),
-    tags: visibleTags.value.filter(({ tag }) => includes('tag:' + tag.id)),
+    pages,
+    tools: folderTools,
+    tags: folderTags,
+    items,
+    visibleItems,
+    stackItems,
+    overflowCount: stackItems.length,
   }
-}).filter((collection) => collection.kind === 'folder' ||
-  collection.pages.length || collection.tools.length || collection.tags.length))
+}).filter((collection) => collection.kind === 'folder' || collection.items.length > 0))
+
+const folderCollections = computed(() =>
+  collections.value.filter((item) => item.kind === 'folder'),
+)
+const deskItems = computed<BoardItem[]>(() =>
+  collections.value.find((item) => item.kind === 'desk')?.items ?? [],
+)
+const hasManualAnchors = computed(() => Object.keys(board.value.anchors).length > 0)
+
+function resetBoardAnchors() {
+  menu.value = null
+  settingsOpen.value = false
+  board.value.anchors = {}
+  ui.toast('桌面图标已归位对齐')
+}
+
+const activeFolder = computed(() =>
+  activeFolderId.value
+    ? collections.value.find((item) => item.kind === 'folder' && item.id === activeFolderId.value)
+    : undefined,
+)
+
+function openFolderDialog(id: string) {
+  if (!id) return
+  cancelScheduled()
+  menu.value = null
+  activeFolderId.value = id
+}
+
+function closeFolderDialog() {
+  activeFolderId.value = ''
+}
 
 function editFolder(id = '') {
   menu.value = null
@@ -156,6 +212,7 @@ function removeFolder(id: string) {
   if (!folder) return
   folderEditor.value = undefined
   ui.confirm('移除文件夹？', '文件夹中的应用会回到桌面。', '移除文件夹', () => {
+    if (activeFolderId.value === id) activeFolderId.value = ''
     board.value.folders = board.value.folders.filter((item) => item.id !== id)
     for (const [key, folderId] of Object.entries(board.value.membership)) {
       if (folderId === id) delete board.value.membership[key]
@@ -170,21 +227,86 @@ function moveToFolder(key: string, folder: string) {
   delete board.value.anchors[key]
 }
 
-function chooseFolder() {
+function menuItemKey() {
   const target = menu.value
-  const key = target?.tagId ? 'tag:' + target.tagId : target?.appCode
-    ? 'html:' + target.appCode : target?.id !== undefined ? 'tool:' + target.id : ''
+  if (!target || target.blank) return ''
+  return target.tagId ? 'tag:' + target.tagId : target.appCode
+    ? 'html:' + target.appCode : target.id !== undefined ? 'tool:' + target.id : ''
+}
+
+const menuItemInFolder = computed(() => {
+  const key = menuItemKey()
+  return key ? board.value.membership[key] ?? '' : ''
+})
+
+function chooseFolder() {
+  const key = menuItemKey()
   menu.value = null
   if (key) moveEditor.value = { key, folder: board.value.membership[key] ?? '' }
+}
+
+function removeFromFolderViaMenu() {
+  const key = menuItemKey()
+  menu.value = null
+  if (!key) return
+  moveToFolder(key, '')
+  ui.toast('已移出文件夹')
 }
 
 function freeStyle(key: string): CSSProperties {
   const anchor = board.value.anchors[key]
   if (!anchor) return {}
+  const columns = gridColumnCount()
+  const safe = normalizeDesktopAnchor(anchor, key, columns)
   return {
-    '--desktop-column': String(anchor.column),
-    '--desktop-row': String(anchor.row),
+    '--desktop-column': String(safe.column),
+    '--desktop-row': String(safe.row),
   }
+}
+
+function gridColumnCount(): number {
+  const area = grid.value
+  if (!area) return DESKTOP_GRID_COLUMNS
+  const tracks = getComputedStyle(area).gridTemplateColumns.trim()
+  if (!tracks || tracks === 'none') return DESKTOP_GRID_COLUMNS
+  return tracks.split(/\s+/).length || DESKTOP_GRID_COLUMNS
+}
+
+function readGridMetrics(area: HTMLElement) {
+  const style = getComputedStyle(area)
+  const rect = area.getBoundingClientRect()
+  const paddingLeft = Number.parseFloat(style.paddingLeft) || 0
+  const paddingTop = Number.parseFloat(style.paddingTop) || 0
+  const columnGap = Number.parseFloat(style.columnGap) || 0
+  const rowGap = Number.parseFloat(style.rowGap) || 0
+  const columns = gridColumnCount()
+  const cellWidth = (area.clientWidth - paddingLeft - (Number.parseFloat(style.paddingRight) || 0) - columnGap * (columns - 1)) / columns
+  const rowHeight = Number.parseFloat(style.gridAutoRows) || 82
+  return {
+    rect,
+    paddingLeft,
+    paddingTop,
+    columnGap,
+    rowGap,
+    columns,
+    columnPitch: cellWidth + columnGap,
+    rowPitch: rowHeight + rowGap,
+  }
+}
+
+function collectOccupiedAnchors(area: HTMLElement, excludeKey: string) {
+  const metrics = readGridMetrics(area)
+  const occupied: Record<string, { column: number; row: number }> = {}
+  const nodes = area.querySelectorAll<HTMLElement>(':scope > [data-board-key]')
+  for (const node of nodes) {
+    const itemKey = node.dataset.boardKey
+    if (!itemKey || itemKey === excludeKey) continue
+    const itemRect = node.getBoundingClientRect()
+    const col = Math.round((itemRect.left - metrics.rect.left - metrics.paddingLeft) / metrics.columnPitch) + 1
+    const row = Math.round((itemRect.top - metrics.rect.top - metrics.paddingTop + area.scrollTop) / metrics.rowPitch) + 1
+    occupied[itemKey] = normalizeDesktopAnchor({ column: col, row }, itemKey, metrics.columns)
+  }
+  return { occupied, metrics }
 }
 
 function startBoardDrag(event: DragEvent, key: string) {
@@ -201,15 +323,39 @@ function finishBoardDrag() {
   dragEnd()
 }
 
-function dropInFolder(event: DragEvent, id: string) {
+function onFolderDragOver(event: DragEvent, id: string) {
   if (!dragKey.value || dragKey.value.startsWith('folder:')) return
+  event.preventDefault()
+  folderTarget.value = id
+}
+
+function onFolderDragLeave(event: DragEvent, id: string) {
+  const current = event.currentTarget as HTMLElement | null
+  if (current?.contains(event.relatedTarget as Node | null)) return
+  if (folderTarget.value === id) folderTarget.value = ''
+}
+
+function dropInFolder(event: DragEvent, id: string) {
+  const key = dragKey.value
+  if (!key || key.startsWith('folder:')) return
   event.stopPropagation()
-  moveToFolder(dragKey.value, id)
+  const alreadyIn = board.value.membership[key] === id
+  if (!alreadyIn) {
+    moveToFolder(key, id)
+    ui.toast('已移入文件夹')
+  }
   finishBoardDrag()
 }
 
 function dropOnTool(event: DragEvent, id: number) {
-  if (!board.value.membership[dragKey.value]) drop(id)
+  const key = dragKey.value
+  if (!key) return
+  event.stopPropagation()
+  if (key.startsWith('tool:') && !board.value.membership[key] && !board.value.anchors[key]) {
+    drop(id)
+    finishBoardDrag()
+    return
+  }
   placeOnBoard(event)
 }
 
@@ -217,21 +363,17 @@ function placeOnBoard(event: DragEvent) {
   const key = dragKey.value
   const area = grid.value
   if (!key || !area) return
-  const folder = key.startsWith('folder:')
-  if (!folder) moveToFolder(key, '')
-  // 桌面窄屏自动换行，宽屏编辑时按标注的 24 列网格吸附。
-  if (matchMedia('(min-width: 1000px)').matches) {
-    const rect = area.getBoundingClientRect()
-    const gridStyle = getComputedStyle(area)
-    const rowHeight = Number.parseFloat(gridStyle.gridAutoRows) + Number.parseFloat(gridStyle.rowGap)
-    const columnGap = Number.parseFloat(gridStyle.columnGap)
-    const columnPitch = (area.clientWidth + columnGap) / 24
-    const target = {
-      column: Math.floor((event.clientX - rect.left + columnGap / 2) / columnPitch) + 1,
-      row: Math.floor((event.clientY - rect.top - Number.parseFloat(gridStyle.paddingTop) + area.scrollTop) / rowHeight) + 1,
-    }
-    board.value.anchors[key] = snapDesktopAnchor(target, key, board.value.anchors)
+  const isFolder = key.startsWith('folder:')
+  const wasInFolder = !isFolder && Boolean(board.value.membership[key])
+  if (!isFolder) moveToFolder(key, '')
+  const { occupied, metrics } = collectOccupiedAnchors(area, key)
+  const target = {
+    column: Math.floor((event.clientX - metrics.rect.left - metrics.paddingLeft + metrics.columnGap / 2) / metrics.columnPitch) + 1,
+    row: Math.floor((event.clientY - metrics.rect.top - metrics.paddingTop + area.scrollTop + metrics.rowGap / 2) / metrics.rowPitch) + 1,
   }
+  // 严格整格吸附：普通应用按 1×1，文件夹按 3×2，自动避开所有已占位单元。
+  board.value.anchors[key] = snapDesktopAnchor(target, key, occupied, metrics.columns)
+  if (wasInFolder) ui.toast('已移出文件夹')
   finishBoardDrag()
 }
 
@@ -357,7 +499,7 @@ function openTagContext(event: MouseEvent, tagId: string) {
 function openBlankContext(event: MouseEvent) {
   const target = event.target as HTMLElement
   if (
-    target.closest('.desk-icon, .settings-panel, .context-menu, .search-wrap, .dock, .desktop-top, .organize, dialog')
+    target.closest('.desk-icon, .folder-card, .folder-label-row, .settings-panel, .context-menu, .search-wrap, .dock, .desktop-top, .organize, dialog')
   )
     return
   event.preventDefault()
@@ -458,6 +600,25 @@ function escape(event: KeyboardEvent) {
   if (event.key !== 'Escape') return
   settingsOpen.value = false
   menu.value = null
+  if (organizing.value && !document.querySelector('dialog[open]') && !activeFolderId.value) {
+    organizing.value = false
+  }
+}
+
+function boardItemName(item: BoardItem) {
+  return item.kind === 'html' ? item.label : item.kind === 'tool' ? item.tool.name : item.tag.name
+}
+
+function launchBoardItem(item: BoardItem) {
+  closeFolderDialog()
+  if (item.kind === 'html') void runner.value?.openApp(item.app.appCode)
+  else if (item.kind === 'tool') openTool(item.tool.id)
+  else openTag(item.tag)
+}
+
+function removeBoardItemFromFolder(key: string) {
+  moveToFolder(key, '')
+  ui.toast('已移出文件夹')
 }
 
 let timer: number
@@ -498,24 +659,18 @@ onBeforeUnmount(() => {
         <span>我的空间</span>
       </div>
       <div class="top-right">
-        <div class="desktop-status-actions" role="group" aria-label="空间快捷操作">
-          <button type="button" title="发现灵感" aria-label="发现灵感" @click="openAppCenter('discover')">
-            <Icon name="compass" :size="15" />
-          </button>
-          <button type="button" title="壁纸库" aria-label="更换背景" @click="openWallpaperLibrary">
-            <Icon name="pic" :size="15" />
-          </button>
-          <button type="button" title="新建文件夹" aria-label="新建文件夹" @click="editFolder()">
-            <Icon name="folder" :size="15" />
-          </button>
-        </div>
+        <button
+          type="button"
+          class="desktop-top-settings"
+          title="桌面设置"
+          aria-label="设置快捷入口"
+          aria-controls="settingsPanel"
+          :aria-expanded="settingsOpen"
+          @click="toggleSettings"
+        >
+          <Icon name="gear" :size="17" />
+        </button>
         <AccountMenu compact />
-        <button type="button" class="desktop-top-settings" title="桌面设置" aria-label="设置快捷入口" @click="toggleSettings">
-          <Icon name="gear" :size="16" />
-        </button>
-        <button type="button" class="organize" id="organizeBtn" :aria-pressed="organizing" @click="toggleOrganize">
-          <Icon name="grid" :size="14" /> {{ organizing ? '完成整理' : '整理桌面' }}
-        </button>
       </div>
     </header>
 
@@ -538,156 +693,321 @@ onBeforeUnmount(() => {
       </button>
       <p v-if="waitingForIcons" class="desktop-loading" role="status">正在准备桌面应用…</p>
       <div v-else ref="grid" class="desktop-grid" id="desktopGrid" @dragover.prevent @drop.prevent="placeOnBoard">
-        <component
-          :is="collection.id ? 'section' : 'div'"
-          v-for="collection in collections"
-          :key="collection.id || collection.kind"
-          :class="collection.id ? 'desktop-folder' : 'desktop-free-tiles'"
-          :data-placement="collection.kind"
-          :aria-label="collection.id ? collection.name : collection.kind === 'free' ? '桌面快捷方式' : undefined"
-          :data-expanded="!!keyword || expandedFolder === collection.id"
-          :data-drop-target="!!collection.id && folderTarget === collection.id"
-          :style="collection.id ? freeStyle('folder:' + collection.id) : undefined"
-          @dragover="collection.id && (folderTarget = collection.id)"
-          @drop="collection.id && dropInFolder($event, collection.id)"
+        <!-- 文件夹卡片（3×2 格） -->
+        <section
+          v-for="collection in folderCollections"
+          :key="collection.id"
+          class="desktop-folder"
+          data-placement="folder"
+          :data-board-key="'folder:' + collection.id"
+          :aria-label="collection.name"
+          :data-drop-target="folderTarget === collection.id"
+          :style="freeStyle('folder:' + collection.id)"
+          @dragover="onFolderDragOver($event, collection.id)"
+          @dragleave="onFolderDragLeave($event, collection.id)"
+          @drop.prevent.stop="dropInFolder($event, collection.id)"
         >
-          <div v-if="collection.id" class="folder-header">
-            <button
-              type="button"
-              :aria-label="'展开文件夹 ' + collection.name"
-              :aria-expanded="expandedFolder === collection.id"
-              :draggable="organizing"
-              @click="expandedFolder = expandedFolder === collection.id ? '' : collection.id"
-              @dragstart.stop="startBoardDrag($event, 'folder:' + collection.id)"
-              @dragend="finishBoardDrag"
-              @dblclick.stop="editFolder(collection.id)"
-            ><Icon name="folder" :size="14" /> <span>{{ collection.name }}</span></button>
-            <button
-              v-if="organizing"
-              type="button"
-              :aria-label="'编辑文件夹 ' + collection.name"
-              @click="editFolder(collection.id)"
-            ><Icon name="edit" :size="14" /></button>
-          </div>
-          <div class="folder-items">
-            <button
-              v-for="{ app, label, match, appearance } in collection.pages"
-              :key="`html:${app.appCode}`"
-              type="button"
-              class="desk-icon html-icon"
-              :class="{ selected: selected === app.appCode }"
-              data-category="self"
-              :data-name="app.name"
-              :data-html-code="app.appCode"
-              :aria-label="label"
-              :aria-busy="runner?.opening === app.appCode"
-              :title="`${label} · ${app.fileName} · 仅自己可见`"
-              :disabled="!match"
-              :style="collection.id ? undefined : freeStyle('html:' + app.appCode)"
-              :draggable="organizing"
-              @dragstart.stop="startBoardDrag($event, 'html:' + app.appCode)"
-              @dragend="finishBoardDrag"
-              @click="runner?.openApp(app.appCode)"
-              @contextmenu="openContext($event, { appCode: app.appCode })"
-            >
-              <AppTileIcon class="icon-tile tile-teal" :appearance="appearance" fallback="code" :size="26" />
-              <span class="icon-label">{{ runner?.opening === app.appCode ? '打开中…' : label }}</span>
-            </button>
-            <div
-              v-for="{ tool, match } in collection.tools"
-              :key="tool.id"
-              class="desk-icon"
-              :class="{
-                selected: selected === tool.id || pendingIcon === tool.id,
-                dragging: dragged === tool.id,
-                'drop-target': dropTarget === tool.id,
-              }"
-              role="button"
-              tabindex="0"
-              :data-category="categoryOf(tool)"
-              :data-id="tool.id"
-              :data-name="tool.name"
-              :aria-label="tool.name"
-              :title="`${tool.name} · 单击打开 / 双击编辑`"
-              :style="{ ...(collection.id ? {} : freeStyle('tool:' + tool.id)), opacity: match ? '1' : '.22', pointerEvents: match ? 'auto' : 'none' }"
-              :draggable="organizing"
-              @click="schedule($event as PointerEvent, tool.id, () => openTool(tool.id))"
-              @dblclick="editTool(tool.id)"
-              @dragstart.stop="dragStart($event, tool.id)"
-              @dragend="finishBoardDrag"
-              @dragover.prevent="dropTarget = dragged !== tool.id ? tool.id : null"
-              @dragleave="dropTarget = null"
-              @drop.prevent.stop="collection.id ? dropInFolder($event, collection.id) : dropOnTool($event, tool.id)"
-              @contextmenu="openContext($event, { id: tool.id })"
-              @keydown.enter="openTool(tool.id)"
-              @keydown.space.prevent="openTool(tool.id)"
-            >
-              <span class="icon-tile" :class="tileColors[tool.id] ?? 'tile-blue'">
-                <Icon :name="tool.icon" :size="26" />
-                <button
-                  v-if="organizing"
-                  type="button"
-                  class="icon-remove"
-                  :aria-label="`从桌面移除 ${tool.name}`"
-                  @click.stop="removeToolIcon(tool.id)"
-                  @contextmenu.stop
-                >
-                  <Icon name="x" :size="11" />
-                </button>
-              </span>
-              <span class="icon-label">{{ tool.name }}</span>
-            </div>
-            <!-- 标签类应用与工具共用网格，可创建、编辑与删除，单击打开网址、双击编辑。 -->
-            <div
-              v-for="{ tag, match } in collection.tags"
-              :key="tag.id"
-              class="desk-icon tag-icon"
-              :class="{ selected: pendingIcon === tag.id }"
-              role="button"
-              tabindex="0"
-              data-category="tag"
-              :data-name="tag.name"
-              :data-tag-id="tag.id"
-              :aria-label="tag.name"
-              :title="`${tag.name} · 单击打开 / 双击编辑`"
-              :style="{ ...(collection.id ? {} : freeStyle('tag:' + tag.id)), opacity: match ? '1' : '.22', pointerEvents: match ? 'auto' : 'none' }"
-              :draggable="organizing"
-              @dragstart.stop="startBoardDrag($event, 'tag:' + tag.id)"
-              @dragend="finishBoardDrag"
-              @click="schedule($event as PointerEvent, tag.id, () => openTag(tag))"
-              @dblclick="editTag(tag.id)"
-              @contextmenu="openTagContext($event, tag.id)"
-              @keydown.enter="openTag(tag)"
-              @keydown.space.prevent="openTag(tag)"
-            >
-              <span
-                class="icon-tile"
-                :style="{ '--tile-surface': tag.color, '--tile-ink': tagInk(tag.color) }"
+          <div
+            class="folder-card"
+            draggable="true"
+            @dragstart.self="startBoardDrag($event, 'folder:' + collection.id)"
+            @dragend="finishBoardDrag"
+            @click.self="openFolderDialog(collection.id)"
+            @dblclick.self="editFolder(collection.id)"
+          >
+            <div class="folder-header">
+              <button
+                type="button"
+                class="folder-header-btn"
+                :aria-label="'打开文件夹 ' + collection.name"
+                draggable="true"
+                @dragstart.stop="startBoardDrag($event, 'folder:' + collection.id)"
+                @dragend="finishBoardDrag"
+                @click="openFolderDialog(collection.id)"
+                @dblclick.stop="editFolder(collection.id)"
               >
-                <img
-                  v-if="tag.icon && !brokenTags.includes(tag.id)"
-                  :class="{ 'brand-icon': isBrandIcon(tag.icon) }"
-                  :src="tag.icon"
-                  alt=""
-                  draggable="false"
-                  @error="brokenTags.push(tag.id)"
-                />
-                <b v-else>{{ tag.text || tag.name.slice(0, 1).toUpperCase() }}</b>
+                <Icon name="folder" :size="13" />
+                <span>{{ collection.name }}</span>
+              </button>
+              <button
+                v-if="organizing"
+                type="button"
+                class="folder-edit-btn"
+                :aria-label="'编辑文件夹 ' + collection.name"
+                @click.stop="editFolder(collection.id)"
+              ><Icon name="edit" :size="12" /></button>
+            </div>
+            <div class="folder-items" @click.self="openFolderDialog(collection.id)">
+              <template v-for="item in collection.visibleItems" :key="item.key">
                 <button
-                  v-if="organizing"
+                  v-if="item.kind === 'html'"
                   type="button"
-                  class="icon-remove"
-                  :aria-label="`从桌面移除 ${tag.name}`"
-                  @click.stop="removeTagIcon(tag.id)"
-                  @contextmenu.stop
+                  class="desk-icon html-icon"
+                  :class="{ selected: selected === item.app.appCode }"
+                  data-category="self"
+                  :data-name="item.app.name"
+                  :data-html-code="item.app.appCode"
+                  :aria-label="item.label"
+                  :aria-busy="runner?.opening === item.app.appCode"
+                  :title="`${item.label} · ${item.app.fileName} · 仅自己可见`"
+                  :disabled="!item.match"
+                  draggable="true"
+                  @dragstart.stop="startBoardDrag($event, item.key)"
+                  @dragend="finishBoardDrag"
+                  @drop.prevent.stop="dropInFolder($event, collection.id)"
+                  @click="runner?.openApp(item.app.appCode)"
+                  @contextmenu="openContext($event, { appCode: item.app.appCode })"
                 >
-                  <Icon name="x" :size="11" />
+                  <AppTileIcon class="icon-tile tile-teal" :appearance="item.appearance" fallback="code" :size="20" />
+                  <span class="icon-label">{{ runner?.opening === item.app.appCode ? '打开中…' : item.label }}</span>
                 </button>
-              </span>
-              <span class="icon-label">{{ tag.name }}</span>
+                <div
+                  v-else-if="item.kind === 'tool'"
+                  class="desk-icon"
+                  :class="{
+                    selected: selected === item.tool.id || pendingIcon === item.tool.id,
+                    dragging: dragged === item.tool.id,
+                    'drop-target': dropTarget === item.tool.id,
+                  }"
+                  role="button"
+                  tabindex="0"
+                  :data-category="categoryOf(item.tool)"
+                  :data-id="item.tool.id"
+                  :data-name="item.tool.name"
+                  :aria-label="item.tool.name"
+                  :title="`${item.tool.name} · 单击打开 / 双击编辑`"
+                  :style="{ opacity: item.match ? '1' : '.22', pointerEvents: item.match ? 'auto' : 'none' }"
+                  draggable="true"
+                  @click="schedule($event as PointerEvent, item.tool.id, () => openTool(item.tool.id))"
+                  @dblclick="editTool(item.tool.id)"
+                  @dragstart.stop="dragStart($event, item.tool.id)"
+                  @dragend="finishBoardDrag"
+                  @dragover.prevent="dropTarget = dragged !== item.tool.id ? item.tool.id : null"
+                  @dragleave="dropTarget = null"
+                  @drop.prevent.stop="dropInFolder($event, collection.id)"
+                  @contextmenu="openContext($event, { id: item.tool.id })"
+                  @keydown.enter="openTool(item.tool.id)"
+                  @keydown.space.prevent="openTool(item.tool.id)"
+                >
+                  <span class="icon-tile" :class="tileColors[item.tool.id] ?? 'tile-blue'">
+                    <Icon :name="item.tool.icon" :size="20" />
+                    <button
+                      v-if="organizing"
+                      type="button"
+                      class="icon-remove"
+                      :aria-label="`从桌面移除 ${item.tool.name}`"
+                      @click.stop="removeToolIcon(item.tool.id)"
+                      @contextmenu.stop
+                    >
+                      <Icon name="x" :size="11" />
+                    </button>
+                  </span>
+                  <span class="icon-label">{{ item.tool.name }}</span>
+                </div>
+                <div
+                  v-else
+                  class="desk-icon tag-icon"
+                  :class="{ selected: pendingIcon === item.tag.id }"
+                  role="button"
+                  tabindex="0"
+                  data-category="tag"
+                  :data-name="item.tag.name"
+                  :data-tag-id="item.tag.id"
+                  :aria-label="item.tag.name"
+                  :title="`${item.tag.name} · 单击打开 / 双击编辑`"
+                  :style="{ opacity: item.match ? '1' : '.22', pointerEvents: item.match ? 'auto' : 'none' }"
+                  draggable="true"
+                  @dragstart.stop="startBoardDrag($event, item.key)"
+                  @dragend="finishBoardDrag"
+                  @drop.prevent.stop="dropInFolder($event, collection.id)"
+                  @click="schedule($event as PointerEvent, item.tag.id, () => openTag(item.tag))"
+                  @dblclick="editTag(item.tag.id)"
+                  @contextmenu="openTagContext($event, item.tag.id)"
+                  @keydown.enter="openTag(item.tag)"
+                  @keydown.space.prevent="openTag(item.tag)"
+                >
+                  <span
+                    class="icon-tile"
+                    :style="{ '--tile-surface': item.tag.color, '--tile-ink': tagInk(item.tag.color) }"
+                  >
+                    <img
+                      v-if="item.tag.icon && !brokenTags.includes(item.tag.id)"
+                      :class="{ 'brand-icon': isBrandIcon(item.tag.icon) }"
+                      :src="item.tag.icon"
+                      alt=""
+                      draggable="false"
+                      @error="brokenTags.push(item.tag.id)"
+                    />
+                    <b v-else>{{ item.tag.text || item.tag.name.slice(0, 1).toUpperCase() }}</b>
+                    <button
+                      v-if="organizing"
+                      type="button"
+                      class="icon-remove"
+                      :aria-label="`从桌面移除 ${item.tag.name}`"
+                      @click.stop="removeTagIcon(item.tag.id)"
+                      @contextmenu.stop
+                    >
+                      <Icon name="x" :size="11" />
+                    </button>
+                  </span>
+                  <span class="icon-label">{{ item.tag.name }}</span>
+                </div>
+              </template>
+              <!-- 超过 6 个应用时，第 6 格展示堆叠预览图标，点击展开查看全部。 -->
+              <button
+                v-if="collection.overflowCount > 0"
+                type="button"
+                class="desk-icon folder-stack-btn"
+                :aria-label="`查看 ${collection.name} 全部 ${collection.items.length} 个应用`"
+                :title="`还有 ${collection.overflowCount} 个应用，点击查看全部`"
+                @click.stop="openFolderDialog(collection.id)"
+              >
+                <span class="icon-tile folder-stack-tile" aria-hidden="true">
+                  <span
+                    v-for="mini in collection.stackItems.slice(0, 4)"
+                    :key="mini.key"
+                    class="stack-mini-cell"
+                    :class="mini.kind === 'tool' ? (tileColors[mini.tool.id] ?? 'tile-blue') : mini.kind === 'html' ? 'tile-teal' : ''"
+                    :style="mini.kind === 'tag' ? { '--tile-surface': mini.tag.color, '--tile-ink': tagInk(mini.tag.color) } : undefined"
+                  >
+                    <AppTileIcon v-if="mini.kind === 'html'" :appearance="mini.appearance" fallback="code" :size="10" />
+                    <Icon v-else-if="mini.kind === 'tool'" :name="mini.tool.icon" :size="10" />
+                    <img
+                      v-else-if="mini.tag.icon && !brokenTags.includes(mini.tag.id)"
+                      :src="mini.tag.icon"
+                      alt=""
+                      draggable="false"
+                    />
+                    <b v-else>{{ mini.tag.text || mini.tag.name.slice(0, 1).toUpperCase() }}</b>
+                  </span>
+                </span>
+                <span class="icon-label">+{{ collection.overflowCount }} 项</span>
+              </button>
             </div>
           </div>
-        </component>
+        </section>
+
+        <!-- 普通 App 图标（1×1 格，与文件夹共处同一栅格按 row dense 紧凑对齐） -->
+        <template v-for="item in deskItems" :key="item.key">
+          <button
+            v-if="item.kind === 'html'"
+            type="button"
+            class="desk-icon desk-grid-item html-icon"
+            :class="{ selected: selected === item.app.appCode }"
+            data-placement="free"
+            :data-board-key="item.key"
+            data-category="self"
+            :data-name="item.app.name"
+            :data-html-code="item.app.appCode"
+            :aria-label="item.label"
+            :aria-busy="runner?.opening === item.app.appCode"
+            :title="`${item.label} · ${item.app.fileName} · 仅自己可见`"
+            :disabled="!item.match"
+            :style="freeStyle(item.key)"
+            draggable="true"
+            @dragstart.stop="startBoardDrag($event, item.key)"
+            @dragend="finishBoardDrag"
+            @click="runner?.openApp(item.app.appCode)"
+            @contextmenu="openContext($event, { appCode: item.app.appCode })"
+          >
+            <AppTileIcon class="icon-tile tile-teal" :appearance="item.appearance" fallback="code" :size="26" />
+            <span class="icon-label">{{ runner?.opening === item.app.appCode ? '打开中…' : item.label }}</span>
+          </button>
+          <div
+            v-else-if="item.kind === 'tool'"
+            class="desk-icon desk-grid-item"
+            :class="{
+              selected: selected === item.tool.id || pendingIcon === item.tool.id,
+              dragging: dragged === item.tool.id,
+              'drop-target': dropTarget === item.tool.id,
+            }"
+            role="button"
+            tabindex="0"
+            data-placement="free"
+            :data-board-key="item.key"
+            :data-category="categoryOf(item.tool)"
+            :data-id="item.tool.id"
+            :data-name="item.tool.name"
+            :aria-label="item.tool.name"
+            :title="`${item.tool.name} · 单击打开 / 双击编辑`"
+            :style="{ ...freeStyle(item.key), opacity: item.match ? '1' : '.22', pointerEvents: item.match ? 'auto' : 'none' }"
+            draggable="true"
+            @click="schedule($event as PointerEvent, item.tool.id, () => openTool(item.tool.id))"
+            @dblclick="editTool(item.tool.id)"
+            @dragstart.stop="dragStart($event, item.tool.id)"
+            @dragend="finishBoardDrag"
+            @dragover.prevent="dropTarget = dragged !== item.tool.id ? item.tool.id : null"
+            @dragleave="dropTarget = null"
+            @drop.prevent.stop="dropOnTool($event, item.tool.id)"
+            @contextmenu="openContext($event, { id: item.tool.id })"
+            @keydown.enter="openTool(item.tool.id)"
+            @keydown.space.prevent="openTool(item.tool.id)"
+          >
+            <span class="icon-tile" :class="tileColors[item.tool.id] ?? 'tile-blue'">
+              <Icon :name="item.tool.icon" :size="26" />
+              <button
+                v-if="organizing"
+                type="button"
+                class="icon-remove"
+                :aria-label="`从桌面移除 ${item.tool.name}`"
+                @click.stop="removeToolIcon(item.tool.id)"
+                @contextmenu.stop
+              >
+                <Icon name="x" :size="11" />
+              </button>
+            </span>
+            <span class="icon-label">{{ item.tool.name }}</span>
+          </div>
+          <div
+            v-else
+            class="desk-icon desk-grid-item tag-icon"
+            :class="{ selected: pendingIcon === item.tag.id }"
+            role="button"
+            tabindex="0"
+            data-placement="free"
+            :data-board-key="item.key"
+            data-category="tag"
+            :data-name="item.tag.name"
+            :data-tag-id="item.tag.id"
+            :aria-label="item.tag.name"
+            :title="`${item.tag.name} · 单击打开 / 双击编辑`"
+            :style="{ ...freeStyle(item.key), opacity: item.match ? '1' : '.22', pointerEvents: item.match ? 'auto' : 'none' }"
+            draggable="true"
+            @dragstart.stop="startBoardDrag($event, item.key)"
+            @dragend="finishBoardDrag"
+            @click="schedule($event as PointerEvent, item.tag.id, () => openTag(item.tag))"
+            @dblclick="editTag(item.tag.id)"
+            @contextmenu="openTagContext($event, item.tag.id)"
+            @keydown.enter="openTag(item.tag)"
+            @keydown.space.prevent="openTag(item.tag)"
+          >
+            <span
+              class="icon-tile"
+              :style="{ '--tile-surface': item.tag.color, '--tile-ink': tagInk(item.tag.color) }"
+            >
+              <img
+                v-if="item.tag.icon && !brokenTags.includes(item.tag.id)"
+                :class="{ 'brand-icon': isBrandIcon(item.tag.icon) }"
+                :src="item.tag.icon"
+                alt=""
+                draggable="false"
+                @error="brokenTags.push(item.tag.id)"
+              />
+              <b v-else>{{ item.tag.text || item.tag.name.slice(0, 1).toUpperCase() }}</b>
+              <button
+                v-if="organizing"
+                type="button"
+                class="icon-remove"
+                :aria-label="`从桌面移除 ${item.tag.name}`"
+                @click.stop="removeTagIcon(item.tag.id)"
+                @contextmenu.stop
+              >
+                <Icon name="x" :size="11" />
+              </button>
+            </span>
+            <span class="icon-label">{{ item.tag.name }}</span>
+          </div>
+        </template>
       </div>
       <div v-if="!waitingForIcons && !hasVisibleIcons" class="desk-empty" role="status">
         <span>{{ keyword ? `没有找到「${query.trim()}」对应的图标` : '这个分类下还没有图标' }}</span>
@@ -758,6 +1078,9 @@ onBeforeUnmount(() => {
       <button type="button" class="panel-secondary-btn" @click="toggleOrganize">
         <Icon name="grid" :size="14" /> {{ organizing ? '完成整理' : '整理桌面' }}
       </button>
+      <button v-if="hasManualAnchors" type="button" class="panel-secondary-btn" @click="resetBoardAnchors">
+        <Icon name="sync" :size="14" /> 一键归位对齐
+      </button>
     </div>
 
     <div
@@ -768,7 +1091,9 @@ onBeforeUnmount(() => {
     >
       <template v-if="menu?.blank">
         <button type="button" @click="openAddIcon"><Icon name="plus" :size="14" /> 新增应用</button>
+        <button type="button" @click="editFolder()"><Icon name="folder" :size="14" /> 新建文件夹</button>
         <button type="button" @click="toggleOrganizeFromMenu"><Icon name="grid" :size="14" /> {{ organizing ? '完成整理' : '整理桌面' }}</button>
+        <button v-if="hasManualAnchors" type="button" @click="resetBoardAnchors"><Icon name="sync" :size="14" /> 一键归位对齐</button>
         <button type="button" @click="openWallpaperLibrary"><Icon name="pic" :size="14" /> 壁纸库</button>
         <button type="button" @click="openSettingsFromMenu"><Icon name="gear" :size="14" /> 桌面设置</button>
       </template>
@@ -789,9 +1114,67 @@ onBeforeUnmount(() => {
         <button v-if="menu?.appCode" type="button" @click="openAppDetail(menu.appCode)"><Icon name="layers" :size="14" /> 查看应用详情</button>
         <button v-if="menu?.id !== undefined" type="button" @click="toggleOrganizeFromMenu"><Icon name="grid" :size="14" /> {{ organizing ? '完成整理' : '整理桌面' }}</button>
       </template>
-      <button v-if="menu && !menu.blank && organizing" type="button" @click="chooseFolder"><Icon name="folder" :size="14" /> 移动到文件夹</button>
+      <button v-if="menu && !menu.blank && menuItemInFolder" type="button" @click="removeFromFolderViaMenu"><Icon name="undo" :size="14" /> 移出文件夹</button>
+      <button v-if="menu && !menu.blank" type="button" @click="chooseFolder"><Icon name="folder" :size="14" /> 移动到文件夹</button>
       <button v-if="!menu?.blank" type="button" @click="openAddIcon"><Icon name="plus" :size="14" /> 新增应用</button>
     </div>
+    <AppDialog
+      v-if="activeFolder"
+      :title="activeFolder.name"
+      :close-action="closeFolderDialog"
+    >
+      <div v-if="activeFolder.items.length" class="folder-modal-grid">
+        <div v-for="item in activeFolder.items" :key="item.key" class="folder-modal-item">
+          <button
+            type="button"
+            class="folder-modal-launch"
+            :aria-label="boardItemName(item)"
+            @click="launchBoardItem(item)"
+          >
+            <AppTileIcon
+              v-if="item.kind === 'html'"
+              class="icon-tile tile-teal"
+              :appearance="item.appearance"
+              fallback="code"
+              :size="24"
+            />
+            <span v-else-if="item.kind === 'tool'" class="icon-tile" :class="tileColors[item.tool.id] ?? 'tile-blue'">
+              <Icon :name="item.tool.icon" :size="24" />
+            </span>
+            <span
+              v-else
+              class="icon-tile"
+              :style="{ '--tile-surface': item.tag.color, '--tile-ink': tagInk(item.tag.color) }"
+            >
+              <img
+                v-if="item.tag.icon && !brokenTags.includes(item.tag.id)"
+                :class="{ 'brand-icon': isBrandIcon(item.tag.icon) }"
+                :src="item.tag.icon"
+                alt=""
+                draggable="false"
+                @error="brokenTags.push(item.tag.id)"
+              />
+              <b v-else>{{ item.tag.text || item.tag.name.slice(0, 1).toUpperCase() }}</b>
+            </span>
+            <span class="folder-modal-name">{{ boardItemName(item) }}</span>
+          </button>
+          <button
+            type="button"
+            class="folder-modal-eject"
+            :aria-label="`将 ${boardItemName(item)} 移出文件夹`"
+            title="移出文件夹"
+            @click.stop="removeBoardItemFromFolder(item.key)"
+          >
+            <Icon name="x" :size="11" />
+          </button>
+        </div>
+      </div>
+      <p v-else class="folder-modal-empty">文件夹内暂无应用，可直接将桌面应用拖入此文件夹。</p>
+      <div class="dialogFoot8">
+        <button type="button" class="btn" @click="editFolder(activeFolder.id)">重命名</button>
+        <button type="button" class="btn btn-danger" @click="removeFolder(activeFolder.id)">移除文件夹</button>
+      </div>
+    </AppDialog>
     <AppDialog
       v-if="folderEditor"
       :title="folderEditor.id ? '编辑桌面文件夹' : '新建桌面文件夹'"

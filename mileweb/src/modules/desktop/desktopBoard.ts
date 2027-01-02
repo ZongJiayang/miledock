@@ -3,6 +3,28 @@ import type { Desktop } from '@/api/types'
 type Board = NonNullable<Desktop['board']>
 type Anchor = Board['anchors'][string]
 
+/** 桌面统一栅格默认列数（12 列刚好容纳 4 张 3×2 文件夹卡片）。 */
+export const DESKTOP_GRID_COLUMNS = 12
+
+/** 返回桌面元素占用的栅格跨度：文件夹固定 3×2，普通应用固定 1×1。 */
+export function desktopSpan(key: string): { width: number; height: number } {
+  return key.startsWith('folder:') ? { width: 3, height: 2 } : { width: 1, height: 1 }
+}
+
+/** 限制坐标落在有效列范围内，兼容旧版宽栅格保存的坐标。 */
+export function normalizeDesktopAnchor(
+  anchor: Anchor,
+  key: string,
+  columns: number = DESKTOP_GRID_COLUMNS,
+): Anchor {
+  const { width } = desktopSpan(key)
+  const maxColumn = Math.max(1, columns - width + 1)
+  return {
+    column: Math.min(maxColumn, Math.max(1, Math.round(anchor.column))),
+    row: Math.min(300, Math.max(1, Math.round(anchor.row))),
+  }
+}
+
 /** 首次升级桌面时只归拢内置图标，用户新增的应用留在桌面。 */
 export function createDesktopBoard(): Board {
   return {
@@ -23,23 +45,46 @@ export function createDesktopBoard(): Board {
   }
 }
 
-// 文件夹占四列两行，单个图标占两列一行，吸附时避免覆盖其他手动摆放项。
-export function snapDesktopAnchor(target: Anchor, key: string, anchors: Board['anchors']): Anchor {
-  const width = (id: string) => id.startsWith('folder:') ? 4 : 2
-  const height = (id: string) => id.startsWith('folder:') ? 2 : 1
-  const column = Math.min(25 - width(key), Math.max(1, target.column))
-  const row = Math.min(300, Math.max(1, target.row))
-  const others = Object.entries(anchors).filter(([id]) => id !== key)
-  const fits = (x: number, y: number) => others.every(([id, item]) =>
-    x + width(key) <= item.column || x >= item.column + width(id) ||
-    y + height(key) <= item.row || y >= item.row + height(id))
-  if (fits(column, row)) return { column, row }
+/**
+ * 将拖拽目标吸附到最近的无重叠整格坐标：普通应用按 1×1 吸附，文件夹按 3×2 吸附。
+ * `occupied` 包含除当前元素外的其他锚点（及运行时自动排布元素的当前占位），严禁重叠或停在半格。
+ */
+export function snapDesktopAnchor(
+  target: Anchor,
+  key: string,
+  occupied: Board['anchors'],
+  columns: number = DESKTOP_GRID_COLUMNS,
+): Anchor {
+  const currentSpan = desktopSpan(key)
+  const normalized = normalizeDesktopAnchor(target, key, columns)
+  const maxColumn = Math.max(1, columns - currentSpan.width + 1)
+  const others = Object.entries(occupied)
+    .filter(([id]) => id !== key)
+    .map(([id, item]) => ({
+      ...normalizeDesktopAnchor(item, id, columns),
+      ...desktopSpan(id),
+    }))
 
-  let best = { column, row }
+  const fits = (x: number, y: number): boolean =>
+    others.every(
+      (item) =>
+        x + currentSpan.width <= item.column ||
+        x >= item.column + item.width ||
+        y + currentSpan.height <= item.row ||
+        y >= item.row + item.height,
+    )
+
+  if (fits(normalized.column, normalized.row)) return normalized
+
+  const maxRow = Math.min(
+    300,
+    Math.max(normalized.row, ...others.map((item) => item.row + item.height - 1)) + 2,
+  )
+  let best: Anchor = normalized
   let distance = Infinity
-  for (let y = 1; y <= Math.min(300, Math.max(row, ...others.map(([, item]) => item.row)) + 2); y++) {
-    for (let x = 1; x <= 25 - width(key); x++) {
-      const next = (x - column) ** 2 + (y - row) ** 2
+  for (let y = 1; y <= maxRow; y++) {
+    for (let x = 1; x <= maxColumn; x++) {
+      const next = (x - normalized.column) ** 2 + (y - normalized.row) ** 2
       if (next < distance && fits(x, y)) {
         best = { column: x, row: y }
         distance = next
