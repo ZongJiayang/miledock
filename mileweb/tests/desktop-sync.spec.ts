@@ -114,7 +114,7 @@ test('离开工作台后上传完成，桌面直接合并更新', async ({ page 
       name: 'notes.html', mimeType: 'text/html', buffer: Buffer.from('<p>桌面笔记</p>'),
     })
     await started
-    await page.getByRole('link', { name: '返回我的应用' }).click()
+    await page.getByRole('button', { name: '关闭应用详情' }).click()
     await page.locator('.brand-home').click()
     await expect(page.locator('#desktopGrid')).toBeVisible()
   } finally {

@@ -63,7 +63,10 @@ test('窄屏应用工作台支持键盘进入、独立地址及返回焦点', as
   const workspace = center.locator('.app-workspace')
   await expect(page).toHaveURL(/#\/appcenter\/apps\/knowledge-hub$/)
   await expect(workspace.getByRole('heading', { name: '知识库助手' })).toBeVisible()
-  await expect(page.locator('dialog[open]')).toHaveCount(0)
+  // 详情以浮动弹窗展示，列表仍保留在下层。
+  const detail = page.locator('dialog.app-detail-window[open]')
+  await expect(detail).toHaveCount(1)
+  await expect(detail).toHaveClass(/app-detail-window--float/)
   await workspace.getByRole('link', { name: '资料与文件' }).click()
   await page.reload()
   // 分区页不再渲染大标题（入口由左侧导航表达），改为直接展示内容面板且无标题元素。
@@ -75,7 +78,7 @@ test('窄屏应用工作台支持键盘进入、独立地址及返回焦点', as
   const content = await workspace.getByRole('main').boundingBox()
   expect((navigation?.y ?? 0) + (navigation?.height ?? 0)).toBeLessThanOrEqual(content?.y ?? 0)
   expect(await workspace.locator('main').evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
-  await workspace.getByRole('link', { name: '返回我的应用' }).click()
+  await workspace.getByRole('button', { name: '关闭应用详情' }).click()
   await expect(workspace).toBeHidden()
   await expect(app).toBeFocused()
 
@@ -140,7 +143,7 @@ test('应用中心默认暗色毛玻璃，主题切换持久化并与工作台�
       workspace.locator('.detail-card').first().evaluate((el) => getComputedStyle(el).backdropFilter),
     )
     .toBe('blur(12px)')
-  await workspace.getByRole('button', { name: '切换到深色主题' }).click()
+  await page.locator('#glassThemeBtn').dispatchEvent('click')
   await expect(workspace).toHaveAttribute('data-theme', 'dark')
   await page.goBack()
   await expect(center).toHaveAttribute('data-glass', 'dark')

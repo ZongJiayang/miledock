@@ -25,14 +25,14 @@ export interface AppBundle {
   files: AppBundleFile[]
 }
 
-/** 四类工具共享的可发布内容。发布时只复制这些字段，避免带出用户数据。 */
+/** 工具共享的可发布内容。发布时只复制这些字段，避免带出用户数据。 */
 export interface ToolContent {
   name: string
   desc: string
   version: string
   cat: number
   icon: string
-  type: 'builtin' | 'picker' | 'html' | 'url'
+  type: 'picker' | 'html' | 'url'
   instructions?: string
   source?: string
   items?: string[]
@@ -55,7 +55,6 @@ export interface Tool extends ToolContent {
   group: string
   uses: number
   lastUsed: number
-  note?: string
   deleted?: boolean
   /** 应用中心里手动停用的应用；不影响发布快照与桌面移除状态。 */
   disabled?: boolean
@@ -92,6 +91,8 @@ export interface Desktop {
   size: 'compact' | 'normal'
   page: number
   positions: Record<number, { x: number; y: number; page: number }>
+  /** 已从个人空间移除关联关系的网页应用编码，仅隐藏桌面入口，不删除应用本身。 */
+  removedApps?: string[]
   /** 文件夹和自由摆放坐标独立保存，旧备份首次打开时生成初始分组。 */
   board?: {
     folders: { id: string; name: string }[]
@@ -108,7 +109,6 @@ export interface Workspace {
   me: Profile
   recent: number[]
   order: number[]
-  best: Record<number, number>
   theme: 'light' | 'dark'
   wall: number
   tags: DeskTag[]

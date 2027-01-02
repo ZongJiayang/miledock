@@ -16,6 +16,7 @@ export async function stubAppCenter(page: Page, token: string) {
     appCode, name, createdAt, updatedAt: createdAt,
     description: null,
     status: appCode === 'archived' ? 'DISABLED' : 'ENABLED',
+    published: false,
   }))
   await page.route('**/clientApi/appCenter/list', (route) => {
     expect(route.request().method()).toBe('GET')
@@ -35,6 +36,7 @@ export async function stubAppCenter(page: Page, token: string) {
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       status: 'ENABLED',
+      published: false,
     }
     apps.unshift(app)
     return route.fulfill({ json: { code: 0, data: app } })

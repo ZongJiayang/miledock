@@ -5,6 +5,7 @@ import type { DeskTag } from '@/api/types'
 import { useUi } from '@/stores/ui'
 import { useWorkspace } from '@/stores/workspace'
 import { tagColors } from './sitePlaceholders'
+import { BOOKMARK_IMPORT_TAG_LIMIT, buildImportPlan, parseBookmarksFile } from './bookmarkImport'
 
 const props = defineProps<{ active: boolean }>()
 const store = useWorkspace()
@@ -19,6 +20,8 @@ const iconBroken = ref(false)
 const urlInput = ref<HTMLInputElement>()
 const searchInput = ref<HTMLInputElement>()
 const fileInput = ref<HTMLInputElement>()
+const importInput = ref<HTMLInputElement>()
+const importing = ref(false)
 const body = ref<HTMLElement>()
 const form = reactive({ url: '', name: '', text: '', color: tagColors[0].value, icon: '' })
 const previewText = computed(() =>
@@ -30,6 +33,23 @@ const previewText = computed(() =>
 const bookmarks = computed(() => {
   const key = query.value.trim().toLowerCase()
   return store.tags.filter((tag) => (tag.name + ' ' + tag.url).toLowerCase().includes(key))
+})
+// 浏览器沙箱不允许网页直接读取书签数据，只能引导用户导出文件后导入。
+const browserExportHint = computed(() => {
+  const ua = navigator.userAgent
+  if (/Edg\//.test(ua)) {
+    return '当前是 Edge：菜单 书签 → 管理书签器，点击工具栏「导出书签」，保存 HTML 文件后在此导入。'
+  }
+  if (/Firefox\//.test(ua)) {
+    return '当前是 Firefox：书签 → 管理所有书签 → 导入和备份 → 导出书签到文件，保存 JSON 文件后在此导入。'
+  }
+  if (/Chrome\//.test(ua)) {
+    return '当前是 Chrome：菜单 书签 → 书签管理器，右上角 ⋮ → 导出书签，保存 HTML 文件后在此导入。'
+  }
+  if (/Safari\//.test(ua)) {
+    return '当前是 Safari：菜单栏 文件 → 导出 → 书签，保存 HTML 文件后在此导入。'
+  }
+  return '在浏览器的书签管理中导出书签文件（HTML 或 JSON），再在此导入。'
 })
 let uploadRequest = 0
 
@@ -194,6 +214,63 @@ function remove(tag: DeskTag) {
   }
 }
 
+/**
+ * 导入浏览器导出的书签文件（Netscape HTML、Chrome/Edge 原生 JSON 或 Firefox JSON，按内容自动识别）。
+ * 文件夹生成桌面文件夹，书签生成标签图标；重复网址与超出容量上限的条目跳过，结果通过提示反馈。
+ */
+async function importBookmarks(event: Event) {
+  const input = event.currentTarget as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file || importing.value) return
+  if (!/\.(html?|json)$/i.test(file.name)) {
+    error.value = '请选择浏览器导出的书签文件（HTML 或 JSON）'
+    return
+  }
+  if (file.size > 10 * 1024 * 1024) {
+    error.value = '书签文件超过 10 MB，请检查是否选错文件'
+    return
+  }
+  importing.value = true
+  try {
+    const parsed = parseBookmarksFile(await file.text())
+    const board = store.desktop.board
+    const plan = buildImportPlan(parsed, {
+      existingUrls: store.tags.map((tag) => tag.url),
+      existingFolders: board?.folders.map((folder) => folder.name) ?? [],
+      capacity: Math.max(0, BOOKMARK_IMPORT_TAG_LIMIT - store.tags.length),
+    })
+    // 文件夹在首个书签写入时创建，避免全被跳过后留下空文件夹。
+    const folderIds = new Map<string, string>()
+    for (const { tag, folder } of plan.tags) {
+      const id = store.addTag(tag)
+      const folderId = folder ? folderIds.get(folder) : undefined
+      if (folder && board && !folderId && board.folders.length < 100) {
+        const created = 'folder-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8)
+        board.folders.push({ id: created, name: folder })
+        folderIds.set(folder, created)
+      }
+      if (folder && board) {
+        const target = folderIds.get(folder)
+        if (target) board.membership['tag:' + id] = target
+      }
+    }
+    if (!plan.tags.length) {
+      error.value = plan.skipped ? '没有可导入的新书签，可能都已存在' : '未在文件中找到书签'
+      return
+    }
+    const suffix = plan.skipped ? '，跳过 ' + plan.skipped + ' 个' : ''
+    ui.toast('已导入 ' + plan.tags.length + ' 个书签'
+      + (folderIds.size ? '、' + folderIds.size + ' 个文件夹' : '') + suffix)
+    view.value = 'list'
+    query.value = ''
+  } catch {
+    error.value = '书签文件解析失败，请确认是浏览器导出的书签文件（HTML 或 JSON）'
+  } finally {
+    importing.value = false
+  }
+}
+
 if (ui.tagId) edit(store.tags.find((tag) => tag.id === ui.tagId))
 watch(
   () => props.active,
@@ -214,7 +291,20 @@ onBeforeUnmount(() => {
       <button v-if="view === 'form'" class="bookmark-btn" type="button" @click="manage">
         管理书签 <span>{{ store.tags.length }}</span>
       </button>
-      <button v-else type="button" class="bookmark-btn primary" @click="edit()">新建书签</button>
+      <template v-else>
+        <button type="button" class="bookmark-btn" :disabled="importing" @click="importInput?.click()">
+          {{ importing ? '导入中…' : '导入浏览器书签' }}
+        </button>
+        <button type="button" class="bookmark-btn primary" @click="edit()">新建书签</button>
+        <input
+          ref="importInput"
+          type="file"
+          accept=".html,.htm,.json,text/html,application/json"
+          aria-label="选择浏览器导出的书签文件"
+          hidden
+          @change="importBookmarks"
+        />
+      </template>
     </header>
 
     <form v-if="view === 'form'" class="bookmark-layout" novalidate @submit.prevent="save()">
@@ -310,6 +400,11 @@ onBeforeUnmount(() => {
           placeholder="搜索名称或网址"
         />
       </label>
+      <p v-if="error" role="alert" class="bookmark-error bookmark-import-error">{{ error }}</p>
+      <details class="bookmark-import-help">
+        <summary>如何从当前浏览器导出书签</summary>
+        <p>{{ browserExportHint }}</p>
+      </details>
       <div ref="body" class="bookmark-list">
         <p v-if="!bookmarks.length" class="bookmark-help">
           {{ query.trim() ? '没有匹配的书签' : '暂无书签' }}
@@ -359,7 +454,10 @@ onBeforeUnmount(() => {
   grid-template-rows: minmax(0, 1fr) auto;
 }
 .bookmark-list-view {
-  grid-template-rows: auto minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
 }
 .bookmark-header,
 .bookmark-footer {
@@ -535,6 +633,23 @@ label small {
   background: transparent;
   color: var(--ui-ink);
 }
+.bookmark-import-error {
+  margin: 8px clamp(12px, 3vw, 22px) 0;
+}
+.bookmark-import-help {
+  margin: 8px clamp(12px, 3vw, 22px) 0;
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+.bookmark-import-help summary {
+  cursor: pointer;
+  color: var(--ui-accent);
+  width: fit-content;
+}
+.bookmark-import-help p {
+  margin: 6px 0 0;
+  line-height: 1.6;
+}
 .bookmark-search:focus-within,
 .bookmark-fields input:not([type='file']):focus {
   border-color: var(--ui-focus);
@@ -547,6 +662,8 @@ label small {
 .bookmark-list {
   display: grid;
   align-content: start;
+  flex: 1;
+  min-height: 0;
   gap: 7px;
 }
 .bookmark-row {

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { stubAppCenter } from './appcenter-fixture'
 import { stubAuth } from './auth-fixture'
 
-test('同名网页各自运行，切换保留状态，关闭只销毁选中的实例', async ({ page }) => {
+test('可同时打开多个应用窗口，各自拖动分屏并保持运行状态', async ({ page }) => {
   const account = await stubAuth(page)
   await stubAppCenter(page, account.token)
   const fileName = 'counter.html'
@@ -39,43 +39,83 @@ test('同名网页各自运行，切换保留状态，关闭只销毁选中的�
   const rows = page.locator('#desktopGrid [data-html-code]')
   await expect(rows).toHaveCount(2)
 
-  const frames = page.locator('iframe')
-  await expect(frames).toHaveCount(0)
+  const runners = page.locator('dialog.html-runner')
+  await expect(runners).toHaveCount(0)
+  // 首个应用默认满屏展示，标题栏随鼠标在顶部显隐。
   await rows.first().click()
-  const runner = page.getByRole('dialog', { name: 'counter' })
-  await expect(runner.locator('.run-header')).toBeHidden()
+  const first = runners.nth(0)
+  await expect(first.locator('.run-header')).toBeHidden()
   await page.mouse.move(60, 3)
-  await expect(runner.locator('.run-header').getByRole('heading')).toHaveText('counter')
-  await expect(runner.locator('.run-header')).toContainText('网页应用 · counter.html')
+  await expect(first.locator('.run-header').getByRole('heading')).toHaveText('counter')
+  await expect(first.locator('.run-header')).toContainText('网页应用 · counter.html')
   await page.mouse.move(60, 170)
-  await expect(runner.locator('.run-header')).toBeHidden()
-  const first = frames.first().contentFrame().getByRole('button')
-  await first.click()
+  await expect(first.locator('.run-header')).toBeHidden()
+  const firstCount = first.frameLocator('iframe').getByRole('button')
+  await expect(firstCount).toHaveText('0')
+  await firstCount.click()
+  await expect(firstCount).toHaveText('1')
+
+  // 切换为窗口模式，标题栏常驻，拖到右半屏贴靠。
   await page.mouse.move(60, 3)
-  await runner.getByRole('button', { name: '返回空间' }).click()
+  await first.getByRole('button', { name: '切换为窗口' }).click()
+  await expect(first).toHaveClass(/html-runner--window/)
+  const firstHeader = first.locator('.run-header')
+  await expect(firstHeader).toBeVisible()
+  const vw = page.viewportSize()!.width
+  let headerBox = (await firstHeader.boundingBox())!
+  await page.mouse.move(headerBox.x + 60, headerBox.y + headerBox.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(640, 300, { steps: 5 })
+  await page.mouse.move(vw - 2, 300, { steps: 5 })
+  await page.mouse.up()
+  await expect.poll(async () => (await first.boundingBox())!.x).toBeGreaterThan(vw / 2)
+  const firstBox = (await first.boundingBox())!
+  await expect(firstCount).toHaveText('1')
+
+  // 桌面仍可操作：再开第二个应用，以独立窗口层叠打开，两个应用同时运行。
+  await page.mouse.move(120, 620)
   await rows.last().click()
-  await expect(frames).toHaveCount(2)
-  await expect(frames.last()).toHaveAttribute('sandbox', 'allow-scripts')
-  // 离开标题栏的指针遮罩，确保点击落在新切换的网页内。
-  await page.mouse.move(60, 170)
-  await expect(runner.locator('.run-header')).toBeHidden()
-  const second = frames.last().contentFrame().getByRole('button')
-  await expect(second).toHaveText('0')
-  await second.click()
-  await expect(second).toHaveText('1')
-  await second.click()
-  await expect(second).toHaveText('2')
-  await page.mouse.move(60, 3)
-  await runner.getByRole('navigation').getByRole('button').first().click()
-  await expect(first).toHaveText('1')
-  await runner.getByText('关闭当前').click()
-  await expect(frames).toHaveCount(1)
-  await expect(second).toHaveText('2')
-  await page.mouse.move(60, 3)
-  await runner.getByText('关闭当前').click()
-  await expect(frames).toHaveCount(0)
-  await rows.first().click()
-  await expect(first).toHaveText('0')
+  await expect(runners).toHaveCount(2)
+  const second = runners.nth(1)
+  await expect(second).toHaveClass(/html-runner--window/)
+  await expect(first).toBeVisible()
+  const secondCount = second.frameLocator('iframe').getByRole('button')
+  await expect(secondCount).toHaveText('0')
+  await secondCount.click()
+  await expect(secondCount).toHaveText('1')
+  await expect(firstCount).toHaveText('1')
+  const zOf = (locator: typeof first) => locator.evaluate((el) => Number(getComputedStyle(el).zIndex))
+  expect(await zOf(second)).toBeGreaterThan(await zOf(first))
+
+  // 把第二个窗口拖到左半屏：两个窗口并排分屏且互不遮挡。
+  headerBox = (await second.locator('.run-header').boundingBox())!
+  await page.mouse.move(headerBox.x + 60, headerBox.y + headerBox.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(400, 300, { steps: 5 })
+  await page.mouse.move(2, 300, { steps: 5 })
+  await page.mouse.up()
+  await expect.poll(async () => Math.round((await second.boundingBox())!.x)).toBeLessThanOrEqual(10)
+  const secondBox = (await second.boundingBox())!
+  expect(secondBox.width).toBeLessThan(vw / 2)
+  expect(secondBox.x + secondBox.width).toBeLessThanOrEqual(firstBox.x + 1)
+
+  // 点击右侧窗口标题栏把它置顶并继续交互，状态各自保留。
+  await first.locator('.run-header').getByRole('heading').click()
+  expect(await zOf(first)).toBeGreaterThan(await zOf(second))
+  await expect(firstCount).toHaveText('1')
+  await firstCount.click()
+  await expect(firstCount).toHaveText('2')
+
+  // 关闭第二个窗口只销毁该应用实例，第一个窗口不受影响。
+  await second.getByRole('button', { name: '返回空间' }).click()
+  await expect(runners).toHaveCount(1)
+  await expect(first).toBeVisible()
+  await expect(firstCount).toHaveText('2')
+
+  // 已有窗口时重新打开已关闭的应用：以新的独立窗口运行。
+  await rows.last().click()
+  await expect(runners).toHaveCount(2)
+  await expect(runners.nth(1).frameLocator('iframe').getByRole('button')).toHaveText('0')
 })
 
 test('上传页面可加载 https CDN 脚本与样式，隐藏面板不再错位堆叠', async ({ page }) => {
@@ -502,7 +542,7 @@ test('创建应用可选择图标和背景或上传图片，图标随卡片和�
   )
   await pictureCard.getByRole('link', { name: '图片应用' }).click()
   await expect(page.locator('#detailLogo img')).toBeVisible()
-  await page.getByRole('link', { name: '返回我的应用' }).click()
+  await page.getByRole('button', { name: '关闭应用详情' }).click()
 
   await card.getByRole('link', { name: '番茄应用' }).click()
   const workspace = page.locator('.app-workspace')

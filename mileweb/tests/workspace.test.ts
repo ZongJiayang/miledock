@@ -26,22 +26,78 @@ function createMemoryStorage() {
 }
 
 describe('个人工作区', () => {
-  it('备份保留桌面、便签和偏好，兼容原型的数字收藏标记', () => {
+  function picker(id: number) {
+    const app = createDraft(
+      id,
+      {
+        name: '选择',
+        desc: '测试',
+        version: '1.0.0',
+        icon: 'box',
+        cat: 2,
+        type: 'picker',
+        items: ['A', 'B'],
+      },
+      '米乐',
+    )
+    app.owned = true
+    app.status = 'published'
+    app.release = releaseFields(app)
+    return app
+  }
+
+  it('新工作区不含内置应用，备份保留桌面与偏好', () => {
     const data = initialWorkspace()
-    data.apps[8].note = '备忘'
+    expect(data.apps).toEqual([])
+    expect(data.order).toEqual([])
+    data.apps.push(picker(0))
+    data.order.push(0)
     data.desktop.positions[0] = { x: 0.3, y: 0.5, page: 1 }
     const copy = JSON.parse(JSON.stringify(backup(data)))
-    copy.apps[0].fav = 1
     expect(restore(copy)).toEqual(data)
   })
-  it('导入时不允许更换内置工具类型或执行危险链接', () => {
-    const file = backup(initialWorkspace())
-    file.apps[0].release!.type = 'url'
-    file.apps[0].release!.url = 'https://example.com'
-    expect(() => restore(file)).toThrow()
+  it('网页应用从空间移除后随备份保留，异常编码会被清理', () => {
+    const data = initialWorkspace()
+    data.desktop.removedApps = ['app-a', 'bad code!', 'app-a']
+    const copy = JSON.parse(JSON.stringify(backup(data))) as { desktop: { removedApps: unknown } }
+    copy.desktop.removedApps = ['app-a', 'bad code!', 'app-a', 42]
+    expect(restore(copy).desktop.removedApps).toEqual(['app-a'])
+  })
+  it('旧版备份里的内置工具恢复后不再出现，用户工具的编号与布局保持稳定', () => {
+    const legacy = backup(initialWorkspace()) as unknown as Record<string, unknown>
+    const builtin = (id: number) => ({
+      id,
+      name: '内置工具',
+      desc: '',
+      version: '1.0.0',
+      icon: 'box',
+      cat: 0,
+      type: 'builtin',
+    })
+    const pickerApp = picker(11)
+    legacy.apps = [...Array.from({ length: 11 }, (_, id) => builtin(id)), pickerApp]
+    legacy.order7 = [0, 11]
+    legacy.recent = [0, 11]
+    legacy.best = { 2: 5 }
+    legacy.me = { ...initialWorkspace().me, show: [11] }
+    legacy.tags = []
+    legacy.desktop = { positions: {}, page: 0, size: 'normal' }
+    const restored = restore(legacy)
+    expect(restored.apps.filter((a) => !a.deleted).map((a) => a.name)).toEqual(['选择'])
+    expect(restored.apps[0].deleted).toBe(true)
+    expect(restored.apps[11].name).toBe('选择')
+    expect(restored.order).toEqual([11])
+    expect(restored.recent).toEqual([11])
+    expect(restored.me.show).toEqual([11])
+  })
+  it('导入校验拒绝危险链接与已下线的内置类型', () => {
     expect(safeURL('javascript:alert(1)')).toBe('')
     expect(safeURL('data:text/html,example')).toBe('')
-    expect(validTool({ ...file.apps[0], type: 'html', source: '  ' })).toBe(false)
+    const base = { name: '站点', desc: '', version: '1.0.0', icon: 'box', cat: 0 }
+    expect(validTool({ ...base, type: 'url', url: 'https://example.com' })).toBe(true)
+    expect(validTool({ ...base, type: 'url', url: 'javascript:alert(1)' })).toBe(false)
+    expect(validTool({ ...base, type: 'html', source: '  ' })).toBe(false)
+    expect(validTool({ ...base, type: 'builtin' } as never)).toBe(false)
   })
   it('发布快照和导出内容不携带本地偏好且与候选数组隔离', () => {
     const app = createDraft(

@@ -305,7 +305,7 @@ test('Dock 进入应用中心，搜索、进入应用工作台与返回桌面', 
   await expect(page.locator('.app-workspace')).toBeVisible()
   await expect(page.locator('#detailName')).toHaveText('知识库助手')
   await expect(page.locator('.app-workspace').getByRole('button', { name: '上传 HTML 或 ZIP' })).toBeVisible()
-  await page.getByRole('link', { name: '返回我的应用' }).click()
+  await page.getByRole('button', { name: '关闭应用详情' }).click()
   await expect(page.locator('.app-workspace')).toBeHidden()
   await expect(page.locator('#searchInput')).toHaveValue('知识库')
 

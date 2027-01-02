@@ -1,13 +1,22 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { onBeforeUnmount, ref } from 'vue'
 import { ApiError } from '@/api/auth'
 import { appDataApi } from '@/api/appData'
-import { readAppAppearance } from '@/api/appCenter'
 import type { HtmlApp, HtmlAppDetail } from '@/api/htmlApp'
-import AppTileIcon from '@/components/AppTileIcon.vue'
-import SandboxFrame from '@/runtime/SandboxFrame.vue'
-import RunHeader from './RunHeader.vue'
+import RunnerWindow from './RunnerWindow.vue'
 import { loadHtmlResources } from './htmlResourceCache'
+import type { RunnerMode, WinRect } from './runnerTypes'
+
+interface RunnerWindowState {
+  /** 应用编码，同一应用只保留一个运行窗口。 */
+  id: string
+  app: HtmlAppDetail
+  /** 初始展示方式：桌面首个应用默认满屏，后续应用以窗口层叠打开。 */
+  mode: RunnerMode
+  /** 窗口模式下的初始位置与尺寸。 */
+  rect?: WinRect
+  z: number
+}
 
 const props = defineProps<{
   ownerId: number
@@ -17,36 +26,81 @@ const props = defineProps<{
   standalone?: boolean
 }>()
 const emit = defineEmits<{ error: [message: string]; exit: [] }>()
-const runner = ref<HTMLDialogElement>()
-const running = ref<HtmlAppDetail[]>([])
-const activeCode = ref('')
-const active = computed(() => running.value.find((app) => app.appCode === activeCode.value))
+
+const windows = ref<RunnerWindowState[]>([])
 const opening = ref('')
-const headerSession = ref(0)
 let requestId = 0
+let zSeed = 100
+
+function nextZ() {
+  return ++zSeed
+}
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(Math.max(value, min), Math.max(min, max))
+}
+
+/** 新窗口在屏幕中央偏左上依次错开，避免完全遮住已打开的窗口。 */
+function cascadeRect(index: number): WinRect {
+  const vw = window.innerWidth
+  const vh = window.innerHeight
+  const gap = 6
+  const minW = Math.min(420, Math.max(200, vw - gap * 2))
+  const minH = Math.min(300, Math.max(160, vh - gap * 2))
+  const w = Math.round(clamp(vw * 0.68, minW, Math.max(minW, vw - gap * 2)))
+  const h = Math.round(clamp(vh * 0.72, minH, Math.max(minH, vh - gap * 2)))
+  const step = 36 * (((index - 1) % 4) + 1)
+  return {
+    x: Math.round(clamp((vw - w) / 2 - 120 + step, gap, Math.max(gap, vw - w - gap))),
+    y: Math.round(clamp((vh - h) / 2 - 70 + step, gap, Math.max(gap, vh - h - gap))),
+    w,
+    h,
+  }
+}
 
 onBeforeUnmount(() => {
   requestId++
   opening.value = ''
 })
 
+function bringToFront(id: string) {
+  const win = windows.value.find((item) => item.id === id)
+  if (!win) return
+  const topZ = windows.value.reduce((max, item) => Math.max(max, item.z), 0)
+  if (win.z === topZ) return
+  win.z = nextZ()
+}
+
 async function openApp(appCode: string) {
   if (opening.value) return
   const summary = props.apps.find((app) => app.appCode === appCode)
   if (!summary) return
-  const current = running.value.find((app) => app.appCode === appCode)
-  if (current && summary.version && current.version !== summary.version) stopApp(appCode)
+  const existing = windows.value.find((win) => win.id === appCode)
+  if (existing && !(summary.version && existing.app.version !== summary.version)) {
+    bringToFront(existing.id)
+    return
+  }
   const id = ++requestId
   opening.value = appCode
   try {
-    if (!running.value.some((app) => app.appCode === appCode)) {
-      const app = await loadHtmlResources(props.ownerId, summary)
-      if (requestId !== id) return
-      running.value.push(app)
+    const app = await loadHtmlResources(props.ownerId, summary)
+    if (requestId !== id) return
+    const current = windows.value.find((win) => win.id === appCode)
+    if (current) {
+      // 文件更新后只替换窗口内的应用内容，保留窗口位置与尺寸。
+      current.app = app
+      bringToFront(current.id)
+      return
     }
-    activeCode.value = appCode
-    if (!runner.value?.open) headerSession.value++
-    runner.value?.showModal()
+    if (props.standalone && windows.value.length) windows.value.splice(0)
+    const index = windows.value.length
+    windows.value.push({
+      id: appCode,
+      app,
+      mode: props.standalone || !index ? 'fullscreen' : 'window',
+      rect: !props.standalone && index ? cascadeRect(index) : undefined,
+      z: nextZ(),
+    })
   } catch (cause) {
     if (requestId === id)
       emit('error', cause instanceof ApiError ? cause.message : '无法打开应用，请重试')
@@ -55,23 +109,21 @@ async function openApp(appCode: string) {
   }
 }
 
-// 更新文件后只销毁该应用的旧实例，其他标签的状态保持不变。
+// 不再需要该应用（如从我的空间移除）时销毁对应窗口，其他应用窗口不受影响。
 function stopApp(appCode: string) {
   if (opening.value === appCode) {
     requestId++
     opening.value = ''
   }
-  const index = running.value.findIndex((app) => app.appCode === appCode)
+  const index = windows.value.findIndex((win) => win.id === appCode)
   if (index < 0) return
-  running.value.splice(index, 1)
-  if (activeCode.value !== appCode) return
-  const next = running.value[index] ?? running.value.at(-1)
-  activeCode.value = next?.appCode ?? ''
-  if (!next) runner.value?.close()
+  windows.value.splice(index, 1)
 }
 
-function onClose() {
-  if (props.standalone && runner.value) emit('exit')
+function closeWindow(id: string) {
+  const index = windows.value.findIndex((win) => win.id === id)
+  if (index >= 0) windows.value.splice(index, 1)
+  if (props.standalone) emit('exit')
 }
 
 // 外层代理固定使用当前运行实例绑定的 appCode，iframe 无法自行指定应用或环境。
@@ -84,97 +136,18 @@ defineExpose({ openApp, stopApp, opening })
 </script>
 
 <template>
-  <!-- 返回列表只收起窗口。稳定的应用编码和 v-show 保留每个独立文档的运行状态。 -->
-  <dialog
-    ref="runner"
-    class="fullscreen html-runner"
-    :aria-label="active?.name ?? '运行 HTML 应用'"
-    @close="onClose"
-  >
-    <RunHeader
-      v-if="active"
-      :key="headerSession"
-      :title="active.name"
-      :subtitle="`网页应用 · ${active.fileName}`"
-      :close-label="backLabel ?? '返回列表'"
-      :new-tab="standalone ? undefined : { appCode: active.appCode }"
-      @close="runner?.close()"
-    >
-      <template #badge>
-        <AppTileIcon
-          class="html-badge"
-          :appearance="readAppAppearance(active.appearanceJson)"
-          fallback="code"
-          :size="20"
-        />
-      </template>
-      <template v-if="!standalone" #actions>
-        <button class="run-act" type="button" @click="stopApp(activeCode)">关闭当前</button>
-      </template>
-      <template v-if="running.length > 1" #below>
-        <div class="run-tabs" role="navigation" aria-label="正在运行的网页">
-          <button
-            v-for="app in running"
-            :key="app.appCode"
-            type="button"
-            :aria-pressed="app.appCode === activeCode"
-            @click="activeCode = app.appCode"
-          >
-            <span class="cut">{{ appLabel(app, app.centerCode ? app.name : app.fileName) }}</span>
-          </button>
-        </div>
-      </template>
-    </RunHeader>
-    <SandboxFrame
-      v-for="app in running"
-      v-show="app.appCode === activeCode"
-      :key="app.appCode"
-      :code="app.source"
-      :assets="app.assets"
-      :title="app.fileName"
-      :invoke="invokeFor(app)"
-    />
-  </dialog>
+  <!-- 每个应用独立窗口：关闭仅销毁该应用实例，其余窗口保持运行。 -->
+  <RunnerWindow
+    v-for="win in windows"
+    :key="win.id"
+    :app="win.app"
+    :initial-mode="win.mode"
+    :initial-rect="win.rect"
+    :z-index="win.z"
+    :standalone="standalone"
+    :back-label="backLabel"
+    :invoke="invokeFor(win.app)"
+    @close="closeWindow(win.id)"
+    @activate="bringToFront(win.id)"
+  />
 </template>
-
-<style scoped lang="scss">
-.html-runner {
-  .html-badge {
-    display: grid;
-    place-items: center;
-    width: 100%;
-    height: 100%;
-    background: #278371;
-  }
-
-  .run-tabs {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex: none;
-    padding: 6px clamp(16px, 3vw, 28px);
-    border-bottom: 1px solid var(--line);
-    background: var(--surface);
-    overflow-x: auto;
-  }
-  .run-tabs button {
-    max-width: 210px;
-    flex-shrink: 0;
-    padding: 5px 10px;
-    font-size: 13px;
-    color: var(--ink2);
-  }
-  .run-tabs button:hover,
-  .run-tabs [aria-pressed='true'] {
-    color: var(--accent);
-    background: var(--accent-soft);
-  }
-  iframe {
-    flex: 1;
-    width: 100%;
-    min-height: 0;
-    border: none;
-    background: white;
-  }
-}
-</style>

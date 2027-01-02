@@ -5,7 +5,6 @@ import AppDialog from '@/components/AppDialog.vue'
 import Icon from '@/components/Icon.vue'
 import { useWorkspace } from '@/stores/workspace'
 import { useUi } from '@/stores/ui'
-import BuiltinTool from './BuiltinTool.vue'
 import PickerTemplate from './PickerTemplate.vue'
 import HtmlTool from './HtmlTool.vue'
 import RunHeader from './RunHeader.vue'
@@ -58,9 +57,7 @@ function remove() {
         @close="close"
       >
         <template #badge>
-          <strong v-if="tool.id === 0">{ }</strong>
-          <strong v-else-if="tool.id === 6" class="run-unix">Unix</strong>
-          <Icon v-else :name="tool.icon" :size="20" :stroke="1.9" />
+          <Icon :name="tool.icon" :size="20" :stroke="1.9" />
         </template>
         <template #actions>
           <button
@@ -88,8 +85,7 @@ function remove() {
       </RunHeader>
     </template>
     <div class="run-inner" :class="{ 'is-html': tool.type === 'html' && tool.source }">
-      <BuiltinTool v-if="tool.type === 'builtin'" :id="tool.id" :name="tool.name" />
-      <PickerTemplate v-else-if="tool.type === 'picker' && tool.items" :items="tool.items" />
+      <PickerTemplate v-if="tool.type === 'picker' && tool.items" :items="tool.items" />
       <HtmlTool
         v-else-if="tool.type === 'html' && tool.source"
         :code="tool.source"
@@ -107,12 +103,6 @@ function remove() {
 </template>
 
 <style scoped lang="scss">
-strong {
-  font: 700 15px monospace;
-}
-.run-unix {
-  font-size: 11px;
-}
 .run-act.heartBtn {
   width: 34px;
   padding: 0;

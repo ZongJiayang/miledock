@@ -3,17 +3,19 @@ import { ref, type CSSProperties } from 'vue'
 import Icon from '@/components/Icon.vue'
 import { openAppTab } from './openAppTab'
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     title: string
     subtitle: string
     badgeStyle?: CSSProperties
     closeLabel?: string
     newTab?: { toolId: number } | { appCode: string }
+    /** 窗口模式：标题栏常驻显示并作为拖动把手，不再自动隐藏。 */
+    docked?: boolean
   }>(),
   { closeLabel: '关闭' },
 )
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: []; dragStart: [event: PointerEvent]; toggleMax: [] }>()
 const pinned = ref(false)
 const hovered = ref(false)
 
@@ -39,17 +41,43 @@ function leavePanel(event: FocusEvent) {
   const area = event.currentTarget as HTMLElement
   if (!area.contains(event.relatedTarget as Node | null)) pinned.value = false
 }
+
+// 按钮内的图标是 SVG 元素，需按 Element 判断，避免点击图标被当成拖拽标题栏。
+function isHeaderControl(target: EventTarget | null) {
+  return target instanceof Element && Boolean(target.closest('button, a, input, select, textarea'))
+}
+
+function onHeaderPointerDown(event: PointerEvent) {
+  if (!props.docked || event.button !== 0 || isHeaderControl(event.target)) return
+  emit('dragStart', event)
+}
+
+function onHeaderDblclick(event: MouseEvent) {
+  if (!props.docked || isHeaderControl(event.target)) return
+  emit('toggleMax')
+}
 </script>
 
 <template>
-  <div class="run-chrome" :class="{ pinned, hovered }" @focusout="leavePanel" @pointerleave="hide">
+  <div class="run-chrome" :class="{ pinned, hovered, docked }" @focusout="leavePanel" @pointerleave="hide">
     <!-- 先在宿主页面接住离开的指针，再交给 iframe，避免跨文档时标题栏一直停留。 -->
-    <div v-if="hovered" class="run-dismiss" aria-hidden="true" @pointerenter="hide" @pointerdown="hide" />
-    <button type="button" class="run-reveal" aria-label="显示应用标题栏" @click="togglePanel" @pointerenter="reveal">
+    <div v-if="!docked && hovered" class="run-dismiss" aria-hidden="true" @pointerenter="hide" @pointerdown="hide" />
+    <button
+      v-if="!docked"
+      type="button"
+      class="run-reveal"
+      aria-label="显示应用标题栏"
+      @click="togglePanel"
+      @pointerenter="reveal"
+    >
       <span />
     </button>
     <div class="run-panel" @pointerenter="reveal">
-      <header class="dlg-head run-header">
+      <header
+        class="dlg-head run-header"
+        @pointerdown="onHeaderPointerDown"
+        @dblclick="onHeaderDblclick"
+      >
         <div class="run-title">
           <span class="run-badge" :style="badgeStyle" aria-hidden="true">
             <slot name="badge" />
@@ -82,7 +110,6 @@ function leavePanel(event: FocusEvent) {
           </button>
         </div>
       </header>
-      <slot name="below" />
     </div>
   </div>
 </template>
@@ -93,6 +120,30 @@ function leavePanel(event: FocusEvent) {
   inset: 0 0 auto;
   z-index: 2;
   pointer-events: none;
+}
+// 窗口模式：标题栏常驻在窗口内，并作为拖动把手。
+.run-chrome.docked {
+  position: relative;
+  inset: auto;
+  flex: none;
+  z-index: 4;
+  pointer-events: auto;
+
+  .run-panel {
+    position: static;
+    visibility: visible;
+    pointer-events: auto;
+    transform: none;
+    transition: none;
+  }
+  .run-header {
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+  }
+  .run-header button {
+    cursor: pointer;
+  }
 }
 .run-reveal {
   position: absolute;

@@ -38,6 +38,11 @@ export const paths: Record<string, string> = {
   cal: 'M3 5h18v16H3zM3 10h18M8 3v4m8-4v4',
   shield: 'M12 2l8 4v6c0 5-3.4 8.7-8 10-4.6-1.3-8-5-8-10V6l8-4zM9 12l2 2 4-4',
   folder: 'M3 6h6l2 2h10v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6z',
+  // 窗口与全屏控制：window 为带标题栏的窗口，fullscreen 为四角外扩，maximize/restore 为最大化与还原。
+  window: 'M3 5h18v14H3zM3 9h18',
+  fullscreen: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
+  maximize: 'M5 5h14v14H5z',
+  restore: 'M8 8h11v11H8zM5 16V5h11',
   // 八齿外轮廓以 12,12 为中心，与 Icon 组件绘制的内圆同心。
   gear:
     'M10.1 4.6L10.6 2.5H13.4L13.9 4.6 15.9 5.5 17.7 4.3 19.7 6.3 18.5 8.1 ' +

@@ -13,6 +13,9 @@ import {
   type UserPermissionInfo,
 } from '@/api/system'
 import Icon from '@/components/Icon.vue'
+import TablePagination from '@/components/TablePagination.vue'
+import TableRowActions, { type RowAction } from '@/components/TableRowActions.vue'
+import { DEFAULT_PAGE_SIZE } from '@/composables/usePagination'
 import { useMenu } from '@/stores/menu'
 import { useUi } from '@/stores/ui'
 import SystemPanel from './SystemPanel.vue'
@@ -25,8 +28,7 @@ const menu = useMenu()
 const users = ref<SystemUser[]>([])
 const total = ref(0)
 const page = ref(1)
-const pageSize = 20
-const pages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)))
+const pageSize = DEFAULT_PAGE_SIZE
 
 const queryCode = ref('')
 const queryName = ref('')
@@ -314,6 +316,44 @@ function toggleRole(roleId: number) {
   else checkedRoleIds.value.push(roleId)
 }
 
+/** 行内操作：分配与编辑直接展示，启停与删除折叠到「更多」菜单。 */
+function userRowActions(user: SystemUser): RowAction[] {
+  const busy = loading.value || saving.value
+  return [
+    {
+      key: 'roles',
+      label: '分配角色',
+      disabled: busy,
+      onClick: () => void openAssignRoles(user),
+    },
+    {
+      key: 'permissions',
+      label: '有效权限',
+      disabled: busy,
+      onClick: () => void openUserPermissions(user),
+    },
+    {
+      key: 'edit',
+      label: '编辑',
+      disabled: busy || !canUpdate.value,
+      onClick: () => openEditor(user),
+    },
+    {
+      key: 'status',
+      label: user.status === 'ENABLED' ? '停用' : '启用',
+      disabled: busy || !canUpdateStatus.value,
+      onClick: () => confirmStatus(user),
+    },
+    {
+      key: 'delete',
+      label: '删除',
+      danger: true,
+      disabled: busy || !canDelete.value,
+      onClick: () => confirmDelete(user),
+    },
+  ]
+}
+
 onMounted(() => void load())
 </script>
 
@@ -366,7 +406,16 @@ onMounted(() => void load())
         <p v-else-if="!users.length" class="empty">暂无符合条件的系统用户</p>
 
         <div v-else class="sys-table-wrap">
-          <table class="sys-table">
+          <table class="sys-table sys-table--users">
+            <colgroup>
+              <col class="col-name" />
+              <col class="col-code" />
+              <col class="col-id" />
+              <col class="col-status" />
+              <col />
+              <col class="col-time" />
+              <col class="col-actions" />
+            </colgroup>
             <thead>
               <tr>
                 <th>用户</th>
@@ -396,48 +445,7 @@ onMounted(() => void load())
                 <td class="sys-wrap-cell sys-muted">{{ user.remark || '—' }}</td>
                 <td class="sys-muted">{{ timeLabel(user.updateTime || user.createTime) }}</td>
                 <td>
-                  <div class="sys-row-actions">
-                    <button
-                      type="button"
-                      class="btn"
-                      :disabled="loading || saving"
-                      @click="openAssignRoles(user)"
-                    >
-                      分配角色
-                    </button>
-                    <button
-                      type="button"
-                      class="btn"
-                      :disabled="loading || saving"
-                      @click="openUserPermissions(user)"
-                    >
-                      有效权限
-                    </button>
-                    <button
-                      type="button"
-                      class="btn"
-                      :disabled="loading || saving || !canUpdate"
-                      @click="openEditor(user)"
-                    >
-                      编辑
-                    </button>
-                    <button
-                      type="button"
-                      class="btn"
-                      :disabled="loading || saving || !canUpdateStatus"
-                      @click="confirmStatus(user)"
-                    >
-                      {{ user.status === 'ENABLED' ? '停用' : '启用' }}
-                    </button>
-                    <button
-                      type="button"
-                      class="btn btn-danger"
-                      :disabled="loading || saving || !canDelete"
-                      @click="confirmDelete(user)"
-                    >
-                      删除
-                    </button>
-                  </div>
+                  <TableRowActions :actions="userRowActions(user)" />
                 </td>
               </tr>
             </tbody>
@@ -446,23 +454,14 @@ onMounted(() => void load())
 
         <div v-if="loaded" class="app-footer">
           <span aria-live="polite">共 {{ total }} 个用户</span>
-          <nav v-if="pages > 1" class="pagination" aria-label="用户列表分页">
-            <button
-              aria-label="上一页"
-              :disabled="page === 1 || loading || saving"
-              @click="load(page - 1)"
-            >
-              <Icon name="chevronLeft" :size="16" />
-            </button>
-            <span>{{ page }} / {{ pages }}</span>
-            <button
-              aria-label="下一页"
-              :disabled="page === pages || loading || saving"
-              @click="load(page + 1)"
-            >
-              <Icon name="chevronRight" :size="16" />
-            </button>
-          </nav>
+          <TablePagination
+            :page="page"
+            :total="total"
+            :page-size="pageSize"
+            :disabled="loading || saving"
+            label="用户列表分页"
+            @update:page="load"
+          />
         </div>
       </section>
     </div>

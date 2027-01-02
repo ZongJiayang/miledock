@@ -8,9 +8,11 @@ import { appDataApi, type AppDataEndpoint, type AppDataTable } from '@/api/appDa
 import AppTileIcon from '@/components/AppTileIcon.vue'
 import Icon from '@/components/Icon.vue'
 import { useHtmlApps } from '@/composables/useHtmlApps'
+import { useWorkspace } from '@/stores/workspace'
 import HtmlRunner from '@/runtime/HtmlRunner.vue'
 import { loadPanel } from '@/components/loadPanel'
 import AppWorkspaceProfile from './AppWorkspaceProfile.vue'
+import AppWorkspaceSettings from './AppWorkspaceSettings.vue'
 
 // 进入对应功能后再加载页面，避免首次打开工作台下载整套管理界面。
 const AppBackendPanel = loadPanel(() => import('./AppBackendPanel.vue'))
@@ -22,10 +24,40 @@ const props = defineProps<{
   error: string
   theme: 'dark' | 'light'
   saveProfile: (appCode: string, profile: AppProfile) => Promise<void>
+  /** 详情弹窗是否处于窗口模式：窗口模式下标题栏可拖动，并提供最大化/缩放控制。 */
+  inWindow?: boolean
+  /** 窗口模式下是否已最大化（标题栏按钮显示为还原）。 */
+  maximized?: boolean
+  /** 当前应用是否正在执行启停、发布或删除操作。 */
+  operating: boolean
+  toggleStatus: (app: CenterApp) => void
+  togglePublish: (app: CenterApp) => void
+  removeApp: (app: CenterApp) => void
 }>()
-const emit = defineEmits<{ reload: []; 'toggle-theme': [] }>()
+const emit = defineEmits<{
+  reload: []
+  'drag-start': [event: PointerEvent]
+  'toggle-max': []
+  'close-detail': []
+}>()
+
+// 按钮内的图标是 SVG 元素，按 Element 判断，避免点击图标被当成拖拽标题栏。
+function isHeaderControl(target: EventTarget | null) {
+  return target instanceof Element && Boolean(target.closest('button, a, input, select, textarea'))
+}
+
+function onHeaderPointerDown(event: PointerEvent) {
+  if (!props.inWindow || event.button !== 0 || isHeaderControl(event.target)) return
+  emit('drag-start', event)
+}
+
+function onHeaderDblclick(event: MouseEvent) {
+  if (!props.inWindow || isHeaderControl(event.target)) return
+  emit('toggle-max')
+}
 const route = useRoute()
 const router = useRouter()
+const workspaceStore = useWorkspace()
 
 // 每个功能区有独立地址，刷新和浏览器前进后退会恢复当前工作位置。
 const navigation = [
@@ -233,6 +265,8 @@ async function uploadDetailFile(event: Event) {
     if (ownerId.value !== owner) return
     // 上传完成时用户可能已回到桌面，仍需更新同一账号的列表缓存。
     recordUpload(uploaded)
+    // 重新上传网页文件后恢复该应用与个人空间的关联，桌面上可直接看到入口。
+    workspaceStore.restoreHtmlAppToSpace(uploaded.appCode)
     if (runner.value !== activeRunner) return
     activeRunner?.stopApp(uploaded.appCode)
     emit('reload')
@@ -256,10 +290,12 @@ function runDetail(appCode: string) {
 
 <template>
   <div class="app-workspace" :data-theme="theme">
-    <header class="workspace-header">
-      <RouterLink class="workspace-back" to="/appcenter">
-        <Icon name="arrowLeft" :size="16" /> 返回我的应用
-      </RouterLink>
+    <header
+      class="workspace-header"
+      :class="{ 'is-window-drag': inWindow }"
+      @pointerdown="onHeaderPointerDown"
+      @dblclick="onHeaderDblclick"
+    >
       <div class="workspace-identity" v-if="app">
         <AppTileIcon
           id="detailLogo"
@@ -274,16 +310,32 @@ function runDetail(appCode: string) {
         <span class="status" :class="app.status === 'ENABLED' ? 'on' : 'off'">
           {{ app.status === 'ENABLED' ? '已启用' : '已停用' }}
         </span>
+        <span class="publish-badge" :class="{ on: app.published }">
+          {{ app.published ? '已发布' : '未发布' }}
+        </span>
       </div>
       <h1 v-else class="workspace-fallback-title">应用详情</h1>
-      <button
-        type="button"
-        class="btn workspace-theme"
-        @click="emit('toggle-theme')"
-        :aria-label="theme === 'dark' ? '切换到浅色主题' : '切换到深色主题'"
-      >
-        <Icon :name="theme === 'dark' ? 'sun' : 'moon'" :size="17" />
-      </button>
+      <div class="workspace-actions">
+        <button
+          v-if="inWindow"
+          type="button"
+          class="workspace-window-act"
+          :aria-label="maximized ? '还原窗口' : '最大化窗口'"
+          :title="maximized ? '还原窗口' : '最大化窗口'"
+          @click="emit('toggle-max')"
+        >
+          <Icon :name="maximized ? 'restore' : 'maximize'" :size="15" />
+        </button>
+        <button
+          type="button"
+          class="workspace-window-close"
+          aria-label="关闭应用详情"
+          title="关闭"
+          @click="emit('close-detail')"
+        >
+          <Icon name="x" :size="16" />
+        </button>
+      </div>
     </header>
 
     <div class="workspace-body" :class="{ 'is-loading': !app }">
@@ -569,11 +621,14 @@ function runDetail(appCode: string) {
             :center-code="app.appCode"
             :app-name="app.name"
           />
-          <AppWorkspaceProfile
+          <AppWorkspaceSettings
             v-else-if="section.id === 'settings'"
             :app="app"
             :save-profile="saveProfile"
-            start-editing
+            :busy="operating"
+            :toggle-status="toggleStatus"
+            :toggle-publish="togglePublish"
+            :remove-app="removeApp"
           />
           <p v-else class="workspace-empty" role="status">
             {{ app.status !== 'ENABLED' ? '应用已停用。' : '正在验证账号…' }}
@@ -589,14 +644,74 @@ function runDetail(appCode: string) {
         </div>
       </main>
     </div>
-    <HtmlRunner
-      v-if="ownerId !== null"
-      :key="ownerId"
-      ref="runner"
-      :owner-id="ownerId"
-      :apps="htmlApps"
-      :app-label="appLabel"
-      @error="htmlError = $event"
-    />
+    <!-- 运行窗口挂在 body 下，避免被详情弹窗的层叠上下文与裁切范围限制。 -->
+    <Teleport to="body">
+      <HtmlRunner
+        v-if="ownerId !== null"
+        :key="ownerId"
+        ref="runner"
+        :owner-id="ownerId"
+        :apps="htmlApps"
+        :app-label="appLabel"
+        @error="htmlError = $event"
+      />
+    </Teleport>
   </div>
 </template>
+
+<style scoped lang="scss">
+.workspace-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+.workspace-window-act,
+.workspace-window-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--center-line);
+  border-radius: 8px;
+  background: var(--glass-chip);
+  color: var(--center-muted);
+  cursor: pointer;
+  transition:
+    background-color 0.26s ease,
+    color 0.26s ease;
+
+  &:hover {
+    background: var(--center-soft);
+    color: var(--center-accent);
+  }
+}
+
+// 窗口模式下标题栏作为拖动把手，标题栏内的按钮和链接仍然保持可点击。
+.workspace-header.is-window-drag {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+
+  button,
+  a {
+    cursor: pointer;
+  }
+}
+
+@media (max-width: 560px) {
+  .workspace-actions {
+    gap: 4px;
+  }
+
+  .workspace-window-act,
+  .workspace-window-close {
+    width: 30px;
+    height: 30px;
+  }
+}
+</style>

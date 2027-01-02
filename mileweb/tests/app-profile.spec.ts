@@ -62,7 +62,7 @@ test('概览编辑图标及资料，失败可重试，列表与刷新显示已�
   await expect(profile.getByText('整理阅读摘录')).toBeVisible()
   await expect(profile.locator('.profile-icon')).toHaveCSS('background-color', 'rgb(188, 236, 213)')
 
-  await page.getByRole('link', { name: '返回我的应用' }).click()
+  await page.getByRole('button', { name: '关闭应用详情' }).click()
   const link = page.locator('#appGrid').getByRole('link', { name: '知识书架' })
   await expect(link).toBeVisible()
   await expect(link).toHaveAttribute('href', /\/knowledge-hub$/)

@@ -4,6 +4,9 @@ import { appAccessApi, type AccessApp, type AppStatus } from '@/api/appAccess'
 import { ApiError } from '@/api/auth'
 import AppDialog from '@/components/AppDialog.vue'
 import Icon from '@/components/Icon.vue'
+import TablePagination from '@/components/TablePagination.vue'
+import TableRowActions, { type RowAction } from '@/components/TableRowActions.vue'
+import { DEFAULT_PAGE_SIZE } from '@/composables/usePagination'
 import { useMenu } from '@/stores/menu'
 import { useUi } from '@/stores/ui'
 import LoginPoliciesDialog from './LoginPoliciesDialog.vue'
@@ -13,9 +16,8 @@ const menu = useMenu()
 const apps = ref<AccessApp[]>([])
 const total = ref(0)
 const page = ref(1)
-const pageSize = 20
+const pageSize = DEFAULT_PAGE_SIZE
 const appCodePattern = /^[a-z][a-z0-9\-]{0,63}$/.source
-const pages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)))
 const loading = ref(false)
 const loaded = ref(false)
 const error = ref('')
@@ -169,6 +171,38 @@ function timeLabel(value: string | null) {
   return value ? dateFormat.format(new Date(value)) : '—'
 }
 
+/** 行内操作：详情、编辑与启停直接展示，登录策略折叠到「更多」菜单。 */
+function appRowActions(app: AccessApp): RowAction[] {
+  const busy = loading.value || saving.value
+  return [
+    {
+      key: 'detail',
+      label: '详情',
+      disabled: busy,
+      onClick: () => void openDetail(app),
+    },
+    {
+      key: 'edit',
+      label: '编辑',
+      disabled: busy || !canUpdate.value,
+      onClick: () => openEditor(app),
+    },
+    {
+      key: 'status',
+      label: app.status === 'ENABLED' ? '停用' : '启用',
+      disabled: busy || !canUpdateStatus.value || !!statusBlock(app),
+      title: statusBlock(app) || '',
+      onClick: () => confirmStatus(app),
+    },
+    {
+      key: 'policies',
+      label: '登录策略',
+      disabled: busy,
+      onClick: () => void openPolicies(app),
+    },
+  ]
+}
+
 onMounted(() => void load())
 </script>
 
@@ -228,7 +262,17 @@ onMounted(() => void load())
       </p>
 
       <div v-else class="sys-table-wrap">
-        <table class="sys-table">
+        <table class="sys-table sys-table--access">
+          <colgroup>
+            <col class="col-name" />
+            <col class="col-code" />
+            <col class="col-status" />
+            <col class="col-bind" />
+            <col class="col-version" />
+            <col />
+            <col class="col-time" />
+            <col class="col-actions" />
+          </colgroup>
           <thead>
             <tr>
               <th>应用名称</th>
@@ -272,41 +316,7 @@ onMounted(() => void load())
               <td class="sys-wrap-cell sys-muted">{{ app.description || '—' }}</td>
               <td class="sys-muted">{{ timeLabel(app.updateTime || app.createTime) }}</td>
               <td>
-                <div class="sys-row-actions">
-                  <button
-                    type="button"
-                    class="btn"
-                    :disabled="loading || saving"
-                    @click="openDetail(app)"
-                  >
-                    详情
-                  </button>
-                  <button
-                    type="button"
-                    class="btn"
-                    :disabled="loading || saving || !canUpdate"
-                    @click="openEditor(app)"
-                  >
-                    编辑
-                  </button>
-                  <button
-                    type="button"
-                    class="btn"
-                    :disabled="loading || saving"
-                    @click="openPolicies(app)"
-                  >
-                    登录策略
-                  </button>
-                  <button
-                    type="button"
-                    class="btn"
-                    :disabled="loading || saving || !canUpdateStatus || !!statusBlock(app)"
-                    :title="statusBlock(app)"
-                    @click="confirmStatus(app)"
-                  >
-                    {{ app.status === 'ENABLED' ? '停用' : '启用' }}
-                  </button>
-                </div>
+                <TableRowActions :actions="appRowActions(app)" />
               </td>
             </tr>
           </tbody>
@@ -315,23 +325,14 @@ onMounted(() => void load())
 
       <div v-if="loaded" class="app-footer">
         <span aria-live="polite">共 {{ total }} 个应用</span>
-        <nav v-if="pages > 1" class="pagination" aria-label="应用列表分页">
-          <button
-            aria-label="上一页"
-            :disabled="page === 1 || loading || saving"
-            @click="load(page - 1)"
-          >
-            <Icon name="chevronLeft" :size="16" />
-          </button>
-          <span aria-live="polite">{{ page }} / {{ pages }}</span>
-          <button
-            aria-label="下一页"
-            :disabled="page === pages || loading || saving"
-            @click="load(page + 1)"
-          >
-            <Icon name="chevronRight" :size="16" />
-          </button>
-        </nav>
+        <TablePagination
+          :page="page"
+          :total="total"
+          :page-size="pageSize"
+          :disabled="loading || saving"
+          label="应用列表分页"
+          @update:page="load"
+        />
       </div>
     </section>
 

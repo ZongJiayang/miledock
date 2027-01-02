@@ -40,7 +40,7 @@ test('管理接入应用和登录策略时使用认证中心接口与会话', as
         expect(request.method()).toBe('GET')
         expect(Object.fromEntries(url.searchParams)).toEqual({
           pageNo: '1',
-          pageSize: '20',
+          pageSize: '10',
         })
         return respond({ list: apps, total: apps.length })
       case 'get':
@@ -144,7 +144,8 @@ test('管理接入应用和登录策略时使用认证中心接口与会话', as
   await dialog.getByRole('button', { name: '停用', exact: true }).click()
   await expect(boundApp).toContainText('已停用')
 
-  await row.getByRole('button', { name: '登录策略' }).click()
+  await row.getByRole('button', { name: '更多操作' }).click()
+  await page.getByRole('menuitem', { name: '登录策略' }).click()
   await dialog.getByRole('button', { name: '新增策略' }).click()
   await dialog.getByLabel('策略编码').fill('email-otp')
   await dialog.getByLabel('登录方式名称').fill('邮件验证码')

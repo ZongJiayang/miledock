@@ -17,7 +17,7 @@ export const palette = [
 export const today = () => new Date().toLocaleDateString('sv-SE')
 
 export function typeName({ type }: ToolContent) {
-  return { picker: '随机选择器', html: 'HTML 应用', url: '网址工具', builtin: '内置工具' }[type]
+  return { picker: '随机选择器', html: 'HTML 应用', url: '网址工具' }[type]
 }
 
 /** 只允许绝对 HTTP(S) 链接。导入、编辑和打开时均经此校验。 */
@@ -62,8 +62,6 @@ export function validTool(value: unknown): value is ToolContent {
         a.items.length <= 200 &&
         a.items.every((item) => typeof item === 'string' && !!item.trim() && item.length <= 200)
       )
-    case 'builtin':
-      return true
     default:
       return false
   }

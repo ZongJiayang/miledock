@@ -617,6 +617,61 @@
     flex: none;
     color: var(--center-muted);
   }
+  .card-actions {
+    position: relative;
+    z-index: 2;
+    flex: none;
+  }
+  .card-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 20;
+    display: grid;
+    min-width: 128px;
+    padding: 4px;
+    border: 1px solid var(--glass-border);
+    border-radius: 10px;
+    background: var(--card-bg);
+    box-shadow: var(--glass-shadow);
+  }
+  .card-menu button {
+    justify-content: flex-start;
+    padding: 7px 10px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--center-text);
+    font-size: 12px;
+    text-align: left;
+    white-space: nowrap;
+  }
+  .card-menu button:hover:not(:disabled) {
+    background: var(--glass-chip);
+  }
+  .card-menu button.danger {
+    color: #e07373;
+  }
+  .app-badges {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .publish-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 7px;
+    border-radius: 6px;
+    background: var(--glass-chip);
+    color: var(--text-secondary);
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .publish-badge.on {
+    background: var(--center-soft);
+    color: var(--center-accent);
+  }
   .app-code {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1252,7 +1307,6 @@
     background: var(--workspace-panel);
   }
 
-  .workspace-back,
   .workspace-nav-link {
     display: flex;
     align-items: center;
@@ -1264,13 +1318,6 @@
     font-weight: 600;
   }
 
-  .workspace-back {
-    flex: none;
-    padding: 8px 10px;
-    background: var(--glass-chip);
-  }
-
-  .workspace-back:hover,
   .workspace-nav-link:hover,
   .workspace-nav-link[aria-current='page'] {
     background: var(--center-soft);
@@ -1321,13 +1368,9 @@
     font-size: 11px;
   }
 
-  .workspace-identity .status {
+  .workspace-identity .status,
+  .workspace-identity .publish-badge {
     flex: none;
-  }
-
-  .workspace-theme {
-    flex: none;
-    margin-inline-start: auto;
   }
 
   .workspace-body {
@@ -1375,8 +1418,7 @@
     white-space: nowrap;
   }
 
-  .workspace-nav-link svg,
-  .workspace-back svg {
+  .workspace-nav-link svg {
     flex: none;
   }
 
@@ -1773,7 +1815,6 @@
 
   @media (max-width: 480px) {
     .workspace-header { gap: 8px; min-height: 58px; padding: 8px; }
-    .workspace-back { padding-inline: 6px; font-size: 11px; }
     .workspace-logo { display: none; }
     .workspace-identity { gap: 5px; }
     .workspace-identity .status { display: none; }

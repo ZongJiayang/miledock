@@ -2,15 +2,17 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import Icon from '@/components/Icon.vue'
+import AppTileIcon from '@/components/AppTileIcon.vue'
 import { useUi } from '@/stores/ui'
 import { useWorkspace } from '@/stores/workspace'
+import { useHtmlApps } from '@/composables/useHtmlApps'
+import { readAppAppearance } from '@/api/appCenter'
 import DesktopBookmarks from './DesktopBookmarks.vue'
 
-// 个人空间弹窗固定高度：顶部组件库 / 应用库 / 自定义书签页签，切页只滚动内容区，不改变框高。
-type Tab = 'widgets' | 'apps' | 'bookmarks'
+// 个人空间弹窗固定高度：顶部应用库 / 自定义书签页签，切页只滚动内容区，不改变框高。
+type Tab = 'apps' | 'bookmarks'
 type AppScope = 'mine' | 'all'
 const tabs: { id: Tab; label: string; icon: string; en: string }[] = [
-  { id: 'widgets', label: '组件库', icon: 'grid', en: 'Widgets' },
   { id: 'apps', label: '应用库', icon: 'layers', en: 'Apps' },
   { id: 'bookmarks', label: '自定义书签', icon: 'compass', en: '' },
 ]
@@ -21,34 +23,42 @@ const dialog = ref<HTMLDialogElement>()
 const panel = ref<HTMLDivElement>()
 const tab = ref<Tab>('bookmarks')
 const appScope = ref<AppScope>('mine')
-type WidgetScope = 'all' | 'added' | 'todo'
-// 组件库 / 应用库共用搜索与分类筛选，切页签时重置，避免旧筛选带到另一库。
+// 应用库沿用搜索与分类筛选，切页签时重置，避免旧筛选带到另一个页签。
 const catalogQuery = ref('')
 const catalogCat = ref(-1)
-const widgetScope = ref<WidgetScope>('all')
 const tileColors = ['#3b82c4', '#e0664f', '#3d9b78', '#d9943a', '#c2517d', '#2d6b55']
 const editingToolId = ref(-1)
 
-// 组件库收录内置工具组件；应用库在「我的应用 / 全部应用」之间切换查看范围。
-const widgetApps = computed(() => store.apps.filter((a) => !a.deleted && a.type === 'builtin'))
-const myApps = computed(() => store.apps.filter((a) => a.mine && !a.deleted))
+// 应用库在「我的应用 / 全部应用」之间切换查看范围；「我的应用」读取账号后端上传的网页应用。
+const { htmlApps, appLabel } = useHtmlApps()
+const removedCodes = computed(() => new Set(store.desktop.removedApps ?? []))
+const myApps = computed(() => htmlApps.value)
 const allApps = computed(() => store.apps.filter((a) => !a.deleted))
-const visibleApps = computed(() => (appScope.value === 'mine' ? myApps.value : allApps.value))
+const visibleApps = computed(() => (appScope.value === 'mine' ? [] : allApps.value))
+function matchesHtmlApp(app: (typeof htmlApps.value)[number]) {
+  const key = catalogQuery.value.trim().toLowerCase()
+  return !key || [appLabel(app), app.fileName].join(' ').toLowerCase().includes(key)
+}
+const filteredHtmlApps = computed(() => myApps.value.filter(matchesHtmlApp))
 function matchesCatalog(app: (typeof store.apps)[number]) {
   const key = catalogQuery.value.trim().toLowerCase()
   const hit = !key || [app.name, app.desc, store.cats[app.cat]].join(' ').toLowerCase().includes(key)
   return hit && (catalogCat.value < 0 || app.cat === catalogCat.value)
 }
-const filteredWidgets = computed(() =>
-  widgetApps.value.filter(
-    (a) => matchesCatalog(a) && (widgetScope.value === 'all' || (widgetScope.value === 'added') === a.owned),
-  ),
-)
 const filteredApps = computed(() => visibleApps.value.filter(matchesCatalog))
+const shownCount = computed(() => (appScope.value === 'mine' ? filteredHtmlApps.value.length : filteredApps.value.length))
+function toggleSpace(appCode: string) {
+  if (removedCodes.value.has(appCode)) {
+    store.restoreHtmlAppToSpace(appCode)
+    ui.toast('已添加到我的空间')
+  } else {
+    store.removeHtmlAppFromSpace(appCode)
+    ui.toast('已从我的空间移除，应用中心仍保留该应用')
+  }
+}
 function catCount(list: (typeof store.apps)[number][], cat: number) {
   return list.filter((a) => a.cat === cat).length
 }
-const widgetCats = computed(() => store.cats.map((name, i) => ({ name, i })).filter((c) => catCount(widgetApps.value, c.i) > 0))
 const appCats = computed(() => store.cats.map((name, i) => ({ name, i })).filter((c) => catCount(visibleApps.value, c.i) > 0))
 function tileColor(app: (typeof store.apps)[number]) {
   return tileColors[Math.abs(app.cat) % tileColors.length]
@@ -67,12 +77,8 @@ onMounted(() => {
   const tool = ui.editToolId >= 0 ? store.apps[ui.editToolId] : undefined
   if (tool && !tool.deleted) {
     editingToolId.value = tool.id
-    if (tool.type === 'builtin') {
-      tab.value = 'widgets'
-    } else {
-      tab.value = 'apps'
-      appScope.value = tool.mine ? 'mine' : 'all'
-    }
+    tab.value = 'apps'
+    appScope.value = tool.mine ? 'mine' : 'all'
   }
   dialog.value?.showModal()
   if (editingToolId.value >= 0) {
@@ -113,76 +119,7 @@ onBeforeUnmount(() => dialog.value?.close())
       <div ref="panel" class="icon-panel" :class="{ 'bookmark-panel': tab === 'bookmarks' }">
         <DesktopBookmarks v-show="tab === 'bookmarks'" :active="tab === 'bookmarks'" />
 
-        <!-- 组件库：参考网址导航的玻璃卡片样式，左侧范围导航 + 顶部搜索/分类 + 卡片网格 -->
-        <template v-if="tab === 'widgets'">
-          <div class="catalog-layout">
-            <aside class="catalog-side" aria-label="组件范围">
-              <h3>组件库</h3>
-              <button type="button" :aria-pressed="widgetScope === 'all'" @click="widgetScope = 'all'">
-                <Icon name="grid" :size="15" /> 全部组件 <b>{{ widgetApps.length }}</b>
-              </button>
-              <button type="button" :aria-pressed="widgetScope === 'added'" @click="widgetScope = 'added'">
-                <Icon name="layers" :size="15" /> 已在桌面 <b>{{ widgetApps.filter((a) => a.owned).length }}</b>
-              </button>
-              <button type="button" :aria-pressed="widgetScope === 'todo'" @click="widgetScope = 'todo'">
-                <Icon name="plus" :size="15" /> 未添加 <b>{{ widgetApps.filter((a) => !a.owned).length }}</b>
-              </button>
-              <button type="button" class="catalog-side-foot" @click="gotoCatalog">
-                <Icon name="external" :size="14" /> 前往应用库
-              </button>
-            </aside>
-            <div class="catalog-main">
-              <div class="catalog-tools">
-                <label class="catalog-search">
-                  <Icon name="search" :size="14" />
-                  <input v-model="catalogQuery" type="search" placeholder="输入并搜索" aria-label="搜索组件" />
-                </label>
-                <span class="catalog-count">共 {{ filteredWidgets.length }} 个组件</span>
-              </div>
-              <div class="catalog-chips" role="group" aria-label="组件分类">
-                <button type="button" :aria-pressed="catalogCat < 0" @click="catalogCat = -1">全部</button>
-                <button
-                  v-for="cat in widgetCats"
-                  :key="cat.i"
-                  type="button"
-                  :aria-pressed="catalogCat === cat.i"
-                  @click="catalogCat = cat.i"
-                >
-                  {{ cat.name }}
-                </button>
-              </div>
-              <p v-if="!filteredWidgets.length" class="app-empty">
-                {{ widgetApps.length ? '没有匹配的组件，换个关键词或分类试试。' : '组件库暂无可用组件。' }}
-              </p>
-              <div v-else class="catalog-grid">
-                <article
-                  v-for="app in filteredWidgets"
-                  :key="app.id"
-                  class="app-row app-card"
-                  :class="{ current: editingToolId === app.id }"
-                  :data-tool-id="app.id"
-                >
-                  <span class="app-badge app-card-icon" :style="{ background: tileColor(app) }">
-                    <Icon :name="app.icon" :size="20" />
-                  </span>
-                  <span class="app-info app-card-info"><b>{{ app.name }}</b><small>{{ app.desc }}</small></span>
-                  <Icon name="external" :size="13" class="card-link-icon" />
-                  <button
-                    type="button"
-                    class="row-btn card-add"
-                    :class="{ added: app.owned }"
-                    :title="app.owned ? '点击移除出桌面' : '添加到桌面'"
-                    @click="app.owned ? store.removeFromDesk(app.id) : store.addToDesk(app.id)"
-                  >
-                    {{ app.owned ? '已在桌面' : '添加' }}
-                  </button>
-                </article>
-              </div>
-            </div>
-          </div>
-        </template>
-
-        <template v-else-if="tab === 'apps'">
+        <template v-if="tab === 'apps'">
           <div class="catalog-layout">
             <aside class="catalog-side" aria-label="应用范围">
               <h3>应用库</h3>
@@ -202,9 +139,9 @@ onBeforeUnmount(() => dialog.value?.close())
                   <Icon name="search" :size="14" />
                   <input v-model="catalogQuery" type="search" placeholder="输入并搜索" aria-label="搜索应用" />
                 </label>
-                <span class="catalog-count">共 {{ filteredApps.length }} 个应用</span>
+                <span class="catalog-count">共 {{ shownCount }} 个应用</span>
               </div>
-              <div class="catalog-chips" role="group" aria-label="应用分类">
+              <div v-if="appScope !== 'mine'" class="catalog-chips" role="group" aria-label="应用分类">
                 <button type="button" :aria-pressed="catalogCat < 0" @click="catalogCat = -1">全部</button>
                 <button
                   v-for="cat in appCats"
@@ -216,33 +153,58 @@ onBeforeUnmount(() => dialog.value?.close())
                   {{ cat.name }}
                 </button>
               </div>
-              <p v-if="!filteredApps.length" class="app-empty">
-                {{ appScope === 'mine' ? '还没有自建应用，可前往应用中心创建。' : '应用库暂无应用。' }}
-              </p>
-              <div v-else class="catalog-grid">
-                <article
-                  v-for="app in filteredApps"
-                  :key="app.id"
-                  class="app-row app-card"
-                  :class="{ current: editingToolId === app.id }"
-                  :data-tool-id="app.id"
-                >
-                  <span class="app-badge app-card-icon" :style="{ background: tileColor(app) }">
-                    <Icon :name="app.icon" :size="20" />
-                  </span>
-                  <span class="app-info app-card-info"><b>{{ app.name }}</b><small>{{ app.desc }}</small></span>
-                  <Icon name="external" :size="13" class="card-link-icon" />
-                  <button
-                    type="button"
-                    class="row-btn card-add"
-                    :class="{ added: app.owned }"
-                    :title="app.owned ? '点击移除出桌面' : '添加到桌面'"
-                    @click="app.owned ? store.removeFromDesk(app.id) : store.addToDesk(app.id)"
+              <template v-if="appScope === 'mine'">
+                <p v-if="!filteredHtmlApps.length" class="app-empty">
+                  还没有自建应用，可前往应用中心创建或上传网页文件。
+                </p>
+                <div v-else class="catalog-grid">
+                  <article
+                    v-for="app in filteredHtmlApps"
+                    :key="app.appCode"
+                    class="app-row app-card"
+                    :data-html-code="app.appCode"
                   >
-                    {{ app.owned ? '已在桌面' : '添加' }}
-                  </button>
-                </article>
-              </div>
+                    <AppTileIcon class="app-badge app-card-icon" :appearance="readAppAppearance(app.appearanceJson)" fallback="code" :size="20" />
+                    <span class="app-info app-card-info"><b>{{ appLabel(app) }}</b><small>{{ app.fileName }}</small></span>
+                    <button
+                      type="button"
+                      class="row-btn card-add"
+                      :class="{ added: !removedCodes.has(app.appCode) }"
+                      :title="removedCodes.has(app.appCode) ? '添加到我的空间' : '从我的空间移除'"
+                      @click="toggleSpace(app.appCode)"
+                    >
+                      {{ removedCodes.has(app.appCode) ? '添加' : '已在桌面' }}
+                    </button>
+                  </article>
+                </div>
+              </template>
+              <template v-else>
+                <p v-if="!filteredApps.length" class="app-empty">应用库暂无应用。</p>
+                <div v-else class="catalog-grid">
+                  <article
+                    v-for="app in filteredApps"
+                    :key="app.id"
+                    class="app-row app-card"
+                    :class="{ current: editingToolId === app.id }"
+                    :data-tool-id="app.id"
+                  >
+                    <span class="app-badge app-card-icon" :style="{ background: tileColor(app) }">
+                      <Icon :name="app.icon" :size="20" />
+                    </span>
+                    <span class="app-info app-card-info"><b>{{ app.name }}</b><small>{{ app.desc }}</small></span>
+                    <Icon name="external" :size="13" class="card-link-icon" />
+                    <button
+                      type="button"
+                      class="row-btn card-add"
+                      :class="{ added: app.owned }"
+                      :title="app.owned ? '点击移除出桌面' : '添加到桌面'"
+                      @click="app.owned ? store.removeFromDesk(app.id) : store.addToDesk(app.id)"
+                    >
+                      {{ app.owned ? '已在桌面' : '添加' }}
+                    </button>
+                  </article>
+                </div>
+              </template>
             </div>
           </div>
         </template>
@@ -358,7 +320,7 @@ onBeforeUnmount(() => dialog.value?.close())
   overscroll-behavior: contain;
   border-top: 1px solid rgb(255 255 255 / 10%);
 }
-// 书签内部固定标题和提交区，外层只负责应用库和组件库滚动。
+// 书签内部固定标题和提交区，外层只负责应用库滚动。
 .custom-icon-dialog .icon-panel.bookmark-panel {
   display: block;
   min-height: 0;

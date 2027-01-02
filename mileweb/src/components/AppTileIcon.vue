@@ -24,7 +24,7 @@ const colors = computed(() => {
 </script>
 
 <template>
-  <span class="app-tile" :style="colors" aria-hidden="true">
+  <span class="app-tile" :class="{ 'app-tile--image': Boolean(image) }" :style="colors" aria-hidden="true">
     <img v-if="image" :src="image" alt="" draggable="false" />
     <Icon
       v-else
@@ -43,5 +43,17 @@ const colors = computed(() => {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+/* 图片图标直接展示图片本身，不显示图标底色、描边与阴影；仅背景色 + 文字图标保留卡片底色。 */
+.app-tile.app-tile--image {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+.app-tile.app-tile--image img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: inherit;
 }
 </style>

@@ -230,9 +230,15 @@
   cursor: pointer;
 }
 
-.desktop .html-icon:disabled {
+.desktop .html-icon.is-disabled {
   opacity: 0.22;
   pointer-events: none;
+}
+// 网页应用图标保留与标签一致的角标定位容器，整理模式支持删除。
+.desktop .html-tile-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
 }
 
 .desktop .html-load-error {
@@ -252,7 +258,7 @@
     transform: rotate(1.1deg);
   }
 }
-.desktop.organizing .desk-icon:where(:not(.html-icon)) {
+.desktop.organizing .desk-icon {
   animation: deskIconWobble 0.28s ease-in-out 2;
 }
 .desktop .icon-remove {
@@ -282,6 +288,81 @@
   transform: scale(1.12);
   border-color: rgb(255 255 255 / 78%);
   background: rgb(255 255 255 / 22%);
+}
+// 整理模式多选：已选图标加高亮描边，左上角显示勾选角标。
+.desktop .desk-icon.picked {
+  background: var(--desk-highlight);
+  border-radius: 12px;
+  outline: 2px solid #34d399;
+  outline-offset: -3px;
+}
+.desktop .desk-icon.picked::before {
+  content: '✓';
+  position: absolute;
+  top: -8px;
+  left: -8px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #10b981;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 28%);
+}
+// 整理模式底部操作条：悬浮在 Dock 上方，展示多选数量与删除入口。
+.desktop .organize-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 100px;
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 10px;
+  max-width: calc(100vw - 24px);
+  padding: 8px 12px;
+  border: 1px solid var(--desk-border);
+  border-radius: 14px;
+  background: var(--desk-glass-strong);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: var(--desk-shadow);
+  color: #fff;
+  font-size: 12px;
+  transform: translateX(-50%);
+}
+.desktop .organize-bar-hint {
+  color: var(--desk-text-soft);
+}
+.desktop .organize-bar button {
+  padding: 5px 12px;
+  border: 1px solid var(--desk-border);
+  border-radius: 9px;
+  background: var(--desk-highlight);
+  color: #fff;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.15s ease, opacity 0.15s ease;
+}
+.desktop .organize-bar button:hover:not(:disabled) {
+  background: rgb(255 255 255 / 22%);
+}
+.desktop .organize-bar button.primary {
+  border-color: transparent;
+  background: var(--ui-action);
+}
+.desktop .organize-bar button.primary:hover:not(:disabled) {
+  background: var(--ui-action-hover);
+}
+.desktop .organize-bar button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 @media (prefers-reduced-motion: reduce) {
   .desktop.organizing .desk-icon {
@@ -653,6 +734,9 @@
 
 .desktop .context-menu button:hover {
   background: var(--desk-highlight);
+}
+.desktop .context-menu button.danger {
+  color: #ffb4b4;
 }
 .desktop .settings-panel {
   bottom: 86px;

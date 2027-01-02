@@ -38,48 +38,48 @@ function cleanDesktop(desktop?: Desktop): Desktop {
   const anchors = Object.fromEntries(Object.entries(board?.anchors ?? {}).filter(([key, point]) =>
     safeKey.test(key) && point && Number.isInteger(point.column) && point.column >= 1 && point.column <= 24 &&
     Number.isInteger(point.row) && point.row >= 1 && point.row <= 300))
+  const removedApps = Array.isArray(desktop?.removedApps)
+    ? [...new Set(desktop.removedApps.filter((code): code is string => typeof code === 'string' &&
+      /^[\w-]{1,64}$/.test(code)))].slice(0, 500)
+    : []
   return {
     positions,
     board: board ? { folders, membership, anchors } : undefined,
+    removedApps,
     size: desktop?.size === 'compact' ? 'compact' : 'normal',
     page: Number.isInteger(desktop?.page) ? desktop!.page : 0,
   }
 }
 
+/** 已删除工具与已下线的旧版内置工具只保留空位，避免历史记录、桌面坐标与后续工具编号错位。 */
+function deletedPlaceholder(id: number): Tool {
+  const placeholder = createDraft(
+    id,
+    {
+      name: '已删除',
+      desc: '',
+      cat: 0,
+      icon: 'box',
+      version: '0.1.0',
+      type: 'html',
+    },
+    '',
+  )
+  return { ...placeholder, deleted: true }
+}
+
 function restoreTool(raw: Tool, id: number, cats: string[]): Tool {
   if (!raw || raw.id !== id) throw Error('备份中的工具编号不连续')
-  // 删除的自制工具只保留编号，避免从备份中重新加载已删除的源码。
-  if (raw.deleted && id >= 11) {
-    const placeholder = createDraft(
-      id,
-      {
-        name: '已删除',
-        desc: '',
-        cat: 0,
-        icon: 'box',
-        version: '0.1.0',
-        type: 'html',
-      },
-      '',
-    )
-    return { ...placeholder, deleted: true }
-  }
-  const builtin = id < 11
+  // 删除的自制工具不恢复源码；旧版备份中的内置工具已全部下线，直接按空位丢弃。
+  if (raw.deleted || (raw as { type?: string }).type === 'builtin') return deletedPlaceholder(id)
   if (
     !validTool(raw) ||
-    raw.deleted ||
     !cats[raw.cat] ||
-    (raw.type === 'builtin') !== builtin ||
-    (raw.release &&
-      (!validTool(raw.release) ||
-        !cats[raw.release.cat] ||
-        (raw.release.type === 'builtin') !== builtin))
+    (raw.release && (!validTool(raw.release) || !cats[raw.release.cat]))
   ) {
     throw Error('备份包含无效工具或发布版本')
   }
   const a = createDraft(id, raw, String(raw.author || '米乐'))
-  a.custom = !builtin
-  a.mine = !builtin || [0, 3, 8].includes(id)
   a.hidden = !!raw.hidden
   a.owned = !!raw.owned
   a.fav = !!raw.fav
@@ -88,8 +88,7 @@ function restoreTool(raw: Tool, id: number, cats: string[]): Tool {
   a.group = String(raw.group ?? a.group)
   a.uses = Number.isSafeInteger(raw.uses) && raw.uses > 0 ? raw.uses : 0
   a.lastUsed = Number.isFinite(raw.lastUsed) ? raw.lastUsed : 0
-  if (id === 8 && typeof raw.note === 'string') a.note = raw.note
-  a.status = !a.mine || raw.status === 'published' ? 'published' : 'draft'
+  a.status = raw.status === 'published' ? 'published' : 'draft'
   if (raw.release || a.status === 'published') a.release = releaseFields(raw.release ?? raw)
   a.dirty = a.status === 'published' && !!raw.dirty
   a.createdAt = String(raw.createdAt || a.createdAt)
@@ -131,7 +130,6 @@ export function restore(input: unknown): Workspace {
     !d ||
     !['miledock-backup-v8', 'miledock-backup-v9'].includes(d.format) ||
     !Array.isArray(d.apps) ||
-    d.apps.length < 11 ||
     d.apps.length > 300 ||
     !Array.isArray(d.cats) ||
     d.cats.length < 4 ||
@@ -160,8 +158,6 @@ export function restore(input: unknown): Workspace {
       : []
   const me = d.me
   const owned = apps.filter((a) => a.owned).map((a) => a.id)
-  const best: Record<number, number> = {}
-  for (const i of [2, 5]) if (Number.isSafeInteger(d.best?.[i])) best[i] = d.best[i]
   return {
     apps,
     cats: d.cats.slice(),
@@ -178,7 +174,6 @@ export function restore(input: unknown): Workspace {
       show: ids(me.show).filter((i) => apps[i].mine && apps[i].status === 'published'),
     },
     recent: ids(d.recent).slice(0, 30),
-    best,
     order: [...new Set([...ids(d.order7).filter((i) => apps[i].owned), ...owned])],
     wall: [0, 1, 2].includes(d.wall) ? d.wall : 0,
     theme: d.theme === 'dark' ? 'dark' : 'light',
@@ -195,6 +190,15 @@ export function loadWorkspace(): Workspace {
     /* 存储不可用时仍可使用内存中的演示数据。 */
   }
   return initialWorkspace(matchMedia('(prefers-color-scheme: dark)').matches)
+}
+
+/** 本机是否已保存过工作区：仅首次使用时才用服务端默认标签初始化桌面。 */
+export function hasStoredWorkspace(): boolean {
+  try {
+    return localStorage.getItem(key) !== null
+  } catch {
+    return false
+  }
 }
 
 export function persist(data: Workspace): boolean {

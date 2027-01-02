@@ -1,17 +1,19 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Icon from '@/components/Icon.vue'
+import TablePagination from '@/components/TablePagination.vue'
 import AppTileIcon from '@/components/AppTileIcon.vue'
+import { DEFAULT_PAGE_SIZE } from '@/composables/usePagination'
 import AppIconPicker from './AppIconPicker.vue'
-import AppWorkspace from './AppWorkspace.vue'
+import AppDetailWindow from './AppDetailWindow.vue'
 import { ApiError } from '@/api/auth'
 import { useUi } from '@/stores/ui'
 import { useWorkspace } from '@/stores/workspace'
 import { useWallpaper } from '@/stores/wallpaper'
 import { useMenu } from '@/stores/menu'
 import { isMenuRouteActive, type MenuItem } from '@/api/menu'
-import { appCenterApi, readAppAppearance, type AppAppearance, type AppProfile, type CenterApp } from '@/api/appCenter'
+import { appCenterApi, readAppAppearance, type AppAppearance, type AppProfile, type CenterApp, type CenterAppStatus } from '@/api/appCenter'
 import { loadPanel } from '@/components/loadPanel'
 import { useHtmlAppCatalog } from '@/composables/useHtmlApps'
 
@@ -21,6 +23,7 @@ const UsersPage = loadPanel(() => import('@/modules/system/UsersPage.vue'))
 const RolesPage = loadPanel(() => import('@/modules/system/RolesPage.vue'))
 const PermissionsPage = loadPanel(() => import('@/modules/system/PermissionsPage.vue'))
 const MenusPage = loadPanel(() => import('@/modules/system/MenusPage.vue'))
+const DefaultTagsPage = loadPanel(() => import('@/modules/system/DefaultTagsPage.vue'))
 
 // 应用中心各菜单共用一个内容滚动区，侧栏和顶栏始终保留。
 const route = useRoute()
@@ -34,6 +37,8 @@ const loadingApps = ref(false)
 const appsError = ref('')
 const creatingApp = ref(false)
 const createError = ref('')
+const actionMenuCode = ref<string | null>(null)
+const actionBusyCode = ref<string | null>(null)
 let listRequest = 0
 let accountScope = 0
 
@@ -69,6 +74,7 @@ type Page =
   | 'systemRoles'
   | 'systemPermissions'
   | 'systemMenus'
+  | 'systemDefaultTags'
 const menu = useMenu()
 // 侧栏由系统菜单配置驱动；跳过无路径的目录项，requiresAccount 项仅账密账号可见，分组按配置顺序保留。
 const centerGroups = computed(() => {
@@ -98,6 +104,7 @@ const page = computed<Page>(() => {
   if (route.path === '/systemRoles') return 'systemRoles'
   if (route.path === '/systemPermissions') return 'systemPermissions'
   if (route.path === '/systemMenus') return 'systemMenus'
+  if (route.path === '/systemDefaultTags') return 'systemDefaultTags'
   const section = currentSection.value
   return section === 'discover' || section === 'account' || section === 'preferences'
     ? section
@@ -111,7 +118,7 @@ const sortOptions = ['最近更新', '名称', '创建时间']
 const sort = ref(sortOptions[0])
 const view = ref<'grid' | 'list'>('grid')
 const pageNo = ref(1)
-const pageSize = 6
+const pageSize = DEFAULT_PAGE_SIZE
 
 const createDialog = ref<HTMLDialogElement>()
 const createOpen = ref(false)
@@ -150,6 +157,8 @@ watch(ownerId, (owner, _previous, onCleanup) => {
   newName.value = ''
   newDesc.value = ''
   pageNo.value = 1
+  actionMenuCode.value = null
+  actionBusyCode.value = null
   createDialog.value?.close()
   if (owner !== null) void loadApps()
   onCleanup(() => {
@@ -171,6 +180,7 @@ const defaultCrumbs: Record<Page, string> = {
   systemRoles: '角色管理',
   systemPermissions: '权限管理',
   systemMenus: '菜单管理',
+  systemDefaultTags: '默认标签管理',
 }
 const crumb = computed(() => {
   const active = menu.list('APPCENTER').find((item) => isActiveItem(item))
@@ -202,6 +212,105 @@ const sidebarHint = computed(() =>
 watch([query, statusFilter, sort], () => (pageNo.value = 1))
 watch(pages, (count) => { pageNo.value = Math.min(pageNo.value, count) })
 
+// 卡片更多操作菜单：点击页面其他位置或按 Esc 关闭。
+function closeActionMenu() {
+  actionMenuCode.value = null
+}
+function onDocumentPointerDown(event: PointerEvent) {
+  if (!actionMenuCode.value) return
+  if ((event.target as HTMLElement | null)?.closest('.card-actions')) return
+  closeActionMenu()
+}
+function onDocumentKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape') closeActionMenu()
+}
+onMounted(() => {
+  document.addEventListener('pointerdown', onDocumentPointerDown)
+  document.addEventListener('keydown', onDocumentKeydown)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', onDocumentPointerDown)
+  document.removeEventListener('keydown', onDocumentKeydown)
+})
+function toggleActionMenu(appCode: string) {
+  if (actionBusyCode.value) return
+  actionMenuCode.value = actionMenuCode.value === appCode ? null : appCode
+}
+function replaceAppCard(updated: CenterApp) {
+  apps.value = apps.value.map((item) => item.appCode === updated.appCode ? updated : item)
+}
+// 启停与删除会改变可运行应用列表，同步刷新桌面共享的应用摘要缓存。
+function syncHtmlCatalog() {
+  void useHtmlAppCatalog().load(true)
+}
+async function applyStatus(app: CenterApp, status: CenterAppStatus) {
+  if (actionBusyCode.value) return
+  actionBusyCode.value = app.appCode
+  closeActionMenu()
+  try {
+    const updated = await appCenterApi.updateStatus(app.appCode, status)
+    replaceAppCard(updated)
+    syncHtmlCatalog()
+    ui.toast(status === 'ENABLED' ? `已启用应用「${updated.name}」` : `已停用应用「${updated.name}」`)
+  } catch (cause) {
+    ui.toast(cause instanceof ApiError ? cause.message : '操作失败，请稍后重试')
+  } finally {
+    actionBusyCode.value = null
+  }
+}
+function toggleStatus(app: CenterApp) {
+  if (app.status === 'ENABLED') {
+    ui.confirm(
+      '停用应用？',
+      `停用「${app.name}」后，应用不会出现在「我的空间」，网页上传与后端数据接口也会暂停；可随时重新启用。`,
+      '确认停用',
+      () => { void applyStatus(app, 'DISABLED') },
+    )
+    return
+  }
+  void applyStatus(app, 'ENABLED')
+}
+async function togglePublish(app: CenterApp) {
+  if (actionBusyCode.value) return
+  const next = !app.published
+  actionBusyCode.value = app.appCode
+  closeActionMenu()
+  try {
+    const updated = await appCenterApi.publish(app.appCode, next)
+    replaceAppCard(updated)
+    ui.toast(next ? `已发布应用「${updated.name}」` : `已取消发布应用「${updated.name}」`)
+  } catch (cause) {
+    ui.toast(cause instanceof ApiError ? cause.message : '操作失败，请稍后重试')
+  } finally {
+    actionBusyCode.value = null
+  }
+}
+async function deleteApp(app: CenterApp) {
+  if (actionBusyCode.value) return
+  actionBusyCode.value = app.appCode
+  closeActionMenu()
+  try {
+    await appCenterApi.remove(app.appCode)
+    apps.value = apps.value.filter((item) => item.appCode !== app.appCode)
+    useHtmlAppCatalog().forget(app.appCode)
+    store.forgetHtmlApp(app.appCode)
+    if (workspaceCode.value === app.appCode) closeWorkspace()
+    ui.toast(`已删除应用「${app.name}」`)
+  } catch (cause) {
+    ui.toast(cause instanceof ApiError ? cause.message : '删除失败，请稍后重试')
+  } finally {
+    actionBusyCode.value = null
+  }
+}
+function removeApp(app: CenterApp) {
+  ui.confirm(
+    '删除应用？',
+    `将删除「${app.name}」的应用记录、网页文件与关联数据，删除后无法恢复，也无法从「我的空间」打开。`,
+    '确认删除',
+    () => { void deleteApp(app) },
+  )
+}
+
 // 路由记录菜单位置，支持从桌面直达，也支持浏览器前进和后退。
 watch([page, workspaceCode], async (_current, [, previousCode]) => {
   if (workspaceCode.value) return
@@ -227,9 +336,14 @@ function go(next: Page) {
     systemRoles: '/systemRoles',
     systemPermissions: '/systemPermissions',
     systemMenus: '/systemMenus',
+    systemDefaultTags: '/systemDefaultTags',
   }
   const direct = routeMap[next]
   void router.push(direct ?? { path: '/appcenter', query: next === 'apps' ? {} : { section: next } })
+}
+// 关闭详情弹窗回到我的应用列表，列表筛选与分页状态保持不变。
+function closeWorkspace() {
+  void router.push('/appcenter')
 }
 function backHome() {
   void router.push('/home')
@@ -294,22 +408,11 @@ function switchSettingsTab(tab: string) {
 
 <template>
   <div class="app-center-page" :data-glass="glassTheme" aria-label="应用中心">
-    <AppWorkspace
-      v-if="workspaceCode"
-      :key="workspaceCode"
-      :app="workspaceApp"
-      :loading="loadingApps || (store.isAccount && ownerId === null)"
-      :error="appsError"
-      :theme="glassTheme"
-      :save-profile="saveAppProfile"
-      @reload="loadApps"
-      @toggle-theme="toggleGlassTheme"
-    />
     <div class="glass-wallpaper" aria-hidden="true" :style="{ backgroundColor: wallpaper.view.color }">
       <img v-if="wallpaper.view.src" :src="wallpaper.view.src" :style="{ filter: wallpaper.view.filter }" alt="" />
     </div>
     <div class="glass-scrim" aria-hidden="true"></div>
-    <div v-if="!workspaceCode" class="center-shell">
+    <div class="center-shell">
       <aside class="sidebar">
         <button type="button" class="brand-home" title="返回个人桌面" @click="backHome">
           <span class="brand-mark">M</span>
@@ -509,20 +612,56 @@ function switchSettingsTab(tab: string) {
                         </h3>
                         <div class="app-code">{{ app.appCode }}</div>
                       </div>
-                      <button
-                        type="button"
-                        class="more"
-                        aria-label="更多操作"
-                        @click.stop="ui.toast('更多操作即将开放')"
-                      >
-                        <Icon name="more" :size="16" />
-                      </button>
+                      <div class="card-actions" @click.stop>
+                        <button
+                          type="button"
+                          class="more"
+                          :aria-label="`${app.name} 更多操作`"
+                          :aria-expanded="actionMenuCode === app.appCode"
+                          :disabled="actionBusyCode === app.appCode"
+                          @click.stop="toggleActionMenu(app.appCode)"
+                        >
+                          <Icon name="more" :size="16" />
+                        </button>
+                        <div v-if="actionMenuCode === app.appCode" class="card-menu" role="menu">
+                          <button
+                            type="button"
+                            role="menuitem"
+                            :disabled="actionBusyCode === app.appCode"
+                            @click="togglePublish(app)"
+                          >
+                            {{ app.published ? '取消发布' : '发布应用' }}
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            :disabled="actionBusyCode === app.appCode"
+                            @click="toggleStatus(app)"
+                          >
+                            {{ app.status === 'ENABLED' ? '停用应用' : '启用应用' }}
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            class="danger"
+                            :disabled="actionBusyCode === app.appCode"
+                            @click="removeApp(app)"
+                          >
+                            删除应用
+                          </button>
+                        </div>
+                      </div>
                     </div>
                     <div class="app-desc">{{ app.description }}</div>
                     <div class="app-meta">
-                      <span class="status" :class="app.status === 'ENABLED' ? 'on' : 'off'">{{
-                        app.status === 'ENABLED' ? '已启用' : '已停用'
-                      }}</span>
+                      <div class="app-badges">
+                        <span class="status" :class="app.status === 'ENABLED' ? 'on' : 'off'">{{
+                          app.status === 'ENABLED' ? '已启用' : '已停用'
+                        }}</span>
+                        <span class="publish-badge" :class="{ on: app.published }">{{
+                          app.published ? '已发布' : '未发布'
+                        }}</span>
+                      </div>
                       <div class="app-meta-right">
                         <span><Icon name="clock" :size="13" />{{ formatAppDate(app.updatedAt) }}</span>
                       </div>
@@ -537,25 +676,12 @@ function switchSettingsTab(tab: string) {
                 </div>
                 <div class="app-footer">
                   <span id="resultCount">共 {{ filtered.length }} 个应用</span>
-                  <div class="pagination">
-                    <button
-                      type="button"
-                      aria-label="上一页"
-                      :disabled="pageNo <= 1"
-                      @click="pageNo--"
-                    >
-                      <Icon name="chevronLeft" :size="16" />
-                    </button>
-                    <span aria-current="page">{{ pageNo }} / {{ pages }}</span>
-                    <button
-                      type="button"
-                      aria-label="下一页"
-                      :disabled="pageNo >= pages"
-                      @click="pageNo++"
-                    >
-                      <Icon name="chevronRight" :size="16" />
-                    </button>
-                  </div>
+                  <TablePagination
+                    v-model:page="pageNo"
+                    :total="filtered.length"
+                    :page-size="pageSize"
+                    label="应用列表分页"
+                  />
                 </div>
               </section>
             </template>
@@ -565,6 +691,7 @@ function switchSettingsTab(tab: string) {
             <RolesPage v-else-if="page === 'systemRoles'" />
             <PermissionsPage v-else-if="page === 'systemPermissions'" />
             <MenusPage v-else-if="page === 'systemMenus'" />
+            <DefaultTagsPage v-else-if="page === 'systemDefaultTags'" />
 
             <div v-else-if="page === 'discover'">
               <section class="settings-panel-card">
@@ -726,8 +853,23 @@ function switchSettingsTab(tab: string) {
       </div>
     </div>
 
+    <AppDetailWindow
+      v-if="workspaceCode"
+      :key="workspaceCode"
+      :app="workspaceApp"
+      :loading="loadingApps || (store.isAccount && ownerId === null)"
+      :error="appsError"
+      :theme="glassTheme"
+      :save-profile="saveAppProfile"
+      :operating="actionBusyCode === workspaceCode"
+      :toggle-status="toggleStatus"
+      :toggle-publish="togglePublish"
+      :remove-app="removeApp"
+      @close="closeWorkspace"
+      @reload="loadApps"
+    />
+
     <dialog
-      v-if="!workspaceCode"
       id="createModal"
       ref="createDialog"
       class="center-modal"

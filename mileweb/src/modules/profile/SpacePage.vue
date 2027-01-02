@@ -34,7 +34,6 @@ const shown = computed(() =>
       <div class="actions">
         <template v-if="owner">
           <button class="ghost" @click="router.push({ path: '/space', query: { view: 'visitor' } })">访客视角</button>
-          <button class="primary" @click="router.push('/profile')">编辑资料</button>
         </template>
         <button v-else-if="store.isAccount" class="ghost" @click="router.push('/space')">退出访客视角</button>
         <button v-else class="ghost" @click="ui.open('login')">{{ store.isGuest ? '账密登录' : '登录体验' }}</button>

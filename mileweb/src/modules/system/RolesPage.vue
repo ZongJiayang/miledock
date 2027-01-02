@@ -12,6 +12,9 @@ import {
   type SystemRole,
 } from '@/api/system'
 import Icon from '@/components/Icon.vue'
+import TablePagination from '@/components/TablePagination.vue'
+import TableRowActions, { type RowAction } from '@/components/TableRowActions.vue'
+import { DEFAULT_PAGE_SIZE } from '@/composables/usePagination'
 import { useMenu } from '@/stores/menu'
 import { useUi } from '@/stores/ui'
 import SystemPanel from './SystemPanel.vue'
@@ -24,8 +27,7 @@ const menu = useMenu()
 const roles = ref<SystemRole[]>([])
 const total = ref(0)
 const page = ref(1)
-const pageSize = 20
-const pages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)))
+const pageSize = DEFAULT_PAGE_SIZE
 
 const queryCode = ref('')
 const queryName = ref('')
@@ -404,6 +406,47 @@ async function saveRoleMenus() {
   }
 }
 
+/** 行内操作：分配与编辑直接展示，启停与删除折叠到「更多」菜单。 */
+function roleRowActions(role: SystemRole): RowAction[] {
+  const busy = loading.value || saving.value
+  const builtin = isBuiltinRole(role.code)
+  return [
+    {
+      key: 'menus',
+      label: '分配菜单',
+      disabled: busy,
+      onClick: () => void openAssignMenus(role),
+    },
+    {
+      key: 'permissions',
+      label: '分配权限',
+      disabled: busy,
+      onClick: () => void openAssignPermissions(role),
+    },
+    {
+      key: 'edit',
+      label: '编辑',
+      disabled: busy || !canUpdate.value,
+      onClick: () => openEditor(role),
+    },
+    {
+      key: 'status',
+      label: role.status === 'ENABLED' ? '停用' : '启用',
+      disabled: busy || !canUpdateStatus.value || builtin,
+      title: builtin ? '内置角色不可停用' : '',
+      onClick: () => confirmStatus(role),
+    },
+    {
+      key: 'delete',
+      label: '删除',
+      danger: true,
+      disabled: busy || !canDelete.value || builtin,
+      title: builtin ? '内置角色不可删除' : '',
+      onClick: () => confirmDelete(role),
+    },
+  ]
+}
+
 onMounted(() => void load())
 </script>
 
@@ -455,7 +498,15 @@ onMounted(() => void load())
         <p v-else-if="!roles.length" class="empty">暂无符合条件的角色</p>
 
         <div v-else class="sys-table-wrap">
-          <table class="sys-table">
+          <table class="sys-table sys-table--roles">
+            <colgroup>
+              <col class="col-name" />
+              <col class="col-code" />
+              <col class="col-status" />
+              <col />
+              <col class="col-time" />
+              <col class="col-actions" />
+            </colgroup>
             <thead>
               <tr>
                 <th>角色名称</th>
@@ -483,50 +534,7 @@ onMounted(() => void load())
                 <td class="sys-wrap-cell sys-muted">{{ role.remark || '—' }}</td>
                 <td class="sys-muted">{{ timeLabel(role.updateTime || role.createTime) }}</td>
                 <td>
-                  <div class="sys-row-actions">
-                    <button
-                      type="button"
-                      class="btn"
-                      :disabled="loading || saving"
-                      @click="openAssignMenus(role)"
-                    >
-                      分配菜单
-                    </button>
-                    <button
-                      type="button"
-                      class="btn"
-                      :disabled="loading || saving"
-                      @click="openAssignPermissions(role)"
-                    >
-                      分配权限
-                    </button>
-                    <button
-                      type="button"
-                      class="btn"
-                      :disabled="loading || saving || !canUpdate"
-                      @click="openEditor(role)"
-                    >
-                      编辑
-                    </button>
-                    <button
-                      type="button"
-                      class="btn"
-                      :disabled="loading || saving || !canUpdateStatus || isBuiltinRole(role.code)"
-                      :title="isBuiltinRole(role.code) ? '内置角色不可停用' : ''"
-                      @click="confirmStatus(role)"
-                    >
-                      {{ role.status === 'ENABLED' ? '停用' : '启用' }}
-                    </button>
-                    <button
-                      type="button"
-                      class="btn btn-danger"
-                      :disabled="loading || saving || !canDelete || isBuiltinRole(role.code)"
-                      :title="isBuiltinRole(role.code) ? '内置角色不可删除' : ''"
-                      @click="confirmDelete(role)"
-                    >
-                      删除
-                    </button>
-                  </div>
+                  <TableRowActions :actions="roleRowActions(role)" />
                 </td>
               </tr>
             </tbody>
@@ -535,23 +543,14 @@ onMounted(() => void load())
 
         <div v-if="loaded" class="app-footer">
           <span aria-live="polite">共 {{ total }} 个角色</span>
-          <nav v-if="pages > 1" class="pagination" aria-label="角色列表分页">
-            <button
-              aria-label="上一页"
-              :disabled="page === 1 || loading || saving"
-              @click="load(page - 1)"
-            >
-              <Icon name="chevronLeft" :size="16" />
-            </button>
-            <span>{{ page }} / {{ pages }}</span>
-            <button
-              aria-label="下一页"
-              :disabled="page === pages || loading || saving"
-              @click="load(page + 1)"
-            >
-              <Icon name="chevronRight" :size="16" />
-            </button>
-          </nav>
+          <TablePagination
+            :page="page"
+            :total="total"
+            :page-size="pageSize"
+            :disabled="loading || saving"
+            label="角色列表分页"
+            @update:page="load"
+          />
         </div>
       </section>
     </div>

@@ -25,7 +25,7 @@ export function normalizeDesktopAnchor(
   }
 }
 
-/** 首次升级桌面时只归拢内置图标，用户新增的应用留在桌面。 */
+/** 首次升级桌面时创建的默认文件夹：内置应用已下线，分组内只归拢默认书签图标。 */
 export function createDesktopBoard(): Board {
   return {
     folders: [
@@ -35,14 +35,39 @@ export function createDesktopBoard(): Board {
       { id: 'study', name: '日常学习' },
     ],
     membership: {
-      'tool:0': 'development', 'tool:1': 'development', 'tool:7': 'development', 'tag:tag-1': 'development',
+      'tag:tag-1': 'development',
       'tag:tag-3': 'productivity', 'tag:tag-4': 'productivity',
       'tag:tag-5': 'productivity', 'tag:tag-9': 'productivity',
       'tag:tag-2': 'media', 'tag:tag-6': 'media', 'tag:tag-8': 'media',
-      'tool:4': 'study', 'tool:8': 'study', 'tag:tag-12': 'study',
+      'tag:tag-12': 'study',
     },
     anchors: {},
   }
+}
+
+/**
+ * 首次初始化桌面时按默认标签的分组生成文件夹：同一分组归入同名文件夹，
+ * 未设置分组的标签直接摆放在桌面上。
+ */
+export function createBoardFromTagGroups(
+  tags: Array<{ id: number; groupName?: string | null }>,
+): Board {
+  const folders: Board['folders'] = []
+  const folderIds = new Map<string, string>()
+  const membership: Board['membership'] = {}
+  for (const tag of tags) {
+    const name = String(tag.groupName ?? '').trim().slice(0, 24)
+    if (!name) continue
+    let folderId = folderIds.get(name)
+    if (!folderId) {
+      if (folders.length >= 100) continue
+      folderId = `default-group-${folders.length + 1}`
+      folderIds.set(name, folderId)
+      folders.push({ id: folderId, name })
+    }
+    membership[`tag:tag-${tag.id}`] = folderId
+  }
+  return { folders, membership, anchors: {} }
 }
 
 /**

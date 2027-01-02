@@ -2,7 +2,7 @@
 .desktop {
   --board-columns: 12;
   --grid-cell-w: 88px;
-  --grid-cell-h: 82px;
+  --grid-cell-h: 96px;
   --grid-gap: 16px;
   --desktop-float: rgba(18, 22, 26, 0.55);
   --desktop-float-border: rgba(255, 255, 255, 0.14);
@@ -169,7 +169,7 @@
   display: none;
 }
 
-// 普通 App 图标严格占 1×1 格（88×82）。
+// 普通 App 图标严格占 1×1 格（88×96），图标固定 64×64。
 .desktop .desk-grid-item {
   grid-column: var(--desktop-column, auto) / span 1;
   grid-row: var(--desktop-row, auto) / span 1;
@@ -183,7 +183,7 @@
   gap: 5px;
 }
 
-// 文件夹卡片严格占 3×2 格（宽度 = 3×88 + 2×16 = 296px，高度 = 2×82 + 16 = 180px）。
+// 文件夹卡片严格占 3×2 格（宽度 = 3×88 + 2×16 = 296px，高度 = 2×96 + 16 = 208px）。
 .desktop .desktop-folder {
   grid-column: var(--desktop-column, auto) / span 3;
   grid-row: var(--desktop-row, auto) / span 2;
@@ -290,12 +290,33 @@
   border-radius: 12px;
 }
 
-.desktop .icon-tile:has(.brand-icon) {
-  background: color-mix(in srgb, var(--tile-surface) 55%, #e9eeef);
+// 自由布局图标固定 64×64。
+.desktop .desk-grid-item .icon-tile {
+  width: 64px;
+  height: 64px;
+  border-radius: 14px;
+}
+.desktop .desk-grid-item .icon-tile svg {
+  width: 30px;
+  height: 30px;
+}
+.desktop .desk-grid-item.tag-icon .icon-tile img.brand-icon {
+  width: 30px;
+  height: 30px;
+}
+.desktop .desk-grid-item.tag-icon .icon-tile b {
+  font-size: 30px;
+}
+
+// 图片图标直接展示图片本身，不显示图标底色、描边与阴影；仅“背景色 + 文字”图标保留底色卡片。
+.desktop .tag-icon .icon-tile:has(img) {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
 }
 
 .desktop .tag-icon .icon-tile .brand-icon {
-  filter: saturate(0.82);
+  border-radius: 0;
 }
 
 .desktop .desktop-folder .icon-tile > svg,
@@ -345,6 +366,11 @@
   object-fit: cover;
 }
 
+// 文件夹堆叠预览中的图片图标同样不显示底色。
+.desktop .stack-mini-cell:has(img) {
+  background: transparent;
+}
+
 .desktop .stack-mini-cell b {
   font-size: 8px;
   font-weight: 700;
@@ -375,8 +401,7 @@
 }
 
 .desktop .desk-grid-item .icon-label {
-  padding-inline: 4px;
-  background: rgb(18 22 26 / 45%);
+  background: none;
 }
 
 .desktop .folder-edit-btn {
@@ -392,11 +417,6 @@
 
 .desktop .folder-edit-btn:hover {
   background: var(--desk-highlight);
-}
-
-.desktop.compact .desk-grid-item .icon-tile {
-  width: 40px;
-  height: 40px;
 }
 
 // 底部 Dock 加深并强化阴影，稳住整屏底盘。
@@ -480,6 +500,13 @@
   border-radius: inherit;
 }
 
+// 图片图标直接展示图片本身，不显示底色卡片。
+.folder-modal-launch .icon-tile:has(img) {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
 .folder-modal-launch .icon-tile b {
   font-size: 20px;
   font-weight: 600;
@@ -545,7 +572,7 @@
   .desktop {
     --board-columns: 3;
     --grid-cell-w: 88px;
-    --grid-cell-h: 80px;
+    --grid-cell-h: 96px;
     --grid-gap: 12px;
   }
 

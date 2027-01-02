@@ -260,3 +260,35 @@ html[data-theme='dark'] .pill8.orange {
     padding: 12px 9px;
   }
 }
+
+// 一键清空二次确认：提示与输入框中的“确认删除”使用警示红色。
+.clear-tip {
+  margin: 0 0 14px;
+  color: var(--ink2);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.clear-field {
+  display: block;
+  margin-bottom: 0;
+  font-size: 13px;
+}
+.clear-field > span {
+  display: block;
+}
+.clear-word {
+  color: var(--ui-danger);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+dialog .clear-field .clear-input {
+  color: var(--ui-danger);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  caret-color: var(--ui-danger);
+}
+dialog .clear-field .clear-input::placeholder {
+  color: color-mix(in srgb, var(--ui-danger) 55%, transparent);
+  font-weight: 500;
+  letter-spacing: 0;
+}

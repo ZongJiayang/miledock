@@ -182,16 +182,20 @@
     font-size: 12px;
   }
 
+  // 表格整体沿用全局卡片底色，右侧固定操作列与之保持一致，不再出现单独的深色块。
   .sys-table-wrap {
     width: 100%;
     overflow-x: auto;
     border: 1px solid var(--center-line);
     border-radius: 10px;
+    background: var(--card-bg);
   }
 
   .sys-table {
     width: 100%;
     border-collapse: collapse;
+    // 固定表格布局：列宽由 colgroup 决定，长内容省略而不是撑开列。
+    table-layout: fixed;
     font-size: 13px;
     text-align: left;
 
@@ -201,6 +205,8 @@
       border-bottom: 1px solid var(--center-line);
       vertical-align: middle;
       white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     th {
@@ -210,6 +216,21 @@
       background: var(--glass-chip);
     }
 
+    // 列宽样式由各页面 colgroup 引用，统一在此维护。
+    col.col-icon { width: 64px; }
+    col.col-name { width: 200px; }
+    col.col-code { width: 168px; }
+    col.col-code-wide { width: 230px; }
+    col.col-id { width: 128px; }
+    col.col-group { width: 108px; }
+    col.col-status { width: 92px; }
+    col.col-show { width: 92px; }
+    col.col-sort { width: 76px; }
+    col.col-bind { width: 116px; }
+    col.col-version { width: 96px; }
+    col.col-time { width: 200px; }
+    col.col-actions { width: 260px; }
+
     tbody tr:last-child td {
       border-bottom: 0;
     }
@@ -218,13 +239,42 @@
       background: var(--glass-chip);
     }
 
+    // 操作列固定宽度并吸附在表格右侧，横向滚动时依旧可操作。
+    th:last-child,
+    td:last-child {
+      position: sticky;
+      right: 0;
+      z-index: 1;
+      width: 260px;
+      text-align: right;
+      background: var(--card-bg);
+      box-shadow: -10px 0 12px -12px rgba(0, 0, 0, 0.35);
+    }
+
+    th:last-child {
+      z-index: 2;
+      background: var(--glass-chip);
+    }
+
+    tbody tr:hover td:last-child {
+      background: var(--glass-chip);
+    }
+
+    td:last-child .sys-row-actions {
+      justify-content: flex-end;
+    }
+
     td.sys-wrap-cell {
       white-space: normal;
-      min-width: 140px;
-      max-width: 260px;
       overflow-wrap: anywhere;
     }
   }
+
+  .sys-table--tags { min-width: 1290px; }
+  .sys-table--users { min-width: 1200px; }
+  .sys-table--roles { min-width: 1120px; }
+  .sys-table--permissions { min-width: 1180px; }
+  .sys-table--access { min-width: 1340px; }
 
   .sys-code {
     display: inline-block;
@@ -351,10 +401,19 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
+    max-width: 100%;
     min-width: 0;
+    overflow: hidden;
     overflow-wrap: anywhere;
     font-weight: 600;
     color: var(--center-text);
+
+    > span:not(.sys-tree-icon):not(.sys-badge) {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
   }
 
   .sys-tree-spacer,

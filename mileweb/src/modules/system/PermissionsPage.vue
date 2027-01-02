@@ -8,6 +8,8 @@ import {
   type SystemPermission,
 } from '@/api/system'
 import Icon from '@/components/Icon.vue'
+import TablePagination from '@/components/TablePagination.vue'
+import { DEFAULT_PAGE_SIZE } from '@/composables/usePagination'
 import { useMenu } from '@/stores/menu'
 import { useUi } from '@/stores/ui'
 import SystemPanel from './SystemPanel.vue'
@@ -20,8 +22,7 @@ const menu = useMenu()
 const permissions = ref<SystemPermission[]>([])
 const total = ref(0)
 const page = ref(1)
-const pageSize = 20
-const pages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)))
+const pageSize = DEFAULT_PAGE_SIZE
 
 const queryCode = ref('')
 const queryName = ref('')
@@ -260,7 +261,15 @@ onMounted(() => void load())
         <p v-else-if="!permissions.length" class="empty">暂无符合条件的权限定义</p>
 
         <div v-else class="sys-table-wrap">
-          <table class="sys-table">
+          <table class="sys-table sys-table--permissions">
+            <colgroup>
+              <col class="col-name" />
+              <col class="col-code-wide" />
+              <col class="col-status" />
+              <col />
+              <col class="col-time" />
+              <col class="col-actions" />
+            </colgroup>
             <thead>
               <tr>
                 <th>权限名称</th>
@@ -317,23 +326,14 @@ onMounted(() => void load())
 
         <div v-if="loaded" class="app-footer">
           <span aria-live="polite">共 {{ total }} 项权限</span>
-          <nav v-if="pages > 1" class="pagination" aria-label="权限列表分页">
-            <button
-              aria-label="上一页"
-              :disabled="page === 1 || loading || saving"
-              @click="load(page - 1)"
-            >
-              <Icon name="chevronLeft" :size="16" />
-            </button>
-            <span>{{ page }} / {{ pages }}</span>
-            <button
-              aria-label="下一页"
-              :disabled="page === pages || loading || saving"
-              @click="load(page + 1)"
-            >
-              <Icon name="chevronRight" :size="16" />
-            </button>
-          </nav>
+          <TablePagination
+            :page="page"
+            :total="total"
+            :page-size="pageSize"
+            :disabled="loading || saving"
+            label="权限列表分页"
+            @update:page="load"
+          />
         </div>
       </section>
     </div>

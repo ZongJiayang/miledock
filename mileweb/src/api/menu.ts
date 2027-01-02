@@ -78,7 +78,6 @@ function seed(
 export const FALLBACK_MENUS: MenuItem[] = [
   seed('top-home', '个人空间', '/home', 'grid', 'TOP', 10),
   seed('top-appcenter', '应用中心', '/appcenter', 'box', 'TOP', 20),
-  seed('account-profile', '个人信息', '/profile', 'edit', 'ACCOUNT', 10, undefined, true),
   seed('account-space', '作品主页', '/space', 'compass', 'ACCOUNT', 20),
   seed('account-appcenter', '应用中心', '/appcenter', 'grid', 'ACCOUNT', 30),
   seed('account-app-access', '应用接入管理', '/appAccess', 'gear', 'ACCOUNT', 40, undefined, true, 'auth:app:query'),
@@ -93,6 +92,7 @@ export const FALLBACK_MENUS: MenuItem[] = [
   seed('center-system-roles', '角色管理', '/systemRoles', 'layers', 'APPCENTER', 30, '系统管理', true, 'system:role:query'),
   seed('center-system-permissions', '权限管理', '/systemPermissions', 'shield', 'APPCENTER', 40, '系统管理', true, 'system:permission:query'),
   seed('center-system-menus', '菜单管理', '/systemMenus', 'menu', 'APPCENTER', 50, '系统管理', true, 'system:menu:query'),
+  seed('center-system-default-tags', '默认标签管理', '/systemDefaultTags', 'compass', 'APPCENTER', 60, '系统管理', true, 'app:default-tag:query'),
 ]
 
 /** 将菜单路径拆分为 pathname 与 query，用于激活态匹配。 */
