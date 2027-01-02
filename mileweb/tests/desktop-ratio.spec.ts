@@ -15,8 +15,7 @@ test('桌面各区域严格遵守设计图比例', async ({ page }) => {
   const grid = (await page.locator('#desktopGrid').boundingBox())!
   const dock = (await page.locator('.dock').boundingBox())!
 
-  expect(top.height).toBeGreaterThanOrEqual(38)
-  expect(top.height).toBeLessThanOrEqual(46)
+  expect(top.height).toBe(48)
   ratio(clock.height, 900, 9)
   ratio(search.width, 1600, 35)
   ratio(search.height, 900, 4.5)
@@ -73,4 +72,36 @@ test('天气只在主动查询并授权后读取，显示当前温度', async ({
   } finally {
     await context.close()
   }
+})
+
+test('文件夹和快捷方式分区对齐，玻璃材质和 Dock 提示统一', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 })
+  await page.goto('/')
+  const grid = page.locator('#desktopGrid')
+  const folders = grid.locator('.desktop-folder')
+  await expect(folders).toHaveCount(4)
+  const cards = await folders.evaluateAll((elements) => elements.map((el) => el.getBoundingClientRect().toJSON()))
+  const free = grid.locator('[data-placement="free"] .desk-icon')
+  const icons = await free.evaluateAll((elements) => elements.map((el) => el.getBoundingClientRect().toJSON()))
+  expect(cards[1].left - cards[0].right).toBeCloseTo(16, 0)
+  expect(Math.min(...icons.map((icon) => icon.top)) - Math.max(...cards.map((card) => card.bottom)))
+    .toBeGreaterThanOrEqual(24)
+  expect(new Set(icons.map((icon) => icon.top)).size).toBe(1)
+  await expect(grid).toHaveCSS('scrollbar-width', 'none')
+  await expect(folders.first()).toHaveCSS('border-top-left-radius', '16px')
+  for (const selector of ['.search-wrap', '.desktop-folder', '.dock']) {
+    const panel = page.locator(selector).first()
+    await expect(panel).toHaveCSS('background-color', 'rgba(18, 22, 26, 0.45)')
+    await expect(panel).toHaveCSS('border-top-color', 'rgba(255, 255, 255, 0.12)')
+    await expect(panel).toHaveCSS('backdrop-filter', 'blur(16px)')
+  }
+  await expect(free.first().locator('.icon-label')).toHaveCSS('font-size', '12px')
+  await expect(free.first()).toHaveAttribute('title', /.+/)
+  const dock = page.locator('.dock')
+  await expect(dock).toHaveCSS('padding', '10px 20px')
+  await expect(dock.locator('.dock-btn span')).toHaveCount(0)
+  const action = dock.getByRole('button', { name: '快捷启动' })
+  await action.focus()
+  await expect(action).toBeFocused()
+  await expect.poll(() => action.evaluate((el) => getComputedStyle(el, '::after').opacity)).toBe('1')
 })

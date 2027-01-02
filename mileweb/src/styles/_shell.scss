@@ -389,8 +389,14 @@ body.desk #view {
   color: #ffffffba;
   margin: 0 5px;
 }
+// 桌面反馈浮在 Dock 之上，避免消息遮住图标。
 body.desk .toast {
-  bottom: 56px;
+  bottom: 104px;
+}
+@media (max-width: 600px) {
+  body.desk .toast {
+    bottom: 88px;
+  }
 }
 .emptyDesk9 {
   position: absolute;

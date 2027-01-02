@@ -82,6 +82,8 @@ test('内置壁纸按需加载高清图，应用后同步工作台并可恢复�
   await expect(library.getByRole('img', { name: '壁纸预览' })).toHaveCSS('background-color', 'rgb(22, 59, 60)')
   await expect(desktop).toHaveAttribute('src', /\/coast\.jpg$/)
   await library.getByRole('button', { name: '应用壁纸' }).click()
+  await expect(library).toBeHidden()
+  await expect(desktop).toHaveCount(0)
   await page.reload()
   await expect(background).toHaveCSS('background-color', 'rgb(22, 59, 60)')
   await expect(desktop).toHaveCount(0)

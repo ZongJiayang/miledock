@@ -108,19 +108,25 @@ const visibleTags = computed(() =>
       [tag.name, tag.url].some((text) => text.toLowerCase().includes(keyword.value)),
   })),
 )
+// 保留手动吸附的位置，自动摆放的快捷方式集中在独立分区。
 const collections = computed(() => [
-  ...board.value.folders,
-  { id: '', name: '' },
-].map((folder) => ({
-  ...folder,
-  pages: visibleHtmlApps.value.filter(({ app }) => inFolder('html:' + app.appCode, folder.id)),
-  tools: visibleTools.value.filter(({ tool }) => inFolder('tool:' + tool.id, folder.id)),
-  tags: visibleTags.value.filter(({ tag }) => inFolder('tag:' + tag.id, folder.id)),
-})))
-
-function inFolder(key: string, folder: string) {
-  return (board.value.membership[key] ?? '') === folder
-}
+  ...board.value.folders.map((folder) => ({ ...folder, kind: 'folder' as const })),
+  { id: '', name: '', kind: 'pinned' as const },
+  { id: '', name: '', kind: 'free' as const },
+].map((collection) => {
+  const includes = (key: string) => {
+    if ((board.value.membership[key] ?? '') !== collection.id) return false
+    return collection.kind === 'folder' ||
+      Boolean(board.value.anchors[key]) === (collection.kind === 'pinned')
+  }
+  return {
+    ...collection,
+    pages: visibleHtmlApps.value.filter(({ app }) => includes('html:' + app.appCode)),
+    tools: visibleTools.value.filter(({ tool }) => includes('tool:' + tool.id)),
+    tags: visibleTags.value.filter(({ tag }) => includes('tag:' + tag.id)),
+  }
+}).filter((collection) => collection.kind === 'folder' ||
+  collection.pages.length || collection.tools.length || collection.tags.length))
 
 function editFolder(id = '') {
   menu.value = null
@@ -218,8 +224,10 @@ function placeOnBoard(event: DragEvent) {
     const rect = area.getBoundingClientRect()
     const gridStyle = getComputedStyle(area)
     const rowHeight = Number.parseFloat(gridStyle.gridAutoRows) + Number.parseFloat(gridStyle.rowGap)
+    const columnGap = Number.parseFloat(gridStyle.columnGap)
+    const columnPitch = (area.clientWidth + columnGap) / 24
     const target = {
-      column: Math.floor((event.clientX - rect.left) / (rect.width / 24)) + 1,
+      column: Math.floor((event.clientX - rect.left + columnGap / 2) / columnPitch) + 1,
       row: Math.floor((event.clientY - rect.top - Number.parseFloat(gridStyle.paddingTop) + area.scrollTop) / rowHeight) + 1,
     }
     board.value.anchors[key] = snapDesktopAnchor(target, key, board.value.anchors)
@@ -489,18 +497,18 @@ onBeforeUnmount(() => {
         <span class="top-brand"><Icon name="layers" :size="15" />MileDock</span>
         <span>我的空间</span>
       </div>
-      <div class="desktop-status-actions" role="group" aria-label="空间快捷操作">
-        <button type="button" title="发现灵感" aria-label="发现灵感" @click="openAppCenter('discover')">
-          <Icon name="compass" :size="15" />
-        </button>
-        <button type="button" title="壁纸库" aria-label="更换背景" @click="openWallpaperLibrary">
-          <Icon name="pic" :size="15" />
-        </button>
-        <button type="button" title="新建文件夹" aria-label="新建文件夹" @click="editFolder()">
-          <Icon name="folder" :size="15" />
-        </button>
-      </div>
       <div class="top-right">
+        <div class="desktop-status-actions" role="group" aria-label="空间快捷操作">
+          <button type="button" title="发现灵感" aria-label="发现灵感" @click="openAppCenter('discover')">
+            <Icon name="compass" :size="15" />
+          </button>
+          <button type="button" title="壁纸库" aria-label="更换背景" @click="openWallpaperLibrary">
+            <Icon name="pic" :size="15" />
+          </button>
+          <button type="button" title="新建文件夹" aria-label="新建文件夹" @click="editFolder()">
+            <Icon name="folder" :size="15" />
+          </button>
+        </div>
         <AccountMenu compact />
         <button type="button" class="desktop-top-settings" title="桌面设置" aria-label="设置快捷入口" @click="toggleSettings">
           <Icon name="gear" :size="16" />
@@ -533,9 +541,10 @@ onBeforeUnmount(() => {
         <component
           :is="collection.id ? 'section' : 'div'"
           v-for="collection in collections"
-          :key="collection.id"
+          :key="collection.id || collection.kind"
           :class="collection.id ? 'desktop-folder' : 'desktop-free-tiles'"
-          :aria-label="collection.id ? collection.name : undefined"
+          :data-placement="collection.kind"
+          :aria-label="collection.id ? collection.name : collection.kind === 'free' ? '桌面快捷方式' : undefined"
           :data-expanded="!!keyword || expandedFolder === collection.id"
           :data-drop-target="!!collection.id && folderTarget === collection.id"
           :style="collection.id ? freeStyle('folder:' + collection.id) : undefined"
@@ -691,24 +700,24 @@ onBeforeUnmount(() => {
         <button
           type="button"
           class="dock-btn"
-          data-tip="我的应用"
+          data-tip="应用中心"
           aria-label="我的应用"
           @click="openAppCenter()"
         >
-          <Icon name="grid" :size="19" /><span>应用中心</span>
+          <Icon name="grid" :size="22" />
         </button>
-        <button type="button" class="dock-btn" aria-label="快捷启动" @click="focusQuickSearch">
-          <Icon name="clock" :size="19" /><span>快捷启动</span>
+        <button type="button" class="dock-btn" data-tip="快捷启动" aria-label="快捷启动" @click="focusQuickSearch">
+          <Icon name="clock" :size="22" />
         </button>
         <button
-          type="button" class="dock-btn" aria-label="视图切换" :aria-pressed="store.desktop.size === 'compact'"
+          type="button" class="dock-btn" data-tip="视图切换" aria-label="视图切换" :aria-pressed="store.desktop.size === 'compact'"
           @click="toggleDesktopSize"
-        ><Icon name="copy" :size="19" /><span>视图切换</span></button>
+        ><Icon name="copy" :size="22" /></button>
         <button
           v-if="ownerId !== null"
-          type="button" class="dock-btn" aria-label="同步应用"
+          type="button" class="dock-btn" data-tip="同步应用" aria-label="同步应用"
           :aria-busy="loading" :disabled="loading" @click="syncApps"
-        ><Icon name="sync" :size="19" /><span>同步应用</span></button>
+        ><Icon name="sync" :size="22" /></button>
         <span class="dock-sep"></span>
         <button
           type="button"
@@ -719,7 +728,7 @@ onBeforeUnmount(() => {
           :aria-expanded="settingsOpen"
           @click="toggleSettings"
         >
-          <Icon name="gear" :size="19" /><span>设置</span>
+          <Icon name="gear" :size="22" />
         </button>
         <button
           type="button"
@@ -728,7 +737,7 @@ onBeforeUnmount(() => {
           aria-label="新增应用"
           @click="openAddIcon"
         >
-          <Icon name="plus" :size="19" /><span>新增应用</span>
+          <Icon name="plus" :size="22" />
         </button>
       </div>
     </div>
