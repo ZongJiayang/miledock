@@ -117,7 +117,7 @@ const createDialog = ref<HTMLDialogElement>()
 const createOpen = ref(false)
 const newName = ref('')
 const newDesc = ref('')
-const defaultAppearance: AppAppearance = { type: 'symbol', icon: 'box', background: '#d8ccff' }
+const defaultAppearance: AppAppearance = { type: 'symbol', icon: 'box', background: '#bcecd5' }
 const newAppearance = ref<AppAppearance | null>(defaultAppearance)
 // 管理页与列表共用应用缓存，返回时保留列表筛选和分页。
 const ownerId = computed(() => store.isAccount ? store.accountId : null)
@@ -739,7 +739,7 @@ function switchSettingsTab(tab: string) {
       <form @submit.prevent="confirmCreate">
         <div class="modal-head">
           <h2 id="createTitle">创建应用</h2>
-          <button type="button" class="close" aria-label="关闭" :disabled="creatingApp" @click="createDialog?.close()">
+          <button type="button" class="close ui-icon-button" aria-label="关闭" :disabled="creatingApp" @click="createDialog?.close()">
             <Icon name="x" :size="18" />
           </button>
         </div>

@@ -30,7 +30,7 @@ test('按原型展示壁纸、顶部信息、三类共 20 个图标与 Dock，�
   await expect(page.locator('#date')).toContainText('星期')
   await expect(page.locator('#greeting')).not.toBeEmpty()
   await expect(page.locator('.top-brand')).toHaveText('MileDock')
-  await expect(page.locator('.top-pill')).toHaveText('个人桌面')
+  await expect(page.locator('.desktop-top')).toContainText('我的空间')
   await expect(page.locator('.wallpaper')).toHaveCSS('background-color', 'rgb(22, 59, 60)')
   await expect(page.locator('.wallpaper img')).toHaveCount(0)
   await expect(page.locator('#desktopGrid .desk-icon')).toHaveCount(20)
@@ -38,7 +38,7 @@ test('按原型展示壁纸、顶部信息、三类共 20 个图标与 Dock，�
   await expect(page.locator('#desktopGrid [data-category="tag"]')).toHaveCount(12)
   await expect(page.locator('#desktopGrid [data-category="library"]')).toHaveCount(5)
   await expect(page.locator('#desktopGrid .desk-icon .icon-label').first()).toHaveText(prototypeIcons[0])
-  await expect(page.locator('.dock-btn')).toHaveCount(4)
+  await expect(page.locator('.dock-btn')).toHaveCount(5)
   await expect(page.locator('#organizeBtn')).toHaveText('整理桌面')
   await checkViewport(page)
   for (const [width, height] of [[960, 620], [700, 680], [360, 640]]) {
@@ -47,15 +47,17 @@ test('按原型展示壁纸、顶部信息、三类共 20 个图标与 Dock，�
   }
 })
 
-test('宽屏应用区排列紧凑，标签类图标支持编辑', async ({ page }) => {
+test('宽屏应用区排列精致，标签类图标支持编辑', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
   const grid = page.locator('#desktopGrid')
   const tags = grid.locator('.tag-icon')
   await expect(grid).toBeVisible()
   await expect(grid).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
-  expect((await grid.boundingBox())?.width).toBe(1152)
-  expect((await grid.locator('.desk-icon').first().boundingBox())?.width).toBeLessThan(90)
+  const gridBox = (await grid.boundingBox())!
+  expect(gridBox.width).toBeCloseTo(1440 * 0.8, 0)
+  await expect(grid.locator('.desktop-folder')).toHaveCount(4)
+  await expect(grid.getByRole('region', { name: '开发工具' }).getByRole('button', { name: 'GitHub' })).toBeVisible()
   await expect(tags).toHaveCount(12)
   await expect(grid.locator('.desk-icon')).toHaveCount(20)
   await expect.poll(() => tags.locator('img').evaluateAll(
@@ -74,7 +76,7 @@ test('宽屏应用区排列紧凑，标签类图标支持编辑', async ({ page 
 
   await page.setViewportSize({ width: 360, height: 640 })
   await checkViewport(page)
-  await expect(grid).toHaveCSS('width', '328px')
+  expect((await grid.boundingBox())!.width).toBeCloseTo(360 * 0.9, 0)
   await page.getByRole('searchbox', { name: '搜索应用' }).fill('JSON')
   await expect(tags.filter({ hasText: 'GitHub' })).toHaveCSS('opacity', '0.22')
 })
@@ -126,19 +128,25 @@ test('搜索淡化不匹配图标，Ctrl K 聚焦并回车启动首个匹配', a
   await expect(page.getByRole('button', { name: '灵感便签', exact: true })).toHaveCSS('opacity', '1')
 })
 
-test('拖动图标重排顺序并在刷新后保持', async ({ page }) => {
+test('可创建和重命名文件夹，拖动应用归组后刷新仍保留', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 })
   await page.goto('/')
+  await page.getByRole('button', { name: '新建文件夹' }).click()
+  let dialog = page.getByRole('dialog', { name: '新建桌面文件夹' })
+  await dialog.getByLabel('文件夹名称').fill('日常常用')
+  await dialog.getByRole('button', { name: '保存' }).click()
   await page.locator('#organizeBtn').click()
-  const first = page.getByRole('button', { name: 'JSON 格式化', exact: true })
-  const target = page.getByRole('button', { name: '时间戳转换', exact: true })
-  await first.dragTo(target)
-  await expect(page.getByRole('status')).toContainText('桌面布局已调整')
-  const reordered = await page.locator('#desktopGrid .desk-icon').evaluateAll((els) =>
-    els.map((el) => el.getAttribute('data-name') ?? ''),
-  )
-  expect(reordered.indexOf('JSON 格式化')).toBeGreaterThan(reordered.indexOf('Base64 转图片'))
+
+  const source = page.getByRole('button', { name: 'JSON 格式化', exact: true })
+  const folder = page.getByRole('region', { name: '日常常用' })
+  await source.dragTo(folder.getByRole('button', { name: '展开文件夹 日常常用' }))
+  await expect(folder.getByRole('button', { name: 'JSON 格式化', exact: true })).toBeVisible()
+  await folder.getByRole('button', { name: '编辑文件夹 日常常用' }).click()
+  dialog = page.getByRole('dialog', { name: '编辑桌面文件夹' })
+  await dialog.getByLabel('文件夹名称').fill('精选应用')
+  await dialog.getByRole('button', { name: '保存' }).click()
   await page.reload()
-  await expect(page.locator('#desktopGrid .desk-icon .icon-label')).toHaveText(reordered)
+  await expect(page.getByRole('region', { name: '精选应用' }).getByRole('button', { name: 'JSON 格式化', exact: true })).toBeVisible()
 })
 
 test('右键菜单与整理桌面按原型工作', async ({ page }) => {
@@ -360,7 +368,7 @@ test('应用中心登录后创建应用并更新统计', async ({ page }) => {
 
 test('我的空间：Dock 新增应用、搜索清除与无结果空状态', async ({ page }) => {
   await page.goto('/')
-  await expect(page.locator('.dock-btn')).toHaveCount(4)
+  await expect(page.locator('.dock-btn')).toHaveCount(5)
   await page.locator('.dock-btn[aria-label="新增应用"]').click()
   await expect(page.getByRole('dialog', { name: '自定义图标' })).toBeVisible()
   await page.getByRole('button', { name: '关闭' }).click()

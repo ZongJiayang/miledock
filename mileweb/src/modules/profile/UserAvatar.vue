@@ -4,7 +4,7 @@ import type { Profile } from '@/api/types'
 
 // 首字头像的底色与原型一致；上传的图片只接受平台自己生成的 JPEG 数据。
 const props = defineProps<{ user: Profile; size?: number }>()
-const paints = ['#dfd6ff', '#ffd6b0', '#bcecd5', '#c5e2ff', '#ffd0de']
+const paints = ['#bcecd5', '#ffd6b0', '#c5e2ff', '#ffd0de', '#e1f1ea']
 const size = computed(() => props.size ?? 40)
 const initial = computed(() => Array.from(props.user.name || '米')[0])
 </script>

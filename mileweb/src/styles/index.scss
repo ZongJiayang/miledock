@@ -1,4 +1,6 @@
+@use 'theme';
 @use 'base';
+@use 'controls';
 @use 'navigation';
 @use 'cards';
 @use 'overlays';
@@ -7,6 +9,7 @@
 @use 'profile';
 @use 'desktop';
 @use 'desktop-v3';
+@use 'desktop-board';
 @use 'desktop-app-dialog';
 @use 'appcenter';
 @use 'workspace';

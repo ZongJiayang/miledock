@@ -28,7 +28,7 @@
 .card:hover {
   transform: translateY(-4px);
   box-shadow: var(--card-shadow);
-  border-color: #cfc7f6;
+  border-color: var(--ui-focus);
 }
 .thumb {
   position: relative;

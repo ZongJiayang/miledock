@@ -176,7 +176,7 @@
 
 .app-center-page[data-glass='dark'] .access-dialog {
   color-scheme: dark;
-  --danger: #ff9aa7;
+  --danger: var(--ui-danger);
 }
 
 @media (max-width: 520px) {

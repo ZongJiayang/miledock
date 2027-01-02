@@ -257,8 +257,8 @@
     }
 
     &.warn {
-      background: rgba(217, 119, 6, 0.16);
-      color: #f59e0b;
+      background: var(--ui-selection);
+      color: var(--ui-accent);
     }
   }
 
@@ -283,12 +283,14 @@
   }
 
   .btn-danger {
-    color: #ef4444;
-    border-color: rgba(239, 68, 68, 0.3);
+    color: var(--ui-danger);
+    border-color: color-mix(in srgb, var(--ui-danger) 35%, var(--center-line));
+    background: var(--ui-danger-tint);
 
     &:hover:not(:disabled) {
-      background: rgba(239, 68, 68, 0.12);
-      color: #f87171;
+      border-color: var(--ui-danger);
+      background: color-mix(in srgb, var(--ui-danger) 18%, transparent);
+      color: var(--ui-danger);
     }
   }
 
@@ -570,23 +572,6 @@
 
   .sys-page .app-footer {
     margin-top: 12px;
-  }
-}
-
-.app-center-page[data-glass='light'] {
-  .sys-badge.warn {
-    background: #fef3c7;
-    color: #b45309;
-  }
-
-  .btn-danger {
-    color: #dc2626;
-    border-color: rgba(220, 38, 38, 0.25);
-
-    &:hover:not(:disabled) {
-      background: rgba(220, 38, 38, 0.08);
-      color: #b91c1c;
-    }
   }
 }
 

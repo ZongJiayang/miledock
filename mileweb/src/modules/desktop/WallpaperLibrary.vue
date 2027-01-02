@@ -214,8 +214,8 @@ async function apply() {
       </div>
     </div>
     <footer class="library-footer">
-      <button type="button" class="reset-button" :disabled="applying" @click="previewDefault">恢复默认</button>
-      <button type="button" class="apply-button" :disabled="!canApply" @click="apply">
+      <button type="button" class="btn" :disabled="applying" @click="previewDefault">恢复默认</button>
+      <button type="button" class="btn btn-primary" :disabled="!canApply" @click="apply">
         {{ applying ? '正在应用…' : '应用壁纸' }}
       </button>
     </footer>
@@ -225,14 +225,20 @@ async function apply() {
 <style scoped lang="scss">
 .wallpaper-library {
   width: min(820px, calc(100% - 24px));
-  --wall-accent: var(--accent);
+  --wall-accent: var(--ui-accent);
+  --wall-control: var(--ui-control);
+  --wall-control-hover: var(--ui-control-hover);
+  --wall-border: var(--ui-border);
+  --wall-ink: var(--ui-ink);
+  --wall-muted: var(--ui-muted);
+  --wall-focus: var(--ui-focus);
 }
 
 .library-layout {
   display: grid;
   grid-template-columns: 142px minmax(0, 1fr);
-  border: 1px solid var(--line);
-  border-radius: 14px;
+  border: 1px solid var(--wall-border);
+  border-radius: var(--ui-control-radius);
 }
 
 .library-categories {
@@ -240,28 +246,30 @@ async function apply() {
   align-content: start;
   gap: 5px;
   padding: 12px;
-  border-inline-end: 1px solid var(--line);
+  border-inline-end: 1px solid var(--wall-border);
 
   button {
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 9px 10px;
+    padding: 8px 10px;
     border: 1px solid transparent;
-    border-radius: 8px;
-    color: var(--ink2);
+    border-radius: var(--ui-control-radius);
+    color: var(--wall-muted);
     text-align: start;
     white-space: nowrap;
   }
 
   button:hover,
   button[aria-pressed='true'] {
-    background: var(--surface2);
-    color: var(--ink);
+    background: var(--wall-control-hover);
+    color: var(--wall-ink);
   }
 
   button[aria-pressed='true'] {
-    border-color: var(--line);
+    border-color: var(--wall-border);
+    color: var(--ui-accent);
+    font-weight: 600;
   }
 }
 
@@ -326,19 +334,20 @@ async function apply() {
   gap: 5px;
   min-width: 0;
   padding: 4px 4px 6px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  color: var(--ink);
+  border: 1px solid var(--wall-border);
+  border-radius: var(--ui-control-radius);
+  color: var(--wall-ink);
   font-size: 12px;
 
   &:hover,
   &[aria-pressed='true'] {
-    background: var(--surface2);
+    background: var(--wall-control-hover);
   }
 
   &[aria-pressed='true'] {
-    border-color: var(--wall-accent);
-    box-shadow: inset 0 0 0 1px var(--wall-accent);
+    border-color: var(--wall-focus);
+    box-shadow: inset 0 0 0 1px var(--wall-focus);
+    color: var(--ui-accent);
     font-weight: 700;
   }
 
@@ -376,18 +385,17 @@ async function apply() {
   }
 }
 
-.upload-button,
-.reset-button,
-.apply-button {
+.upload-button {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 7px;
-  min-height: 36px;
+  min-height: var(--ui-control-height);
   padding: 6px 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface2);
-  color: var(--ink);
+  border: 1px solid var(--wall-border);
+  border-radius: var(--ui-control-radius);
+  background: var(--wall-control);
+  color: var(--wall-ink);
   font-size: 13px;
   font-weight: 600;
 }
@@ -396,9 +404,11 @@ async function apply() {
   position: relative;
   cursor: pointer;
 
+  &:hover,
   &:focus-within {
-    outline: 2px solid var(--wall-accent);
-    outline-offset: 2px;
+    border-color: var(--wall-focus);
+    background: var(--wall-control-hover);
+    color: var(--ui-accent);
   }
 
   input {
@@ -412,7 +422,7 @@ async function apply() {
 
 .library-error {
   margin: 0 0 10px;
-  color: var(--danger);
+  color: var(--ui-danger);
   font-size: 13px;
 }
 
@@ -423,10 +433,16 @@ async function apply() {
   margin-top: 12px;
 }
 
-.apply-button:not(:disabled) {
-  border-color: transparent;
-  background: var(--wall-accent);
-  color: #fff;
+.reset-button:hover:not(:disabled) {
+  border-color: var(--wall-focus);
+  background: var(--wall-control-hover);
+  color: var(--ui-accent);
+}
+
+
+.apply-button:not(:disabled):hover {
+  background: var(--ui-action-hover);
+  color: var(--ui-on-action);
 }
 
 @media (max-width: 620px) {

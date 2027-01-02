@@ -17,7 +17,7 @@ const createdAt = computed(() => {
   return Number.isNaN(value.getTime()) ? '—' : appDate.format(value)
 })
 const appIcon = computed(() => readAppAppearance(props.app.appearanceJson))
-const defaultIcon: AppAppearance = { type: 'symbol', icon: 'box', background: '#d8ccff' }
+const defaultIcon: AppAppearance = { type: 'symbol', icon: 'box', background: '#bcecd5' }
 const editing = ref(props.startEditing ?? false)
 const saving = ref(false)
 const formError = ref('')

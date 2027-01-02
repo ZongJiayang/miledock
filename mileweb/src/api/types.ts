@@ -92,6 +92,12 @@ export interface Desktop {
   size: 'compact' | 'normal'
   page: number
   positions: Record<number, { x: number; y: number; page: number }>
+  /** 文件夹和自由摆放坐标独立保存，旧备份首次打开时生成初始分组。 */
+  board?: {
+    folders: { id: string; name: string }[]
+    membership: Record<string, string>
+    anchors: Record<string, { column: number; row: number }>
+  }
 }
 
 /** 本地体验数据。工具 ID 对应数组下标，删除时保留空位以免历史记录串号。 */

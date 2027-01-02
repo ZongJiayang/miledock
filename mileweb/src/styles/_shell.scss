@@ -66,7 +66,7 @@ body:not(.desk) #pageScroll9 main {
   gap: 7px;
   padding: 8px 13px;
   border: 1px solid #ffffff42;
-  border-radius: 12px;
+  border-radius: var(--ui-control-radius);
   color: #fff;
   background: #ffffff14;
 }
@@ -416,12 +416,12 @@ body.desk .toast {
   max-width: none;
   max-height: none;
   padding: 0;
-  border: 0;
-  border-left: 1px solid var(--line);
-  border-radius: 22px 0 0 22px;
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: -16px 0 60px #17142c35;
+  border: 1px solid var(--ui-border);
+  border-left: 0;
+  border-radius: var(--ui-dialog-radius) 0 0 var(--ui-dialog-radius);
+  background: var(--ui-dialog);
+  color: var(--ui-ink);
+  box-shadow: var(--ui-dialog-shadow);
   overflow: hidden;
   transform: translateX(0);
 }
@@ -429,8 +429,8 @@ body.desk .toast {
   animation: drawer9 0.2s ease-out;
 }
 #deskSettingsDrawer9::backdrop {
-  background: #11152c55;
-  backdrop-filter: blur(3px);
+  background: var(--ui-backdrop);
+  backdrop-filter: blur(4px);
 }
 @keyframes drawer9 {
   from {
@@ -445,7 +445,7 @@ body.desk .toast {
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--ui-border);
   padding: 22px 22px 17px;
 }
 .drawer9head h2 {
@@ -454,15 +454,22 @@ body.desk .toast {
 }
 .drawer9head p {
   font-size: 12px;
-  color: var(--muted);
+  color: var(--ui-muted);
   margin-top: 4px;
 }
 .drawer9head button {
   width: 34px;
   height: 34px;
-  border-radius: 10px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-control-radius);
   padding: 0;
-  background: var(--surface2);
+  background: var(--ui-control);
+  color: var(--ui-muted);
+}
+.drawer9head button:hover {
+  border-color: var(--ui-focus);
+  background: var(--ui-control-hover);
+  color: var(--ui-accent);
 }
 .drawer9content {
   height: calc(100% - 91px);
@@ -478,7 +485,7 @@ body.desk .toast {
   margin: 16px 0 10px;
   font-size: 12px;
   font-weight: 650;
-  color: var(--muted);
+  color: var(--ui-muted);
   padding-left: 3px;
 }
 .setting9row {
@@ -490,11 +497,11 @@ body.desk .toast {
   text-align: left;
   white-space: normal;
   padding: 10px 11px;
-  border-radius: 9px;
-  background: var(--surface);
+  border-radius: var(--ui-control-radius);
+  background: var(--ui-control);
 }
 button.setting9row:hover {
-  background: var(--surface2);
+  background: var(--ui-control-hover);
 }
 .setting9row .setting9left {
   display: flex;
@@ -510,48 +517,50 @@ button.setting9row:hover {
   height: 34px;
   flex: none;
   border-radius: 10px;
-  color: var(--accent);
-  background: var(--accent-soft);
+  color: var(--ui-accent);
+  background: var(--ui-selection);
 }
 .setting9row b {
   font-size: 13px;
   white-space: normal;
+  color: var(--ui-ink);
 }
 .setting9row small {
   display: block;
   font-size: 11px;
   margin-top: 2px;
-  color: var(--muted);
+  color: var(--ui-muted);
   white-space: normal;
 }
 .setting9row .chev9 {
-  color: var(--muted);
+  color: var(--ui-muted);
 }
 .setting9row select {
   font-size: 12px;
   width: 96px;
   margin: 0;
   padding: 6px 8px;
-  background: var(--surface2);
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  background: var(--ui-field);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-control-radius);
 }
 .setting9row .seg9 {
   display: flex;
   gap: 3px;
-  background: var(--surface2);
-  border-radius: 9px;
+  background: var(--ui-field);
+  border-radius: var(--ui-control-radius);
   padding: 3px;
   flex: none;
 }
 .seg9 button {
   padding: 5px 9px;
   font-size: 12px;
-  border-radius: 7px;
+  border-radius: 6px;
+  color: var(--ui-muted);
 }
 .seg9 button.on {
-  background: var(--surface);
-  color: var(--accent);
+  background: var(--ui-selection);
+  color: var(--ui-accent);
   box-shadow: 0 1px 4px #17142c0d;
 }
 .workReveal9 {

@@ -26,7 +26,7 @@ type WidgetScope = 'all' | 'added' | 'todo'
 const catalogQuery = ref('')
 const catalogCat = ref(-1)
 const widgetScope = ref<WidgetScope>('all')
-const tileColors = ['#3b82c4', '#e0664f', '#7a6fd0', '#3d9b78', '#d9943a', '#c2517d']
+const tileColors = ['#3b82c4', '#e0664f', '#3d9b78', '#d9943a', '#c2517d', '#2d6b55']
 const editingToolId = ref(-1)
 
 // 组件库收录内置工具组件；应用库在「我的应用 / 全部应用」之间切换查看范围。
@@ -253,26 +253,36 @@ onBeforeUnmount(() => dialog.value?.close())
 
 <style scoped lang="scss">
 .custom-icon-dialog {
-  width: min(880px, 96vw);
-  max-width: 96vw;
-  height: min(600px, 92dvh);
-  max-height: min(600px, 92dvh);
+  width: min(880px, calc(100% - 32px));
+  max-width: none;
+  height: min(600px, calc(100dvh - 32px));
+  max-height: calc(100dvh - 32px);
   padding: 0;
   overflow: hidden;
-  border: 1px solid rgb(255 255 255 / 19%);
-  border-radius: 16px;
-  background: rgb(16 26 28 / 88%);
-  color: #fafcfb;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-dialog-radius);
+  background: var(--ui-dialog);
+  color: var(--ui-ink);
   font-size: 13px;
-  box-shadow: 0 16px 44px rgb(0 0 0 / 30%);
+  box-shadow: var(--ui-dialog-shadow);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
+
+  --icon-dialog-surface: var(--ui-dialog);
+  --icon-dialog-panel: var(--ui-field);
+  --icon-dialog-strong: var(--ui-control);
+  --icon-dialog-ink: var(--ui-ink);
+  --icon-dialog-muted: var(--ui-muted);
+  --icon-dialog-border: var(--ui-border);
+  --icon-dialog-accent: var(--ui-accent);
+  --icon-dialog-accent-ink: var(--ui-on-action);
+  --icon-dialog-tint: var(--ui-selection);
 }
 .custom-icon-dialog.add-icon-single-body[open] {
   grid-template-rows: minmax(0, 1fr);
 }
 .custom-icon-dialog::backdrop {
-  background: rgb(8 12 14 / 36%);
+  background: var(--ui-backdrop);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(8px);
 }
@@ -287,12 +297,15 @@ onBeforeUnmount(() => dialog.value?.close())
   width: 30px;
   height: 30px;
   padding: 0;
-  border-radius: 8px;
-  color: rgb(241 245 249 / 70%);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-control-radius);
+  background: var(--ui-control);
+  color: var(--ui-muted);
 }
 .icon-close:hover {
-  background: rgb(255 255 255 / 12%);
-  color: #fff;
+  border-color: var(--ui-focus);
+  background: var(--ui-control-hover);
+  color: var(--ui-accent);
 }
 .icon-dialog-body {
   display: grid;
@@ -361,7 +374,7 @@ onBeforeUnmount(() => dialog.value?.close())
   background: rgb(255 255 255 / 7%);
 }
 .custom-icon-dialog :focus-visible {
-  outline: 2px solid #38bdf8;
+  outline: 2px solid var(--ui-focus);
   outline-offset: 1px;
 }
 .app-empty {
@@ -387,8 +400,8 @@ onBeforeUnmount(() => dialog.value?.close())
   background: rgb(12 18 20 / 30%);
 }
 .app-row.current {
-  border-color: rgb(56 189 248 / 70%);
-  background: rgb(56 189 248 / 12%);
+  border-color: var(--icon-dialog-accent);
+  background: var(--icon-dialog-tint);
 }
 .app-badge {
   display: grid;
@@ -397,8 +410,8 @@ onBeforeUnmount(() => dialog.value?.close())
   height: 36px;
   flex: none;
   border-radius: 9px;
-  background: rgb(255 255 255 / 12%);
-  color: #9dd4ff;
+  background: var(--icon-dialog-tint);
+  color: var(--icon-dialog-accent);
 }
 .app-info {
   display: grid;
@@ -411,7 +424,7 @@ onBeforeUnmount(() => dialog.value?.close())
   }
   small {
     overflow: hidden;
-    color: rgb(241 245 249 / 55%);
+    color: var(--icon-dialog-muted);
     font-size: 11px;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -421,14 +434,23 @@ onBeforeUnmount(() => dialog.value?.close())
   flex: none;
   min-height: 30px;
   padding: 5px 12px;
-  border-radius: 8px;
-  background: #0a84ff;
-  color: #fff;
+  border: 1px solid transparent;
+  border-radius: var(--ui-control-radius);
+  background: var(--icon-dialog-accent);
+  color: var(--icon-dialog-accent-ink);
   font-size: 12px;
 }
+.row-btn:hover:not(.added) {
+  background: var(--ui-action-hover);
+}
 .row-btn.added {
-  background: rgb(255 255 255 / 12%);
-  color: rgb(241 245 249 / 72%);
+  border-color: var(--icon-dialog-border);
+  background: var(--icon-dialog-strong);
+  color: var(--icon-dialog-muted);
+}
+.row-btn.added:hover {
+  border-color: var(--icon-dialog-accent);
+  color: var(--icon-dialog-accent);
 }
 
 .catalog-layout {
@@ -459,9 +481,9 @@ onBeforeUnmount(() => dialog.value?.close())
   }
   button:hover { background: rgb(255 255 255 / 8%); color: #fff; }
   button[aria-pressed='true'] {
-    background: rgb(56 189 248 / 18%);
-    color: #fff;
-    box-shadow: inset 2px 0 0 #38bdf8;
+    background: var(--icon-dialog-tint);
+    color: var(--icon-dialog-accent);
+    box-shadow: inset 2px 0 0 var(--icon-dialog-accent);
     font-weight: 600;
   }
   b { margin-inline-start: auto; opacity: .65; font-size: 11px; font-weight: 500; }
@@ -493,7 +515,9 @@ onBeforeUnmount(() => dialog.value?.close())
     font-size: 12px;
   }
   input::placeholder { color: rgb(219 227 223 / 45%); }
-  &:focus-within { border-color: rgb(56 189 248 / 65%); }
+  &:focus-within {
+    border-color: var(--icon-dialog-accent);
+  }
 }
 .catalog-count { flex: none; color: rgb(219 227 223 / 55%); font-size: 11px; white-space: nowrap; }
 .catalog-chips {
@@ -510,7 +534,12 @@ onBeforeUnmount(() => dialog.value?.close())
     font-size: 11px;
   }
   button:hover { background: rgb(255 255 255 / 13%); color: #fff; }
-  button[aria-pressed='true'] { border-color: rgb(56 189 248 / 55%); background: rgb(56 189 248 / 20%); color: #fff; font-weight: 600; }
+  button[aria-pressed='true'] {
+    border-color: var(--icon-dialog-accent);
+    background: var(--icon-dialog-tint);
+    color: var(--icon-dialog-accent);
+    font-weight: 600;
+  }
 }
 .catalog-grid {
   display: grid;
@@ -530,8 +559,11 @@ onBeforeUnmount(() => dialog.value?.close())
   border-radius: 12px;
   background: rgb(255 255 255 / 7%);
 }
-.app-card:hover { background: rgb(255 255 255 / 11%); }
-.app-card.current { border-color: rgb(56 189 248 / 65%); background: rgb(56 189 248 / 13%); }
+.app-card:hover { background: var(--icon-dialog-strong); }
+.app-card.current {
+  border-color: var(--icon-dialog-accent);
+  background: var(--icon-dialog-tint);
+}
 .app-card-icon {
   width: 44px;
   height: 44px;

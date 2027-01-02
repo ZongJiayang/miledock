@@ -371,40 +371,44 @@ onBeforeUnmount(() => {
 }
 .bookmark-header {
   justify-content: space-between;
-  border-bottom: 1px solid rgb(255 255 255 / 12%);
+  border-bottom: 1px solid var(--ui-border);
 }
 .bookmark-header h2 {
   margin: 0;
   font-size: 17px;
+  color: var(--ui-ink);
 }
 .bookmark-footer {
   justify-content: flex-end;
-  border-top: 1px solid rgb(255 255 255 / 12%);
+  border-top: 1px solid var(--ui-border);
 }
 .bookmark-btn {
   min-height: 34px;
   padding: 5px 10px;
-  border: 1px solid rgb(255 255 255 / 16%);
-  border-radius: 7px;
-  background: rgb(255 255 255 / 6%);
-  color: #edf5f4;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-control-radius);
+  background: var(--ui-control);
+  color: var(--ui-ink);
   font-size: 12px;
 }
 .bookmark-btn:hover {
-  background: rgb(255 255 255 / 13%);
+  border-color: var(--ui-focus);
+  background: var(--ui-control-hover);
+  color: var(--ui-accent);
 }
 .bookmark-btn.primary {
-  background: #7dd3fc;
-  color: #102a39;
+  background: var(--ui-action);
+  color: var(--ui-on-action);
   border-color: transparent;
 }
 .bookmark-btn.primary:hover {
-  background: #a4e2ff;
+  background: var(--ui-action-hover);
+  color: var(--ui-on-action);
 }
 .bookmark-btn span,
 .bookmark-help,
 label small {
-  color: #bbc9cc;
+  color: var(--ui-muted);
 }
 .bookmark-body,
 .bookmark-list {
@@ -425,7 +429,7 @@ label small {
 }
 .bookmark-fields label {
   margin: 0;
-  color: #edf5f4;
+  color: var(--ui-ink);
   overflow-wrap: anywhere;
 }
 .bookmark-fields label small {
@@ -440,10 +444,10 @@ label small {
   min-height: 36px;
   margin: 0;
   padding: 6px 10px;
-  border: 1px solid rgb(255 255 255 / 16%);
-  border-radius: 8px;
-  background: rgb(9 16 18 / 38%);
-  color: #edf5f4;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-control-radius);
+  background: var(--ui-field);
+  color: var(--ui-ink);
 }
 .bookmark-appearance {
   display: grid;
@@ -451,8 +455,8 @@ label small {
   gap: 8px;
   margin: 10px 0 0;
   padding: 10px;
-  border: 1px solid rgb(255 255 255 / 14%);
-  border-radius: 9px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-control-radius);
 }
 .bookmark-icon-actions,
 .bookmark-swatches {
@@ -464,11 +468,11 @@ label small {
   width: 21px;
   height: 21px;
   padding: 0;
-  border: 1px solid rgb(255 255 255 / 45%);
+  border: 1px solid var(--ui-border);
   border-radius: 50%;
 }
 .bookmark-swatches button[aria-pressed='true'] {
-  outline: 2px solid #7dd3fc;
+  outline: 2px solid var(--ui-focus);
   outline-offset: 1px;
 }
 .bookmark-preview {
@@ -477,14 +481,15 @@ label small {
   gap: 12px;
   min-width: 0;
   padding: 16px 10px;
-  border: 1px solid rgb(255 255 255 / 14%);
-  border-radius: 10px;
-  background: rgb(255 255 255 / 5%);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-control-radius);
+  background: var(--ui-field);
+  color: var(--ui-ink);
   text-align: center;
   overflow-wrap: anywhere;
 }
 .bookmark-preview > span {
-  color: #c7d4d6;
+  color: var(--ui-muted);
   font-size: 12px;
 }
 .bookmark-tile,
@@ -508,7 +513,7 @@ label small {
 }
 .bookmark-error {
   margin: 4px 0;
-  color: #ffacb8;
+  color: var(--ui-danger);
 }
 .bookmark-help {
   margin: 0;
@@ -528,11 +533,11 @@ label small {
   padding: 0;
   border: 0;
   background: transparent;
-  color: #edf5f4;
+  color: var(--ui-ink);
 }
 .bookmark-search:focus-within,
 .bookmark-fields input:not([type='file']):focus {
-  border-color: #7dd3fc;
+  border-color: var(--ui-focus);
 }
 .bookmark-workspace .bookmark-search input:focus-visible,
 .bookmark-workspace .bookmark-fields input:focus-visible {
@@ -550,15 +555,15 @@ label small {
   align-items: center;
   gap: 8px;
   padding: 8px;
-  border: 1px solid rgb(255 255 255 / 13%);
-  border-radius: 9px;
-  background: rgb(255 255 255 / 4%);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-control-radius);
+  background: var(--ui-field);
 }
 .bookmark-row-icon {
   width: 34px;
   height: 34px;
-  background: rgb(125 211 252 / 14%);
-  color: #b8e2fa;
+  background: var(--ui-selection);
+  color: var(--ui-accent);
   font-size: 13px;
 }
 .bookmark-row-label {
@@ -571,7 +576,7 @@ label small {
   text-overflow: ellipsis;
 }
 .bookmark-row-label small {
-  color: #bbc9cc;
+  color: var(--ui-muted);
 }
 @media (max-width: 560px) {
   .bookmark-body {

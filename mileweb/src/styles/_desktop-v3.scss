@@ -39,14 +39,18 @@
   pointer-events: none;
 }
 
+// 顶部状态与导航区：NaV 4% H，H: 42px (±4px)。
 .desktop .desktop-top {
   position: absolute;
-  inset: 18px clamp(14px, 2.6vw, 42px) auto;
+  inset: 0 clamp(14px, 2.6vw, 42px) auto;
   z-index: 5;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  height: 4vh;
+  min-height: 38px;
+  max-height: 46px;
   font-size: 12px;
 }
 
@@ -77,6 +81,10 @@
   letter-spacing: 0.06em;
 }
 
+.desktop .top-brand svg {
+  fill: var(--ui-accent);
+}
+
 .desktop #greeting {
   color: var(--desk-text-soft);
   text-shadow: 0 1px 5px rgb(0 0 0 / 65%);
@@ -95,17 +103,22 @@
   white-space: nowrap;
 }
 
+// 紧凑时钟与环境信息区：9% H（压低顶部、释放应用区空间）。
 .desktop .center-stage {
   position: absolute;
-  inset: clamp(73px, 13vh, 136px) 16px 90px;
+  top: 4vh;
+  right: 16px;
+  bottom: 7vh;
+  left: 16px;
   z-index: 3;
   display: flex;
   flex-direction: column;
   align-items: center;
+  gap: 1vh;
 }
 
 .desktop .clock {
-  font-size: clamp(58px, 8.6vh, 96px);
+  font-size: clamp(54px, 9vh, 96px);
   font-weight: 320;
   letter-spacing: -0.06em;
   line-height: 1;
@@ -114,22 +127,26 @@
 }
 
 .desktop .date {
-  margin-top: 9px;
+  margin-top: 0;
   color: #f1f5f2;
   font-size: 13px;
   letter-spacing: 0.09em;
   text-shadow: 0 1px 8px rgb(0 0 0 / 70%);
 }
 
+// 智能全局搜索案：Search Bar 4.5% H，35% W，悬浮胶囊搜索条，支持 Ctrl K。
 .desktop .search-wrap {
   position: relative;
   display: flex;
   flex: none;
   align-items: center;
   gap: 11px;
-  width: min(520px, 100%);
-  height: 48px;
-  margin-top: clamp(16px, 3vh, 30px);
+  width: 35vw;
+  max-width: 100%;
+  height: 4.5vh;
+  min-height: 38px;
+  max-height: 48px;
+  margin-top: 0;
   padding: 0 13px 0 16px;
   border: 1px solid var(--desk-border);
   border-radius: 14px;
@@ -173,18 +190,19 @@
   white-space: nowrap;
 }
 
-// 保留八成宽的网格容器，限制列宽让图标在宽屏上也能保持紧凑。
+// 图标与标签的共同样式，画布布局由桌面原型样式负责。
 .desktop .desktop-grid {
   display: grid;
-  grid-template-columns: repeat(10, minmax(0, 87px));
-  align-content: start;
+  grid-template-columns: repeat(15, minmax(0, 1fr));
+  align-content: center;
   justify-content: center;
   justify-items: center;
-  gap: 7px 8px;
-  width: 80vw;
+  gap: 8px 10px;
+  width: 68vw;
+  height: 50vh;
   min-height: 0;
-  margin-top: 18px;
-  padding: 6px;
+  margin-top: 1vh;
+  padding: 10px;
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -197,12 +215,13 @@
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
-  gap: 6px;
+  gap: 5px;
   width: 100%;
+  max-width: 68px;
   min-width: 0;
-  min-height: 76px;
-  padding: 5px 2px;
-  border-radius: 12px;
+  min-height: 80px;
+  padding: 4px 2px;
+  border-radius: 10px;
   color: #fff;
   user-select: none;
 }
@@ -282,10 +301,10 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: 48px;
-  height: 48px;
+  width: 44px;
+  height: 44px;
   border: 1px solid rgb(255 255 255 / 52%);
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--tile-surface);
   color: var(--tile-ink);
   box-shadow:
@@ -295,8 +314,8 @@
 }
 
 .desktop .icon-tile :is(svg, img) {
-  width: 23px;
-  height: 23px;
+  width: 22px;
+  height: 22px;
 }
 .desktop .tag-icon .icon-tile :is(img, b) {
   width: 100%;
@@ -305,13 +324,13 @@
   object-fit: cover;
 }
 .desktop .tag-icon .icon-tile img.brand-icon {
-  width: 23px;
-  height: 23px;
+  width: 22px;
+  height: 22px;
 }
 .desktop .tag-icon .icon-tile b {
   display: grid;
   place-items: center;
-  font-size: 24px;
+  font-size: 22px;
   font-weight: 600;
   color: var(--tile-ink, #fff);
 }
@@ -357,7 +376,7 @@
   text-align: center;
   overflow: hidden;
   color: #f6faf8;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
   text-shadow:
     0 1px 3px #071111,
@@ -374,9 +393,10 @@
   outline-offset: -2px;
 }
 
+// 底栏多功能悬浮 Dock 栏：Bottom Bar 7% H，44% W，Height: 64px，bottom margin: 24px。
 .desktop .desk-bottom {
   position: absolute;
-  bottom: 20px;
+  bottom: 24px;
   left: 50%;
   z-index: 4;
   transform: translateX(-50%);
@@ -385,10 +405,14 @@
 .desktop .dock {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 4px;
+  width: 44vw;
+  max-width: 100%;
+  height: 64px;
   padding: 6px;
   border: 1px solid var(--desk-border);
-  border-radius: 16px;
+  border-radius: 20px;
   background: var(--desk-glass-strong);
   backdrop-filter: blur(20px);
   box-shadow: var(--desk-shadow);
@@ -407,7 +431,7 @@
 
 .desktop .dock-btn:hover {
   background: var(--desk-highlight);
-  color: #fff;
+  color: var(--ui-accent);
 }
 
 .desktop .dock-btn::after {
@@ -450,8 +474,10 @@
   font-size: 12px;
 }
 
-.desktop .organize:hover {
-  background: #374b48;
+.desktop .organize:hover,
+.desktop .dock-btn[aria-expanded='true'],
+.desktop .organize[aria-pressed='true'] {
+  background: var(--ui-action);
 }
 .window-mask {
   position: absolute;
@@ -674,9 +700,9 @@
   color: #fff;
 }
 .desktop .category-chips button[aria-pressed='true'] {
-  border-color: #9bd8ff;
-  background: rgb(56 189 248 / 22%);
-  color: #fff;
+  border-color: var(--center-accent);
+  background: var(--center-soft);
+  color: var(--center-accent);
 }
 .desktop .category-chips button b {
   font-size: 11px;
@@ -686,16 +712,16 @@
   justify-content: center;
   width: 100%;
   padding: 8px;
-  border: 1px solid rgb(125 211 252 / 45%);
-  border-radius: 9px;
-  background: rgb(10 132 255 / 28%);
-  color: #e7f6ff;
+  border: 1px solid transparent;
+  border-radius: var(--ui-control-radius);
+  background: var(--ui-action);
+  color: var(--ui-on-action);
   font-size: 12px;
   font-weight: 600;
 }
 .desktop .add-icon-btn:hover {
-  background: rgb(10 132 255 / 45%);
-  color: #fff;
+  background: var(--ui-action-hover);
+  color: var(--ui-on-action);
 }
 .toast {
   position: absolute;
@@ -730,25 +756,35 @@
 }
 @media (max-width: 1050px) {
   .desktop .desktop-grid {
-    grid-template-columns: repeat(8, minmax(0, 87px));
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+  }
+  .desktop .search-wrap {
+    width: 50vw;
   }
 }
 
 @media (max-width: 700px) {
   .desktop .desktop-top {
-    top: 12px;
+    height: 40px;
   }
   .desktop .top-right .top-pill,
   .desktop .organize {
     display: none;
   }
+  .desktop .search-wrap {
+    width: 80vw;
+    height: 42px;
+  }
   .desktop .desktop-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+    height: auto;
+    max-height: 50vh;
     width: 100%;
     gap: 6px;
     padding: 9px;
   }
   .desktop :is(.desk-icon, .site-placeholder) {
+    min-height: 72px;
     padding-inline: 2px;
     justify-content: flex-start;
   }
@@ -763,6 +799,10 @@
   }
   .desktop .desk-bottom {
     bottom: 12px;
+  }
+  .desktop .dock {
+    width: min(90vw, 44vw);
+    height: 60px;
   }
   .desktop .settings-panel {
     bottom: 75px;
@@ -799,39 +839,47 @@
 }
 
 @media (max-height: 620px) {
+  .desktop .desktop-top {
+    height: 38px;
+  }
   .desktop .center-stage {
-    top: 57px;
-    bottom: 72px;
+    top: 38px;
+    bottom: 64px;
   }
   .desktop .clock {
     font-size: clamp(38px, 9vh, 55px);
   }
   .desktop .date {
-    margin-top: 5px;
+    margin-top: 0;
   }
   .desktop .search-wrap {
-    height: 39px;
-    margin-top: 12px;
+    height: 36px;
+    min-height: 36px;
   }
   .desktop .desktop-grid {
-    margin-top: 10px;
+    height: auto;
+    max-height: 50vh;
+    margin-top: 6px;
     padding-block: 6px;
   }
   .desktop :is(.desk-icon, .site-placeholder) {
-    min-height: 64px;
+    min-height: 60px;
     padding-block: 4px;
   }
   .desktop .icon-tile {
     width: 38px;
     height: 38px;
-    border-radius: 11px;
+    border-radius: 10px;
   }
   .desktop .icon-tile :is(svg, img) {
-    width: 20px;
-    height: 20px;
+    width: 19px;
+    height: 19px;
   }
   .desktop .desk-bottom {
     bottom: 9px;
+  }
+  .desktop .dock {
+    height: 54px;
   }
   .desktop .settings-panel {
     bottom: 72px;
@@ -912,7 +960,7 @@ body.desk .workReveal9 {
 }
 .desktop .dock-btn[aria-expanded='true'],
 .desktop .organize[aria-pressed='true'] {
-  background: #374b48;
+  background: var(--ui-action);
 }
 
 .desktop :is(button, input):focus-visible {
@@ -1009,13 +1057,17 @@ body.desk .workReveal9 {
 }
 .desktop .desk-empty button {
   padding: 6px 14px;
-  border: 1px solid rgb(255 255 255 / 50%);
-  border-radius: 999px;
-  background: rgb(255 255 255 / 14%);
+  border: 1px solid var(--desk-border);
+  border-radius: var(--ui-control-radius);
+  background: var(--desk-glass-strong);
   color: #fff;
   font-size: 12px;
 }
-.desktop .dock-add { color: #a5e8c8; }
+.desktop .desk-empty button:hover {
+  border-color: var(--center-accent);
+  color: var(--center-accent);
+}
+.desktop .dock-add { color: var(--center-accent); }
 .desktop .organize { display: inline-flex; align-items: center; gap: 6px; }
 .desktop .context-menu button {
   display: flex;
@@ -1039,7 +1091,7 @@ body.desk .workReveal9 {
   color: var(--desk-text-soft);
   font-size: 12px;
 }
-.desktop .panel-secondary-btn:hover { background: var(--desk-highlight); color: #fff; }
+.desktop .panel-secondary-btn:hover { background: var(--ui-action); color: var(--ui-on-action); }
 .desktop .search-wrap .clear {
   display: grid;
   place-items: center;

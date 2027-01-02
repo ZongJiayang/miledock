@@ -54,7 +54,7 @@ function backdrop(event: MouseEvent) {
           <h2 class="cut">{{ title }}</h2>
         </slot>
         <div class="row">
-          <slot name="actions" /><button aria-label="关闭" :disabled="busy" @click="close">
+          <slot name="actions" /><button class="ui-icon-button" type="button" aria-label="关闭" :disabled="busy" @click="close">
             <Icon name="x" />
           </button>
         </div>

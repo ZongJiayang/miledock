@@ -100,7 +100,7 @@ test('桌面搜索建议位于图标上方，游客登录后继续前往发现�
   await page.keyboard.press('Escape')
   await expect(suggestion).toBeHidden()
 
-  await page.locator('.dock').getByRole('button', { name: '发现灵感' }).click()
+  await page.locator('.desktop-top').getByRole('button', { name: '发现灵感' }).click()
   const login = page.getByRole('dialog', { name: '登录 MileDock' })
   await expect(login).toBeVisible()
   await expect(page).toHaveURL(/#\/home$/)

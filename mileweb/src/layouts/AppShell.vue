@@ -97,7 +97,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', shortcut))
     <div class="wrap">
       <button class="brand" aria-label="MileDock 首页" @click="router.push('/home')">
         <svg viewBox="0 0 40 40" aria-hidden="true">
-          <rect width="40" height="40" rx="13" fill="#7453ed" />
+          <rect width="40" height="40" rx="13" fill="var(--ui-action)" />
           <path
             d="M8 28V13Q8 10 10 12L20 22 30 12Q32 10 32 13V28"
             stroke="white"

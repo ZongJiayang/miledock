@@ -72,7 +72,9 @@ function remove() {
           >
             <Icon name="heart" :size="17" />
           </button>
-          <button v-if="!tool.owned" class="run-act run-add" @click="install">＋ 加入空间</button>
+          <button v-if="!tool.owned" type="button" class="run-act run-add" @click="install">
+            ＋ 加入空间
+          </button>
           <button
             v-if="tool.owned"
             class="run-act run-del"
@@ -116,20 +118,20 @@ strong {
   padding: 0;
 }
 .run-act.run-add {
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--ui-action);
+  color: var(--ui-on-action);
   font-weight: 560;
   &:hover {
-    background: var(--accent);
-    color: #fff;
+    background: var(--ui-action-hover);
+    color: var(--ui-on-action);
   }
 }
 .run-act.run-del {
-  color: var(--danger);
-  background: color-mix(in srgb, var(--danger) 10%, transparent);
+  color: var(--ui-danger);
+  background: var(--ui-danger-tint);
   &:hover {
-    background: var(--danger);
-    color: #fff;
+    background: var(--ui-danger-action);
+    color: var(--ui-on-danger);
   }
 }
 .run-inner {

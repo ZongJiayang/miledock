@@ -10,27 +10,31 @@
   --glass-input: rgba(15, 21, 27, 0.48);
   --card-bg: rgba(28, 35, 43, 0.68);
   --card-bg-hover: rgba(38, 47, 57, 0.78);
-  --modal-bg: rgba(24, 31, 38, 0.86);
-  --modal-backdrop: rgba(12, 16, 20, 0.34);
+  --modal-bg: var(--ui-dialog);
   --glass-soft: rgba(255, 255, 255, 0.08);
   --glass-shadow: 0 18px 48px rgba(4, 9, 14, 0.28);
   --text-primary: #f1f5f9;
   --text-secondary: #94a3b8;
-  --center-accent: #6ee7b7;
+  --center-accent: var(--ui-accent);
   --center-accent-hover: #8cf0c8;
-  --center-accent-solid: #2d6b55;
-  --center-accent-solid-hover: #235542;
-  --center-accent-ink: #f1f5f9;
-  --center-ring: #6ee7b7;
+  --center-accent-solid: var(--ui-action);
+  --center-accent-solid-hover: var(--ui-action-hover);
+  --center-accent-ink: var(--ui-on-action);
+  --center-ring: var(--ui-focus);
   --center-background: transparent;
   --center-surface: var(--glass-bg);
   --center-text: var(--text-primary);
   --center-muted: var(--text-secondary);
   --center-line: var(--glass-border);
   --center-soft: var(--glass-soft);
-  --center-width: 1184px;
+  // 正文按整体视口 80% 居中，超宽屏保留上限，两页使用同一宽度基准。
+  --center-width: min(80vw, 1600px);
   --center-gutter: clamp(16px, 3vw, 36px);
   --center-radius: 12px;
+  --center-sidebar-width: 204px;
+  --center-gutter: clamp(16px, 3vw, 36px);
+  --center-radius: 12px;
+  --center-sidebar-width: 204px;
 
   position: fixed;
   inset: 0;
@@ -91,7 +95,7 @@
     position: relative;
     z-index: 1;
     display: grid;
-    grid-template-columns: 220px minmax(0, 1fr);
+    grid-template-columns: var(--center-sidebar-width) minmax(0, 1fr);
     height: 100%;
     min-height: 0;
   }
@@ -325,10 +329,9 @@
     height: 28px;
   }
   .center-content {
-    width: 100%;
-    max-width: calc(var(--center-width) + var(--center-gutter) * 2);
+    width: min(var(--center-width), 100%);
     margin-inline: auto;
-    padding: 14px var(--center-gutter) 24px;
+    padding: 14px calc(var(--center-gutter) / 2) 24px;
   }
 
   // 全局首行工具栏：左侧 2/3 放筛选条件，右侧 1/3 放功能按钮，正文不再堆叠页面标题。
@@ -414,7 +417,6 @@
     flex: none;
   }
 
-  .btn,
   .filter,
   .setting-input,
   .center-search,
@@ -431,25 +433,6 @@
   :is(input, textarea)::placeholder {
     color: var(--text-secondary);
     opacity: 0.92;
-  }
-
-  .btn:hover {
-    border-color: var(--center-ring);
-    color: var(--center-accent);
-    background: var(--glass-chip);
-  }
-  .btn-primary,
-  .top-login {
-    border-color: transparent;
-    background: var(--center-accent-solid);
-    color: var(--center-accent-ink);
-  }
-
-  .btn-primary:hover,
-  .top-login:hover {
-    border-color: transparent;
-    background: var(--center-accent-solid-hover);
-    color: var(--center-accent-ink);
   }
 
   .center-stats {
@@ -810,23 +793,9 @@
     margin-top: 14px;
   }
 
-  // 新建应用沿用原生 dialog 的焦点管理和遮罩。
+  // 创建应用保留独立宽度和表单布局，弹窗表面及遮罩使用公共样式。
   .center-modal {
     padding: 0;
-    border: 1px solid var(--glass-border);
-    background: var(--modal-bg);
-    color: var(--text-primary);
-    backdrop-filter: blur(var(--glass-blur));
-    -webkit-backdrop-filter: blur(var(--glass-blur));
-    box-shadow: var(--glass-shadow);
-  }
-
-  .center-modal::backdrop {
-    background: var(--modal-backdrop);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-  }
-  .center-modal {
     width: min(480px, calc(100% - 24px));
     max-height: calc(100% - 24px);
   }
@@ -834,7 +803,6 @@
   .center-modal#createModal {
     width: min(680px, calc(100% - 32px));
     max-height: calc(100% - 32px);
-    border-radius: var(--center-radius);
     overflow: hidden;
 
     form {
@@ -1018,18 +986,17 @@
   --glass-input: rgba(255, 255, 255, 0.72);
   --card-bg: rgba(255, 255, 255, 0.78);
   --card-bg-hover: rgba(255, 255, 255, 0.9);
-  --modal-bg: rgba(255, 255, 255, 0.88);
-  --modal-backdrop: rgba(241, 245, 249, 0.35);
+  --modal-bg: var(--ui-dialog);
   --glass-soft: rgba(45, 107, 85, 0.1);
   --glass-shadow: 0 14px 36px rgba(15, 23, 42, 0.08);
   --text-primary: #0f172a;
   --text-secondary: #475569;
-  --center-accent: #2d6b55;
+  --center-accent: var(--ui-accent);
   --center-accent-hover: #235542;
-  --center-accent-solid: #2d6b55;
-  --center-accent-solid-hover: #235542;
-  --center-accent-ink: #fff;
-  --center-ring: #47876f;
+  --center-accent-solid: var(--ui-action);
+  --center-accent-solid-hover: var(--ui-action-hover);
+  --center-accent-ink: var(--ui-on-action);
+  --center-ring: var(--ui-focus);
 
   .stat:nth-child(3) .stat-icon {
     background: #fbf1e4;
@@ -1120,7 +1087,8 @@
 
 @media (max-width: 1050px) {
   .app-center-page {
-    .center-shell {
+    .center-shell,
+    .workspace-body {
       grid-template-columns: 185px minmax(0, 1fr);
     }
     .bar-row {
@@ -1144,10 +1112,12 @@
 
 @media (max-width: 760px) {
   .app-center-page {
-    .center-shell {
+    .center-shell,
+    .workspace-body {
       grid-template-columns: 58px minmax(0, 1fr);
     }
-    .sidebar {
+    .sidebar,
+    .workspace-nav {
       padding: 10px 6px;
     }
     .brand-home,
@@ -1235,8 +1205,8 @@
   --workspace-amber-soft: #473927;
   --workspace-red: #ffa6ad;
   --workspace-red-soft: #472d36;
-  --workspace-purple: #ccb8ff;
-  --workspace-purple-soft: #39304c;
+  --workspace-purple: var(--ui-accent);
+  --workspace-purple-soft: var(--ui-selection);
   --ink2: var(--center-muted);
   --accent: var(--center-accent);
   --accent-soft: var(--center-soft);
@@ -1266,8 +1236,8 @@
     --workspace-amber-soft: #fbefdc;
     --workspace-red: #a8394a;
     --workspace-red-soft: #fae8eb;
-    --workspace-purple: #5e449c;
-    --workspace-purple-soft: #efe8fb;
+    --workspace-purple: var(--ui-accent);
+    --workspace-purple-soft: var(--ui-selection);
     color-scheme: light;
   }
 
@@ -1276,8 +1246,8 @@
     display: flex;
     align-items: center;
     gap: clamp(12px, 2vw, 24px);
-    min-height: 70px;
-    padding: 11px clamp(12px, 2vw, 28px);
+    min-height: 52px;
+    padding: 8px var(--center-gutter);
     border-bottom: 1px solid var(--center-line);
     background: var(--workspace-panel);
   }
@@ -1362,7 +1332,7 @@
 
   .workspace-body {
     display: grid;
-    grid-template-columns: 204px minmax(0, 1fr);
+    grid-template-columns: var(--center-sidebar-width) minmax(0, 1fr);
     min-height: 0;
   }
 
@@ -1377,7 +1347,7 @@
     height: auto;
     min-height: 0;
     overflow: auto;
-    padding: 18px 12px;
+    padding: 14px 12px;
     border-inline-end: 1px solid var(--center-line);
     background: var(--workspace-nav);
   }
@@ -1411,8 +1381,9 @@
   }
 
   .workspace-content {
-    width: min(100%, 1640px);
-    padding: clamp(14px, 2vw, 28px);
+    width: min(var(--center-width), 100%);
+    margin-inline: auto;
+    padding: clamp(14px, 2vw, 28px) calc(var(--center-gutter) / 2);
   }
 
   // 工作台内所有分区面板统一为同一外壳（毛玻璃面 + 细边框 + 同圆角与阴影），
@@ -1437,12 +1408,12 @@
     -webkit-backdrop-filter: blur(16px);
   }
 
-  // 常用的页面操作排在首位，应用信息同排，资源摘要另占一行。
+  // 工作台与应用中心的正文宽度和占比保持一致；概览内部两栏在此基准内并排。
   .workspace-overview {
     display: grid;
     grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
     gap: 16px;
-    max-width: 1240px;
+    max-width: 100%;
 
     > .detail-card {
       min-width: 0;
@@ -1467,11 +1438,6 @@
 
   .overview-refs p[role='alert'] {
     color: var(--workspace-red);
-  }
-
-  .btn-small {
-    padding: 2px 8px;
-    font-size: 12px;
   }
 
   .overview-status-dot {

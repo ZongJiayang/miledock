@@ -1,0 +1,96 @@
+// 公共语义色由浅色和深色主题分别定义，工作台的独立主题沿用同一套值。
+:root {
+  --ui-control-radius: 8px;
+  --ui-control-height: 36px;
+  --ui-dialog-radius: 16px;
+  --ui-action: #2d6b55;
+  --ui-action-hover: #235542;
+  --ui-on-action: #fff;
+  --ui-danger-action: #a8394a;
+  --ui-danger-action-hover: #8b2d3c;
+  --ui-on-danger: #fff;
+  --ui-backdrop: rgb(11 22 24 / 42%);
+  --ui-dialog-shadow: 0 20px 64px rgb(7 18 21 / 25%);
+  --ui-menu-shadow: 0 14px 40px rgb(7 18 21 / 20%);
+  --ui-toast-ink: #edf6f2;
+  --ui-toast-bg: #172923;
+  --ui-toast-action: var(--ui-accent);
+}
+
+:root,
+.app-center-page[data-glass='light'] {
+  --ui-control: #fff;
+  --ui-control-hover: #f1f5f4;
+  --ui-field: #f7f9f8;
+  --ui-border: #d5dfdb;
+  --ui-ink: #172923;
+  --ui-muted: #52635e;
+  --ui-accent: #2d6b55;
+  --ui-focus: #367d64;
+  --ui-selection: #e1f1ea;
+  --ui-danger: #a8394a;
+  --ui-danger-tint: #fbecef;
+  --ui-dialog: #fcfefd;
+  --ui-menu: #fcfefd;
+  color-scheme: light;
+}
+
+:root[data-theme='dark'],
+.app-center-page[data-glass='dark'] {
+  --ui-control: #1f2b2a;
+  --ui-control-hover: #2a3a37;
+  --ui-field: #151f1e;
+  --ui-border: #41534e;
+  --ui-ink: #edf6f2;
+  --ui-muted: #a7bcb4;
+  --ui-accent: #6ee7b7;
+  --ui-focus: #79c4aa;
+  --ui-selection: #26443b;
+  --ui-danger: #ffacb9;
+  --ui-danger-tint: #3d2830;
+  --ui-dialog: #1a2523;
+  --ui-menu: #1a2523;
+  color-scheme: dark;
+}
+
+:root {
+  --bg: #f8f8fc;
+  --surface: #fff;
+  --surface2: #f4f4f9;
+  --ink: #202032;
+  --ink2: #55566b;
+  --muted: #7b7c92;
+  --line: #e9e8f1;
+  --line2: #d6d5e2;
+  --accent: var(--ui-accent);
+  --accent2: var(--ui-action-hover);
+  --accent-soft: var(--ui-selection);
+  --ring: var(--ui-focus);
+  --danger: var(--ui-danger);
+  --hero-a: #e1f1ea;
+  --hero-b: #d0e8de;
+  --hero-c: #bcdccd;
+  --hero-ink: #172923;
+  --hero-ink2: #4c665b;
+  --card-shadow: 0 12px 28px #1f1a4a14;
+  --backdrop: #17163159;
+}
+html[data-theme='dark'] {
+  --bg: #131419;
+  --surface: #1c1d25;
+  --surface2: #272834;
+  --ink: #ededf4;
+  --ink2: #c0c1cf;
+  --muted: #8e90a4;
+  --line: #2d2e3b;
+  --line2: #41424f;
+  --accent2: var(--ui-action-hover);
+  --ring: var(--ui-focus);
+  --hero-a: #1c3029;
+  --hero-b: #192a25;
+  --hero-c: #223b32;
+  --hero-ink: #edf6f2;
+  --hero-ink2: #9fb9ae;
+  --card-shadow: 0 12px 28px #0006;
+  --backdrop: #07070ccc;
+}

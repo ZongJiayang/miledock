@@ -938,9 +938,6 @@ table-catalog,
   background: transparent;
   color: var(--center-accent);
 }
-.btn-danger {
-  color: var(--workspace-red);
-}
 .fields-block h5 {
   margin: 16px 0 6px;
 }

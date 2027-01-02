@@ -11,7 +11,7 @@ import { useUi } from '@/stores/ui'
 const router = useRouter()
 const store = useWorkspace()
 const ui = useUi()
-const paints = ['#dfd6ff', '#ffd6b0', '#bcecd5', '#c5e2ff', '#ffd0de']
+const paints = ['#bcecd5', '#ffd6b0', '#c5e2ff', '#ffd0de', '#e1f1ea']
 
 // 修改先写入表单副本，右侧实时预览；保存或取消前不影响账号资料。
 const draft = reactive<Profile>({ ...store.me, show: [...store.me.show] })

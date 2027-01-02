@@ -161,12 +161,16 @@ function leavePanel(event: FocusEvent) {
     width: 34px;
     height: 34px;
     padding: 0;
-    border-radius: 10px;
-    background: var(--surface2);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-control-radius);
+    background: var(--ui-control);
+    color: var(--ui-muted);
   }
 
   .run-close:hover {
-    background: var(--line);
+    border-color: var(--ui-focus);
+    background: var(--ui-control-hover);
+    color: var(--ui-accent);
   }
 }
 .run-title {
@@ -207,14 +211,16 @@ function leavePanel(event: FocusEvent) {
   gap: 5px;
   height: 34px;
   padding: 0 11px;
-  border-radius: 10px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-control-radius);
   font-size: 13px;
-  background: var(--surface2);
-  color: var(--ink2);
+  background: var(--ui-control);
+  color: var(--ui-ink);
 
   &:hover {
-    background: var(--line);
-    color: var(--ink);
+    border-color: var(--ui-focus);
+    background: var(--ui-control-hover);
+    color: var(--ui-accent);
   }
 }
 @media (max-width: 520px) {

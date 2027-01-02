@@ -20,7 +20,7 @@ const symbols = [
   ['compass', '指南针'],
 ]
 const colors = [
-  ['#d8ccff', '紫色'],
+  ['#e1f1ea', '浅绿'],
   ['#c5e2ff', '蓝色'],
   ['#bcecd5', '绿色'],
   ['#ffdda8', '橙色'],

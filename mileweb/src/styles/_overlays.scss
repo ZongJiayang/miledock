@@ -1,12 +1,15 @@
 // 弹窗、菜单、表单与提示
+:is(dialog, .menu, .accountList) {
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-dialog-radius);
+  background: var(--ui-menu);
+  color: var(--ui-ink);
+  box-shadow: var(--ui-dialog-shadow);
+}
 dialog {
+  background: var(--ui-dialog);
   width: min(520px, calc(100% - 28px));
   padding: 22px;
-  border: 0;
-  border-radius: 20px;
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: 0 25px 90px #10132b38;
 }
 dialog.wide {
   width: min(780px, 96%);
@@ -18,6 +21,7 @@ dialog.fullscreen {
   max-height: none;
   margin: 0;
   padding: 0;
+  border: 0;
   border-radius: 0;
   box-shadow: none;
   background: var(--bg);
@@ -40,8 +44,12 @@ dialog.fullscreen .dlg-head button[aria-label='关闭'] {
   width: 34px;
   height: 34px;
   padding: 0;
-  border-radius: 10px;
-  background: var(--surface2);
+  border-radius: var(--ui-control-radius);
+  background: var(--ui-control-hover);
+  color: var(--ui-muted);
+}
+dialog.fullscreen .dlg-head button[aria-label='关闭']:hover {
+  color: var(--ui-accent);
 }
 dialog.fullscreen .body {
   flex: 1;
@@ -68,11 +76,17 @@ dialog.fullscreen .body {
 dialog[open] {
   animation: pop 0.22s;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  dialog[open] {
+    animation: none;
+  }
+}
 dialog.closing {
   animation: fade 0.13s both;
 }
 dialog::backdrop {
-  background: var(--backdrop);
+  background: var(--ui-backdrop);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
 }
@@ -85,14 +99,6 @@ dialog::backdrop {
 .dlg-head h2 {
   font-size: 18px;
 }
-.dlg-head button {
-  padding: 7px;
-  color: var(--ink2);
-}
-.dlg-head button:hover {
-  background: var(--surface2);
-  color: var(--ink);
-}
 dialog .body {
   margin-top: 18px;
 }
@@ -102,15 +108,16 @@ dialog label {
   color: var(--ink2);
   margin-bottom: 12px;
 }
-dialog input,
+dialog input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='hidden']),
 dialog textarea,
 dialog select {
   width: 100%;
-  border: 1px solid var(--line);
-  background: var(--bg);
-  color: var(--ink);
-  padding: 11px 12px;
-  border-radius: 10px;
+  min-height: var(--ui-control-height);
+  border: 1px solid var(--ui-border);
+  background: var(--ui-field);
+  color: var(--ui-ink);
+  padding: 8px 12px;
+  border-radius: var(--ui-control-radius);
   margin-top: 5px;
   outline: 0;
   transition:
@@ -120,8 +127,7 @@ dialog select {
 dialog input:focus,
 dialog textarea:focus,
 dialog select:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  border-color: var(--ui-focus);
 }
 dialog input[type='range'] {
   padding: 0;
@@ -188,8 +194,8 @@ dialog select {
   color: var(--ink2);
 }
 .tabs button.on {
-  background: var(--surface);
-  color: var(--ink);
+  background: var(--ui-control);
+  color: var(--ui-accent);
   font-weight: 600;
   box-shadow: 0 1px 4px #0001;
 }
@@ -199,7 +205,7 @@ dialog select {
   line-height: 1.7;
 }
 .link {
-  color: var(--accent);
+  color: var(--ui-accent);
   text-decoration: none;
   font-weight: 600;
   padding: 6px 0;
@@ -214,12 +220,8 @@ dialog select {
   min-width: 196px;
   max-width: calc(100vw - 16px);
   padding: 6px;
-  background: color-mix(in srgb, var(--surface) 90%, transparent);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  box-shadow: 0 14px 40px #1a153326;
+  border-radius: var(--ui-dialog-radius);
+  box-shadow: var(--ui-menu-shadow);
   display: none;
 }
 .menu.show {
@@ -237,13 +239,21 @@ dialog select {
   font-size: 14px;
 }
 .menu button:hover {
-  background: var(--surface2);
+  background: var(--ui-control-hover);
+  color: var(--ui-accent);
+}
+.menu button:hover svg {
+  color: currentColor;
 }
 .menu button svg {
-  color: var(--accent);
+  color: var(--ui-accent);
+}
+.menu button.danger,
+.menu button.danger:hover {
+  color: var(--ui-danger);
 }
 .menu button.danger svg {
-  color: var(--danger);
+  color: var(--ui-danger);
 }
 .menu hr {
   border: 0;
@@ -255,11 +265,11 @@ dialog select {
   left: 50%;
   bottom: 28px;
   transform: translate(-50%, 16px);
-  background: var(--ink);
-  color: var(--bg);
+  background: var(--ui-toast-bg);
+  color: var(--ui-toast-ink);
   padding: 11px 18px;
   border-radius: 12px;
-  box-shadow: 0 10px 30px #0003;
+  box-shadow: var(--ui-dialog-shadow);
   z-index: 60;
   opacity: 0;
   pointer-events: none;
@@ -276,6 +286,6 @@ dialog select {
 }
 .toast button {
   padding: 0 2px;
-  color: #a99bff;
+  color: var(--ui-toast-action);
   font-weight: 700;
 }

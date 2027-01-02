@@ -27,8 +27,20 @@ function cleanDesktop(desktop?: Desktop): Desktop {
       positions[+id] = { page: p.page, x: clamp(p.x), y: clamp(p.y) }
     }
   }
+  const board = desktop?.board
+  const folders = Array.isArray(board?.folders) ? board.folders.slice(0, 100).filter((folder) =>
+    folder && typeof folder.id === 'string' && /^[\w-]{1,64}$/.test(folder.id) &&
+    typeof folder.name === 'string' && folder.name.trim() && folder.name.length <= 24) : []
+  const folderIds = new Set(folders.map((folder) => folder.id))
+  const safeKey = /^(?:tool|tag|html|folder):[\w-]{1,100}$/
+  const membership = Object.fromEntries(Object.entries(board?.membership ?? {}).filter(([key, folder]) =>
+    safeKey.test(key) && folderIds.has(folder)))
+  const anchors = Object.fromEntries(Object.entries(board?.anchors ?? {}).filter(([key, point]) =>
+    safeKey.test(key) && point && Number.isInteger(point.column) && point.column >= 1 && point.column <= 24 &&
+    Number.isInteger(point.row) && point.row >= 1 && point.row <= 300))
   return {
     positions,
+    board: board ? { folders, membership, anchors } : undefined,
     size: desktop?.size === 'compact' ? 'compact' : 'normal',
     page: Number.isInteger(desktop?.page) ? desktop!.page : 0,
   }

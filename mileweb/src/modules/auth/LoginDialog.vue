@@ -158,7 +158,7 @@ onBeforeUnmount(() => dialog.value?.close())
     @cancel.prevent="ui.close"
     @click="backdrop"
   >
-    <button type="button" class="dismiss" aria-label="关闭登录" @click="ui.close">
+    <button type="button" class="dismiss ui-icon-button" aria-label="关闭登录" @click="ui.close">
       <Icon name="x" :size="18" />
     </button>
     <div class="signBox">

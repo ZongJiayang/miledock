@@ -53,27 +53,26 @@
 
 // 自定义图标面板与桌面壁纸保持层次，表单表面和交互色跟随平台主题。
 :root .custom-icon-dialog {
-  // 与桌面毛玻璃同源：深色玻璃、细白边、适中圆角，不再跟随平台浅色表面
-  --icon-dialog-surface: rgb(16 26 28 / 88%);
-  --icon-dialog-panel: rgb(14 24 25 / 56%);
-  --icon-dialog-strong: rgb(255 255 255 / 10%);
-  --icon-dialog-ink: #fafcfb;
-  --icon-dialog-muted: #dbe3df;
-  --icon-dialog-border: rgb(255 255 255 / 19%);
-  --icon-dialog-accent: #7dd3fc;
-  --icon-dialog-accent-ink: #082f49;
-  --icon-dialog-tint: rgb(56 189 248 / 16%);
+  --icon-dialog-surface: var(--ui-dialog);
+  --icon-dialog-panel: var(--ui-field);
+  --icon-dialog-strong: var(--ui-control);
+  --icon-dialog-ink: var(--ui-ink);
+  --icon-dialog-muted: var(--ui-muted);
+  --icon-dialog-border: var(--ui-border);
+  --icon-dialog-accent: var(--ui-accent);
+  --icon-dialog-accent-ink: var(--ui-on-action);
+  --icon-dialog-tint: var(--ui-selection);
 
   width: min(880px, calc(100% - 32px));
   max-width: none;
   height: min(600px, calc(100dvh - 32px));
   max-height: calc(100dvh - 32px);
   border: 1px solid var(--icon-dialog-border);
-  border-radius: 16px;
+  border-radius: var(--ui-dialog-radius);
   background: var(--icon-dialog-surface);
   color: var(--icon-dialog-ink);
   font-size: 13px;
-  box-shadow: 0 16px 44px rgb(0 0 0 / 30%);
+  box-shadow: var(--ui-dialog-shadow);
   backdrop-filter: blur(20px);
 
   &[open] {
@@ -82,12 +81,12 @@
   }
 
   &::backdrop {
-    background: rgb(8 12 14 / 36%);
+    background: var(--ui-backdrop);
     backdrop-filter: blur(6px);
   }
 
   :focus-visible {
-    outline: 2px solid var(--ring);
+    outline: 2px solid var(--ui-focus);
     outline-offset: 2px;
   }
 
@@ -350,7 +349,7 @@
   }
 
   :is(.save-btn, .row-btn:not(.added)):hover {
-    background: var(--accent2);
+    background: var(--ui-action-hover);
   }
 
   .app-row {
@@ -374,7 +373,7 @@
 }
 
 html[data-theme='dark'] .custom-icon-dialog {
-  --icon-dialog-accent-ink: #1b1333;
+  --icon-dialog-accent-ink: var(--ui-on-action);
 }
 
 @media (max-width: 650px) {

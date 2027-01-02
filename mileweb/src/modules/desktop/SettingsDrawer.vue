@@ -62,7 +62,7 @@ onBeforeUnmount(() => drawer.value?.close())
         <h2>桌面设置</h2>
         <p>自由布局与工具管理</p>
       </div>
-      <button aria-label="关闭设置" @click="ui.close()">✕</button>
+      <button type="button" class="ui-icon-button" aria-label="关闭设置" @click="ui.close()"><Icon name="x" :size="17" /></button>
     </div>
     <div id="drawerBody9" class="drawer9content">
       <template v-for="section in sections" :key="section.title">

@@ -17,8 +17,8 @@ function invoke() {
   <AppDialog v-if="ui.dialog === 'confirm' && ui.prompt" :title="ui.prompt.title">
     <p>{{ ui.prompt.message }}</p>
     <div class="dialogFoot8">
-      <button autofocus @click="ui.close">取消</button>
-      <button class="primary" style="background: var(--danger)" @click="submit">
+      <button type="button" class="btn" autofocus @click="ui.close">取消</button>
+      <button type="button" class="btn btn-danger-solid" @click="submit">
         {{ ui.prompt.button }}
       </button>
     </div>
