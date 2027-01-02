@@ -88,6 +88,11 @@
             </dependency>
             <dependency>
                 <groupId>com.miledock</groupId>
+                <artifactId>miledock-module-gallery</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.miledock</groupId>
                 <artifactId>miledock-module-app-backend</artifactId>
                 <version>${project.version}</version>
             </dependency>

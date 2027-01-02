@@ -12,6 +12,7 @@
         <module>miledock-module-system</module>
         <module>miledock-module-auth</module>
         <module>miledock-module-app</module>
+        <module>miledock-module-gallery</module>
         <module>miledock-module-app-backend</module>
     </modules>
 

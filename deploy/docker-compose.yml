@@ -59,6 +59,10 @@ services:
       MILEDOCK_AUTH_TUJI_REDIRECT_URI: ${MILEDOCK_AUTH_TUJI_REDIRECT_URI:-}
       MILEDOCK_AUTH_TUJI_AUTHORIZATION_URL: ${MILEDOCK_AUTH_TUJI_AUTHORIZATION_URL:-}
       MILEDOCK_AUTH_TUJI_TOKEN_URL: ${MILEDOCK_AUTH_TUJI_TOKEN_URL:-}
+      # 图库原图与缩略图持久化目录
+      GALLERY_STORAGE_DIR: /data/gallery
+    volumes:
+      - gallery:/data/gallery
   web:
     image: nginx:1.27-alpine
     profiles: ["app"]
@@ -85,3 +89,4 @@ services:
 volumes:
   db:
   cache:
+  gallery:

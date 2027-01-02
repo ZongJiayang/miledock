@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.miledock.module.gallery.dal.mapper.GalleryFolderMapper">
+    <sql id="columns">
+        f.id, f.name, f.parent_id, f.category_code, f.sort, f.create_time, f.update_time,
+        (SELECT count(*) FROM gallery_asset a WHERE a.folder_id = f.id AND a.owner_id = f.owner_id
+            AND NOT a.deleted) AS asset_count
+    </sql>
+
+    <select id="listByOwner" resultType="com.miledock.module.gallery.controller.client.folder.vo.GalleryFolderRespVO">
+        SELECT <include refid="columns"/>
+        FROM gallery_folder f
+        WHERE f.owner_id = #{ownerId} AND NOT f.deleted
+        ORDER BY f.sort ASC, f.id ASC
+    </select>
+
+    <select id="findById" resultType="com.miledock.module.gallery.controller.client.folder.vo.GalleryFolderRespVO">
+        SELECT <include refid="columns"/>
+        FROM gallery_folder f
+        WHERE f.owner_id = #{ownerId} AND f.id = #{id} AND NOT f.deleted
+    </select>
+
+    <select id="countByName" resultType="long">
+        SELECT count(*)
+        FROM gallery_folder f
+        WHERE f.owner_id = #{ownerId} AND f.parent_id = #{parentId} AND NOT f.deleted
+          AND lower(f.name) = lower(#{name})
+        <if test="excludeId != null">
+            AND f.id &lt;&gt; #{excludeId}
+        </if>
+    </select>
+
+    <select id="create" affectData="true" flushCache="true"
+            resultType="com.miledock.module.gallery.controller.client.folder.vo.GalleryFolderRespVO">
+        INSERT INTO gallery_folder (owner_id, name, parent_id, category_code, sort, creator, updater)
+        VALUES (#{ownerId}, #{name}, #{parentId}, NULLIF(#{categoryCode}, ''), #{sort}, #{ownerId}, #{ownerId})
+        RETURNING id, name, parent_id, category_code, sort, 0::int8 AS asset_count, create_time, update_time
+    </select>
+
+    <update id="update">
+        UPDATE gallery_folder
+        SET name = #{name}, parent_id = #{parentId}, category_code = NULLIF(#{categoryCode}, ''), sort = #{sort},
+            updater = #{ownerId}, update_time = clock_timestamp()
+        WHERE owner_id = #{ownerId} AND id = #{id} AND NOT deleted
+    </update>
+
+    <update id="moveChildren">
+        UPDATE gallery_folder
+        SET parent_id = #{targetParentId}, updater = #{operator}, update_time = clock_timestamp()
+        WHERE owner_id = #{ownerId} AND parent_id = #{sourceParentId} AND NOT deleted
+    </update>
+
+    <update id="delete">
+        UPDATE gallery_folder
+        SET deleted = true, updater = #{operator}, update_time = clock_timestamp()
+        WHERE owner_id = #{ownerId} AND id = #{id} AND NOT deleted
+    </update>
+</mapper>

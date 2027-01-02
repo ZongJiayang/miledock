@@ -18,6 +18,11 @@ spring:
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD}
       timeout: 3s
+  servlet:
+    multipart:
+      # 图库支持单次批量上传图片，单文件与总大小由图库服务再次校验。
+      max-file-size: 12MB
+      max-request-size: 130MB
   jackson:
     time-zone: UTC
     deserialization:
@@ -45,6 +50,9 @@ sa-token:
   is-log: false
   is-print: false
 miledock:
+  gallery:
+    # 图库原图与缩略图保存目录，生产环境建议挂载到持久化卷。
+    storage-dir: ${GALLERY_STORAGE_DIR:./data/gallery}
   permit: /clientApi/auth/login,/clientApi/auth/login/challenge,/clientApi/auth/register,/clientApi/auth/refresh,/openApi/auth/verify-token,/clientApi/defaultTag/list
   origins: ${CORS_ORIGINS:}
   auth:

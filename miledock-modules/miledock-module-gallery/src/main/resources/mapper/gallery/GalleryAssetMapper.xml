@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.miledock.module.gallery.dal.mapper.GalleryAssetMapper">
+    <sql id="rowColumns">
+        a.id, a.owner_id, a.name, a.original_file_name, a.file_type, a.mime_type, a.file_size, a.width, a.height,
+        a.category_codes::text AS category_codes_json, a.folder_id, a.storage_key, a.thumbnail_key, a.status,
+        a.source_asset_id, a.create_time, a.update_time,
+        (SELECT count(*) FROM gallery_asset_reference r WHERE r.asset_id = a.id AND NOT r.deleted) AS reference_count
+    </sql>
+
+    <sql id="filters">
+        a.owner_id = #{ownerId} AND NOT a.deleted
+        <if test="keyword != null and keyword != ''">
+            AND (a.name ILIKE '%' || #{keyword} || '%' OR a.original_file_name ILIKE '%' || #{keyword} || '%')
+        </if>
+        <if test="fileType != null and fileType != ''">
+            AND a.file_type = #{fileType}
+        </if>
+        <if test="folderId != null">
+            AND a.folder_id = #{folderId}
+        </if>
+        <if test="uncategorized">
+            AND jsonb_array_length(a.category_codes) = 0
+        </if>
+        <if test="categoryJson != null and categoryJson != ''">
+            AND a.category_codes @&gt; CAST(#{categoryJson} AS jsonb)
+        </if>
+    </sql>
+
+    <select id="list" resultType="com.miledock.module.gallery.service.asset.GalleryAssetRow">
+        SELECT <include refid="rowColumns"/>
+        FROM gallery_asset a
+        WHERE <include refid="filters"/>
+        ORDER BY
+        <choose>
+            <when test="sort == 'oldest'">a.create_time ASC, a.id ASC</when>
+            <when test="sort == 'name'">a.name ASC, a.id ASC</when>
+            <otherwise>a.create_time DESC, a.id DESC</otherwise>
+        </choose>
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="count" resultType="long">
+        SELECT count(*)
+        FROM gallery_asset a
+        WHERE <include refid="filters"/>
+    </select>
+
+    <select id="findById" resultType="com.miledock.module.gallery.service.asset.GalleryAssetRow">
+        SELECT <include refid="rowColumns"/>
+        FROM gallery_asset a
+        WHERE a.owner_id = #{ownerId} AND a.id = #{id} AND NOT a.deleted
+    </select>
+
+    <select id="listByIds" resultType="com.miledock.module.gallery.service.asset.GalleryAssetRow">
+        SELECT <include refid="rowColumns"/>
+        FROM gallery_asset a
+        WHERE a.owner_id = #{ownerId} AND NOT a.deleted
+          AND a.id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ORDER BY a.id ASC
+    </select>
+
+    <select id="create" affectData="true" flushCache="true"
+            resultType="com.miledock.module.gallery.service.asset.GalleryAssetRow">
+        INSERT INTO gallery_asset (owner_id, name, original_file_name, file_type, mime_type, file_size,
+                                   width, height, category_codes, folder_id, storage_key, thumbnail_key,
+                                   status, source_asset_id, creator, updater)
+        VALUES (#{ownerId}, #{name}, #{originalFileName}, #{fileType}, #{mimeType}, #{fileSize},
+                #{width}, #{height}, CAST(#{categoryCodesJson} AS jsonb), #{folderId}, #{storageKey},
+                #{thumbnailKey}, 'ACTIVE', #{sourceAssetId}, #{ownerId}, #{ownerId})
+        RETURNING id, owner_id, name, original_file_name, file_type, mime_type, file_size, width, height,
+                  category_codes::text AS category_codes_json, folder_id, storage_key, thumbnail_key, status,
+                  source_asset_id, 0::int8 AS reference_count, create_time, update_time
+    </select>
+
+    <update id="update">
+        UPDATE gallery_asset
+        SET name = #{name}, category_codes = CAST(#{categoryCodesJson} AS jsonb), folder_id = #{folderId},
+            updater = #{ownerId}, update_time = GREATEST(clock_timestamp(), update_time + INTERVAL '1 microsecond')
+        WHERE owner_id = #{ownerId} AND id = #{id} AND NOT deleted
+    </update>
+
+    <update id="markDeleted">
+        UPDATE gallery_asset
+        SET deleted = true, status = 'DELETED', updater = #{operator}, update_time = clock_timestamp()
+        WHERE owner_id = #{ownerId} AND NOT deleted
+          AND id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </update>
+
+    <update id="clearFolder">
+        UPDATE gallery_asset
+        SET folder_id = NULL, updater = #{operator}, update_time = clock_timestamp()
+        WHERE owner_id = #{ownerId} AND folder_id = #{folderId} AND NOT deleted
+    </update>
+</mapper>

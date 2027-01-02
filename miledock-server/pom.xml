@@ -25,6 +25,10 @@
         </dependency>
         <dependency>
             <groupId>com.miledock</groupId>
+            <artifactId>miledock-module-gallery</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.miledock</groupId>
             <artifactId>miledock-module-app-backend</artifactId>
         </dependency>
         <dependency>
