@@ -30,6 +30,7 @@ const router = createRouter({
     { path: '/systemPermissions', component: appCenterPage, meta: { appCenter: true, auth: true, requiresSession: true } },
     { path: '/systemMenus', component: appCenterPage, meta: { appCenter: true, auth: true, requiresSession: true } },
     { path: '/systemDefaultTags', component: appCenterPage, meta: { appCenter: true, auth: true, requiresSession: true } },
+    { path: '/systemGallery', component: appCenterPage, meta: { appCenter: true, auth: true, requiresSession: true } },
     { path: '/space', component: () => import('@/modules/profile/SpacePage.vue'), meta: { personal: true } },
     { path: '/visitor', redirect: { path:'/space',query:{view:'visitor'} } },
     { path: '/login', redirect: '/home' },

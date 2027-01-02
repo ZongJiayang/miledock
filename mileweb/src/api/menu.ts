@@ -94,6 +94,7 @@ export const FALLBACK_MENUS: MenuItem[] = [
   seed('center-system-permissions', '权限管理', '/systemPermissions', 'shield', 'APPCENTER', 40, '系统管理', true, 'system:permission:query'),
   seed('center-system-menus', '菜单管理', '/systemMenus', 'menu', 'APPCENTER', 50, '系统管理', true, 'system:menu:query'),
   seed('center-system-default-tags', '默认标签管理', '/systemDefaultTags', 'compass', 'APPCENTER', 60, '系统管理', true, 'app:default-tag:query'),
+  seed('center-system-gallery', '素材管理', '/systemGallery', 'image', 'APPCENTER', 70, '系统管理', true, 'gallery:asset:query'),
 ]
 
 /** 将菜单路径拆分为 pathname 与 query，用于激活态匹配。 */

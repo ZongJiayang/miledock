@@ -726,10 +726,6 @@ const formatDims = formatGalleryDimensions
     <div v-if="dragging" class="gallery-drop" role="status">松开即可上传图片到我的图库</div>
 
     <header class="gallery-head">
-      <div class="gallery-heading">
-        <h2>我的图库</h2>
-        <p>管理你的图片素材，在不同应用和场景中重复使用。</p>
-      </div>
       <div class="gallery-head-actions">
         <input
           ref="fileInput"

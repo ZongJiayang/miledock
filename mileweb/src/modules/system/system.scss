@@ -230,6 +230,13 @@
     col.col-version { width: 96px; }
     col.col-time { width: 200px; }
     col.col-actions { width: 260px; }
+    col.col-thumb { width: 76px; }
+    col.col-owner { width: 190px; }
+    col.col-category { width: 190px; }
+    col.col-folder { width: 140px; }
+    col.col-meta { width: 160px; }
+    col.col-size { width: 100px; }
+    col.col-ref { width: 96px; }
 
     tbody tr:last-child td {
       border-bottom: 0;
@@ -275,6 +282,107 @@
   .sys-table--roles { min-width: 1120px; }
   .sys-table--permissions { min-width: 1180px; }
   .sys-table--access { min-width: 1340px; }
+  .sys-table--gallery { min-width: 1400px; }
+
+  // 素材管理：缩略图、账号归属与详情引用列表。
+  .admin-asset-thumb {
+    display: block;
+    width: 52px;
+    height: 39px;
+    overflow: hidden;
+    border: 1px solid var(--center-line);
+    border-radius: 7px;
+    background: var(--glass-input);
+  }
+
+  .admin-asset-file {
+    display: block;
+    overflow: hidden;
+    max-width: 100%;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .admin-owner {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+
+    strong {
+      overflow: hidden;
+      font-weight: 600;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  .admin-asset-detail {
+    display: grid;
+    grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+  }
+
+  .admin-asset-preview {
+    overflow: hidden;
+    aspect-ratio: 4 / 3;
+    border: 1px solid var(--center-line);
+    border-radius: 10px;
+    background: var(--glass-input);
+  }
+
+  .admin-asset-meta {
+    display: grid;
+    grid-template-columns: 92px minmax(0, 1fr);
+    gap: 8px 12px;
+    margin: 0;
+    font-size: 13px;
+
+    dt {
+      color: var(--center-muted);
+    }
+
+    dd {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  .admin-asset-refs {
+    display: grid;
+    gap: 8px;
+
+    h3 {
+      margin: 0;
+      font-size: 14px;
+    }
+  }
+
+  .admin-asset-ref-list {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border: 1px solid var(--center-line);
+      border-radius: 8px;
+      background: var(--glass-input);
+      font-size: 12px;
+      overflow-wrap: anywhere;
+    }
+  }
 
   .sys-code {
     display: inline-block;
@@ -636,6 +744,12 @@
 
 @media (max-width: 640px) {
   .app-center-page .sys-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .app-center-page .admin-asset-detail {
     grid-template-columns: minmax(0, 1fr);
   }
 }

@@ -73,24 +73,10 @@
 
   .gallery-head {
     display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
+    align-items: center;
+    justify-content: flex-end;
     flex-wrap: wrap;
     gap: 10px;
-  }
-
-  .gallery-heading {
-    h2 {
-      margin: 0;
-      font-size: 20px;
-      line-height: 1.3;
-    }
-
-    p {
-      margin: 4px 0 0;
-      color: var(--center-muted);
-      font-size: 13px;
-    }
   }
 
   .gallery-head-actions {
@@ -104,7 +90,8 @@
     display: grid;
     grid-template-columns: 172px minmax(0, 1fr);
     gap: 14px;
-    align-items: start;
+    // 各列面板保持等高，避免打开详情或选中素材后左右高度不一致
+    align-items: stretch;
     min-width: 0;
 
     &.has-detail {
@@ -114,8 +101,11 @@
 
   .gallery-cats {
     display: grid;
+    align-content: start;
     gap: 4px;
     min-width: 0;
+    // 覆盖全局 nav 的 height: 100%，高度交给网格拉伸控制
+    height: auto;
     padding: 12px 10px;
     border: 1px solid var(--center-line);
     border-radius: var(--center-radius);
@@ -125,15 +115,18 @@
   .gallery-cats-title {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-start;
+    gap: 6px;
     padding: 2px 8px 4px;
     color: var(--center-muted);
     font-size: 11px;
     font-weight: 650;
     letter-spacing: 0.04em;
+    text-align: left;
   }
 
   .gallery-cats-title.folder-title {
+    justify-content: space-between;
     margin-top: 8px;
     padding-top: 10px;
     border-top: 1px solid var(--center-line);
@@ -160,6 +153,7 @@
   .gallery-cat {
     display: flex;
     align-items: center;
+    justify-content: flex-start;
     gap: 8px;
     width: 100%;
     min-width: 0;
@@ -252,6 +246,7 @@
 
   .gallery-main {
     display: grid;
+    align-content: start;
     gap: 12px;
     min-width: 0;
     padding: 14px;
@@ -407,6 +402,7 @@
 
   .gallery-grid {
     display: grid;
+    align-content: start;
     grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
     gap: 12px;
     transition: opacity 0.15s ease;
