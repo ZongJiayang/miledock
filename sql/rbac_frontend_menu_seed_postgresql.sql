@@ -60,11 +60,10 @@ CREATE TABLE IF NOT EXISTS "public"."sys_role_menu" (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS "uk_sys_role_menu_role_menu" ON "public"."sys_role_menu" ("role_id","menu_id") WHERE "deleted" = false;
 
--- 18 项工作台菜单种子（与 sql/sys_menu_postgresql.sql、前端 FALLBACK_MENUS 一致）
+-- 17 项工作台菜单种子（与 sql/sys_menu_postgresql.sql、前端 FALLBACK_MENUS 一致）
 INSERT INTO public.sys_menu (parent_id,code,name,path,icon,permission_code,placement,group_name,requires_account,visible,sort,status) VALUES
   (0,'top-home','个人空间','/home','grid',NULL,'TOP',NULL,false,true,10,'ENABLED'),
   (0,'top-appcenter','应用中心','/appcenter','box',NULL,'TOP',NULL,false,true,20,'ENABLED'),
-  (0,'account-profile','个人信息','/profile','edit',NULL,'ACCOUNT',NULL,true,true,10,'ENABLED'),
   (0,'account-space','作品主页','/space','compass',NULL,'ACCOUNT',NULL,false,true,20,'ENABLED'),
   (0,'account-appcenter','应用中心','/appcenter','grid',NULL,'ACCOUNT',NULL,false,true,30,'ENABLED'),
   (0,'account-app-access','应用接入管理','/appAccess','gear','auth:app:query','ACCOUNT',NULL,true,true,40,'ENABLED'),
@@ -154,10 +153,10 @@ WHERE r.code = 'admin' AND NOT r.deleted
 
 -- user：不授予任何管理权限（工作台公开菜单由前端 requiresAccount 与游客兜底控制）
 
--- ---------- 4. 角色菜单 sys_role_menu（与前端 18 项菜单对齐）----------
+-- ---------- 4. 角色菜单 sys_role_menu（与前端 17 项菜单对齐）----------
 -- 前端菜单清单（code / 路由 / 可见条件）：
 --   TOP:      top-home /home, top-appcenter /appcenter
---   ACCOUNT:  account-profile /profile(账密), account-space /space, account-appcenter /appcenter,
+--   ACCOUNT:  account-space /space, account-appcenter /appcenter,
 --             account-app-access /appAccess(账密+auth:app:query), account-history /history, account-data /data
 --   APPCENTER:center-apps /appcenter, center-discover /appcenter?section=discover,
 --             center-account /appcenter?section=account, center-preferences /appcenter?section=preferences,
@@ -166,7 +165,12 @@ WHERE r.code = 'admin' AND NOT r.deleted
 --             center-system-roles /systemRoles(系统管理,账密+system:role:query),
 --             center-system-permissions /systemPermissions(系统管理,账密+system:permission:query),
 --             center-system-menus /systemMenus(系统管理,账密+system:menu:query)
--- super_admin / admin：全部 18 项
+-- 存量库清理：个人信息页面已下线，软删除对应菜单，账号菜单不再展示
+UPDATE public.sys_menu
+SET deleted = true, visible = false, update_time = CURRENT_TIMESTAMP
+WHERE code = 'account-profile' AND NOT deleted;
+
+-- super_admin / admin：全部 17 项
 INSERT INTO public.sys_role_menu (role_id, menu_id)
 SELECT r.id, m.id FROM public.sys_role r
 JOIN public.sys_menu m ON NOT m.deleted AND m.status = 'ENABLED' AND m.visible = true

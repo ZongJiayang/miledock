@@ -22,4 +22,15 @@ public interface AppCenterMapper {
     CenterAppRespVO updateProfile(@Param("ownerId") long ownerId, @Param("centerCode") String centerCode,
                                   @Param("name") String name, @Param("description") String description,
                                   @Param("appearanceJson") String appearanceJson);
+
+    /** 切换应用启停状态，返回更新后的卡片；应用不存在或不属于当前账号时返回空。 */
+    CenterAppRespVO updateStatus(@Param("ownerId") long ownerId, @Param("centerCode") String centerCode,
+                                 @Param("status") String status);
+
+    /** 发布或取消发布应用，返回更新后的卡片；应用不存在或不属于当前账号时返回空。 */
+    CenterAppRespVO updatePublished(@Param("ownerId") long ownerId, @Param("centerCode") String centerCode,
+                                    @Param("published") boolean published);
+
+    /** 删除指定所有者的应用记录并清除网页正文与资源，返回受影响的应用数量。 */
+    int deleteByOwnerAndCenter(@Param("ownerId") long ownerId, @Param("centerCode") String centerCode);
 }

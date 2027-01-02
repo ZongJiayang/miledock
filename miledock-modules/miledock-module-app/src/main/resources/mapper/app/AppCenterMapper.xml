@@ -2,7 +2,7 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.miledock.module.app.dal.mapper.AppCenterMapper">
     <sql id="card">
-        center_code AS app_code, name, description, status, appearance::text AS appearance_json,
+        center_code AS app_code, name, description, status, published, published_at, appearance::text AS appearance_json,
         create_time AS created_at, update_time AS updated_at
     </sql>
 
@@ -32,5 +32,43 @@
             update_time = GREATEST(clock_timestamp(), update_time + INTERVAL '1 microsecond')
         WHERE owner_id = #{ownerId} AND center_code = #{centerCode} AND NOT deleted
         RETURNING <include refid="card"/>
+    </select>
+
+    <!-- 仅切换启停状态，不修改发布状态与网页关联字段。 -->
+    <select id="updateStatus" affectData="true" flushCache="true"
+            resultType="com.miledock.module.app.controller.client.center.vo.CenterAppRespVO">
+        UPDATE app_application
+        SET status = #{status}, updater = #{ownerId}::text,
+            update_time = GREATEST(clock_timestamp(), update_time + INTERVAL '1 microsecond')
+        WHERE owner_id = #{ownerId} AND center_code = #{centerCode} AND NOT deleted
+        RETURNING <include refid="card"/>
+    </select>
+
+    <!-- 发布时记录发布时间，取消发布时清空；与启停状态互不影响。 -->
+    <select id="updatePublished" affectData="true" flushCache="true"
+            resultType="com.miledock.module.app.controller.client.center.vo.CenterAppRespVO">
+        UPDATE app_application
+        SET published = #{published},
+            published_at = CASE WHEN #{published} THEN clock_timestamp() ELSE NULL END,
+            updater = #{ownerId}::text,
+            update_time = GREATEST(clock_timestamp(), update_time + INTERVAL '1 microsecond')
+        WHERE owner_id = #{ownerId} AND center_code = #{centerCode} AND NOT deleted
+        RETURNING <include refid="card"/>
+    </select>
+
+    <!-- 删除应用时同时清除网页正文与静态资源，应用记录逻辑删除；返回受影响的应用数量。 -->
+    <select id="deleteByOwnerAndCenter" affectData="true" flushCache="true" resultType="int">
+        WITH dropped AS (
+            UPDATE app_application
+            SET deleted = true, updater = #{ownerId}::text, update_time = clock_timestamp()
+            WHERE owner_id = #{ownerId} AND center_code = #{centerCode} AND NOT deleted
+            RETURNING id
+        ), purged AS (
+            DELETE FROM app_html h
+            USING dropped d
+            WHERE h.app_id = d.id
+            RETURNING h.app_id
+        )
+        SELECT count(*)::int FROM dropped
     </select>
 </mapper>

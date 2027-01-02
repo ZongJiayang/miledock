@@ -5,7 +5,10 @@ import static com.miledock.framework.common.result.CommonResult.success;
 import cn.dev33.satoken.annotation.SaCheckLogin;
 import com.miledock.framework.common.result.CommonResult;
 import com.miledock.module.app.controller.client.center.vo.CenterAppCreateReqVO;
+import com.miledock.module.app.controller.client.center.vo.CenterAppDeleteReqVO;
+import com.miledock.module.app.controller.client.center.vo.CenterAppPublishReqVO;
 import com.miledock.module.app.controller.client.center.vo.CenterAppRespVO;
+import com.miledock.module.app.controller.client.center.vo.CenterAppStatusReqVO;
 import com.miledock.module.app.controller.client.center.vo.CenterAppUpdateReqVO;
 import com.miledock.module.app.service.center.AppCenterService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -69,5 +72,45 @@ public class AppCenterController {
     @Operation(summary = "更新我的应用资料")
     public ResponseEntity<CommonResult<CenterAppRespVO>> update(@RequestBody @Valid CenterAppUpdateReqVO request) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(success(apps.update(request)));
+    }
+
+    /**
+     * 启用或停用当前账号的应用。成功返回 HTTP 200 及更新后的卡片；请求非法时返回 400，
+     * 未登录或账号无效时返回 401 或 403，应用不存在或不属于该账号时返回 404。
+     *
+     * @param request 包含应用中心编码与目标状态
+     * @return 更新后的应用卡片响应
+     */
+    @PostMapping("/updateStatus")
+    @Operation(summary = "停用或启用我的应用")
+    public ResponseEntity<CommonResult<CenterAppRespVO>> updateStatus(@RequestBody @Valid CenterAppStatusReqVO request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(success(apps.updateStatus(request)));
+    }
+
+    /**
+     * 发布或取消发布当前账号的应用。成功返回 HTTP 200 及更新后的卡片；请求非法时返回 400，
+     * 未登录或账号无效时返回 401 或 403，应用不存在或不属于该账号时返回 404。
+     *
+     * @param request 包含应用中心编码与目标发布状态
+     * @return 更新后的应用卡片响应
+     */
+    @PostMapping("/publish")
+    @Operation(summary = "发布或取消发布我的应用")
+    public ResponseEntity<CommonResult<CenterAppRespVO>> publish(@RequestBody @Valid CenterAppPublishReqVO request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(success(apps.publish(request)));
+    }
+
+    /**
+     * 删除当前账号的应用，同时清除已上传的网页正文与静态资源，删除后不可恢复。
+     * 成功返回 HTTP 200；未登录或账号无效时返回 401 或 403，应用不存在或不属于该账号时返回 404。
+     *
+     * @param request 包含应用中心编码
+     * @return 删除结果
+     */
+    @PostMapping("/delete")
+    @Operation(summary = "删除我的应用", description = "同时删除应用记录、网页文件及关联数据，删除后不可恢复")
+    public ResponseEntity<CommonResult<Boolean>> delete(@RequestBody @Valid CenterAppDeleteReqVO request) {
+        apps.delete(request.appCode());
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(success(true));
     }
 }

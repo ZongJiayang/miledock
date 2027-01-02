@@ -9,7 +9,9 @@ import com.miledock.framework.common.exception.ServiceException;
 import com.miledock.framework.common.model.CurrentUser;
 import com.miledock.module.app.controller.client.center.vo.CenterAppCreateReqVO;
 import com.miledock.module.app.controller.client.center.vo.CenterAppCreateReqVO.Appearance;
+import com.miledock.module.app.controller.client.center.vo.CenterAppPublishReqVO;
 import com.miledock.module.app.controller.client.center.vo.CenterAppRespVO;
+import com.miledock.module.app.controller.client.center.vo.CenterAppStatusReqVO;
 import com.miledock.module.app.controller.client.center.vo.CenterAppUpdateReqVO;
 import com.miledock.module.app.dal.mapper.AppCenterMapper;
 import com.miledock.module.system.api.permission.PermissionApi;
@@ -82,6 +84,46 @@ public class AppCenterService {
                 request.description() == null ? null : request.description().strip(), appearanceJson);
         require(updated != null, HTTP_404);
         return updated;
+    }
+
+    /**
+     * 启用或停用当前账号的应用，保留编码、发布状态、网页与本机空间关联。
+     * 停用后应用不再出现在可运行列表，网页上传与后端数据接口同步暂停。
+     *
+     * @param request 应用编码与目标状态
+     * @return 更新后的应用卡片
+     * @throws ServiceException 账号无效或应用不可访问
+     */
+    @Transactional
+    public CenterAppRespVO updateStatus(CenterAppStatusReqVO request) {
+        CenterAppRespVO updated = apps.updateStatus(ownerId(), request.appCode(), request.status());
+        require(updated != null, HTTP_404);
+        return updated;
+    }
+
+    /**
+     * 发布或取消发布当前账号的应用；发布状态与启停状态相互独立。
+     *
+     * @param request 应用编码与目标发布状态
+     * @return 更新后的应用卡片
+     * @throws ServiceException 账号无效或应用不可访问
+     */
+    @Transactional
+    public CenterAppRespVO publish(CenterAppPublishReqVO request) {
+        CenterAppRespVO updated = apps.updatePublished(ownerId(), request.appCode(), request.published());
+        require(updated != null, HTTP_404);
+        return updated;
+    }
+
+    /**
+     * 删除当前账号的应用记录及其网页正文与资源，删除后不可恢复。
+     *
+     * @param appCode 应用中心编码
+     * @throws ServiceException 账号无效或应用不可访问
+     */
+    @Transactional
+    public void delete(String appCode) {
+        require(apps.deleteByOwnerAndCenter(ownerId(), appCode) > 0, HTTP_404);
     }
 
     /**

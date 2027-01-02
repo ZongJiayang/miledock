@@ -27,3 +27,9 @@ ALTER TABLE public.app_html ADD COLUMN IF NOT EXISTS assets jsonb;
 ALTER TABLE public.app_html ADD COLUMN IF NOT EXISTS package_size integer;
 COMMENT ON COLUMN public.app_html.assets IS '多文件应用的相对资源路径及 Base64 内容，单文件为空';
 COMMENT ON COLUMN public.app_html.package_size IS '多文件应用解压后的总字节数，单文件为空';
+
+-- 应用发布状态：由「我的应用」发布/取消发布，不改变启停状态。
+ALTER TABLE public.app_application ADD COLUMN IF NOT EXISTS published boolean NOT NULL DEFAULT false;
+ALTER TABLE public.app_application ADD COLUMN IF NOT EXISTS published_at timestamptz;
+COMMENT ON COLUMN public.app_application.published IS '是否已发布，默认未发布';
+COMMENT ON COLUMN public.app_application.published_at IS '最近一次发布时间，未发布为空';

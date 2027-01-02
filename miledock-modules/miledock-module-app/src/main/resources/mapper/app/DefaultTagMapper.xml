@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.miledock.module.app.dal.mapper.DefaultTagMapper">
+    <sql id="columns">
+        id, name, url, icon, color, group_name, status, visible, sort, create_time, update_time
+    </sql>
+
+    <select id="listAll" resultType="com.miledock.module.app.controller.admin.defaulttag.vo.DefaultTagRespVO">
+        SELECT <include refid="columns"/>
+        FROM app_default_tag
+        WHERE NOT deleted
+        ORDER BY sort ASC, id ASC
+    </select>
+
+    <select id="listEnabled" resultType="com.miledock.module.app.controller.admin.defaulttag.vo.DefaultTagRespVO">
+        SELECT <include refid="columns"/>
+        FROM app_default_tag
+        WHERE NOT deleted AND status = 'ENABLED' AND visible
+        ORDER BY sort ASC, id ASC
+    </select>
+
+    <select id="findById" resultType="com.miledock.module.app.controller.admin.defaulttag.vo.DefaultTagRespVO">
+        SELECT <include refid="columns"/>
+        FROM app_default_tag
+        WHERE id = #{id} AND NOT deleted
+    </select>
+
+    <select id="countByUrl" resultType="long">
+        SELECT count(*)
+        FROM app_default_tag
+        WHERE NOT deleted AND url = #{url}
+        <if test="excludeId != null">
+            AND id &lt;&gt; #{excludeId}
+        </if>
+    </select>
+
+    <select id="create" affectData="true" flushCache="true"
+            resultType="com.miledock.module.app.controller.admin.defaulttag.vo.DefaultTagRespVO">
+        INSERT INTO app_default_tag (name, url, icon, color, group_name, sort, visible, creator, updater)
+        VALUES (#{name}, #{url}, NULLIF(#{icon}, ''), NULLIF(#{color}, ''), NULLIF(#{groupName}, ''), #{sort},
+                #{visible}, #{operator}, #{operator})
+        RETURNING <include refid="columns"/>
+    </select>
+
+    <update id="update">
+        UPDATE app_default_tag
+        SET name = #{name}, url = #{url}, icon = NULLIF(#{icon}, ''), color = NULLIF(#{color}, ''),
+            group_name = NULLIF(#{groupName}, ''), sort = #{sort}, visible = #{visible}, updater = #{operator},
+            update_time = clock_timestamp()
+        WHERE id = #{id} AND NOT deleted
+    </update>
+
+    <update id="updateStatus">
+        UPDATE app_default_tag
+        SET status = #{status}, updater = #{operator}, update_time = clock_timestamp()
+        WHERE id = #{id} AND NOT deleted
+    </update>
+
+    <update id="delete">
+        UPDATE app_default_tag
+        SET deleted = true, updater = #{operator}, update_time = clock_timestamp()
+        WHERE id = #{id} AND NOT deleted
+    </update>
+</mapper>

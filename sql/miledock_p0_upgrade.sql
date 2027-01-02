@@ -125,7 +125,6 @@ UPDATE public.sys_menu SET visible=true,update_time=now()
 WHERE NOT deleted AND status='ENABLED' AND NOT visible AND code IN (
     'top-home',
     'top-appcenter',
-    'account-profile',
     'account-space',
     'account-appcenter',
     'account-app-access',

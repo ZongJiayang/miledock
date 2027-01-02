@@ -38,7 +38,7 @@ class AppCenterProfileTest {
     void updatesExistingCardWithoutChangingItsCodeOrStatus() throws Exception {
         when(apps.updateProfile(12L, "app-existing", "读书笔记", "日常书摘", null))
                 .thenReturn(new CenterAppRespVO("app-existing", "读书笔记", "日常书摘",
-                        "DISABLED", null, null, null));
+                        "DISABLED", false, null, null, null, null));
         mvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).content("""
                 {"appCode":"app-existing","name":"  读书笔记  ","description":"  日常书摘  "}
                 """))
@@ -69,5 +69,44 @@ class AppCenterProfileTest {
                 """))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(apps);
+    }
+
+    @Test
+    void togglesStatusAndPublishForOwnedApp() throws Exception {
+        when(apps.updateStatus(12L, "app-existing", "DISABLED"))
+                .thenReturn(new CenterAppRespVO("app-existing", "读书笔记", null, "DISABLED",
+                        true, null, null, null, null));
+        mvc.perform(post("/clientApi/appCenter/updateStatus").contentType(MediaType.APPLICATION_JSON).content("""
+                {"appCode":"app-existing","status":"DISABLED"}
+                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("DISABLED"));
+        when(apps.updatePublished(12L, "app-existing", true))
+                .thenReturn(new CenterAppRespVO("app-existing", "读书笔记", null, "ENABLED",
+                        true, null, null, null, null));
+        mvc.perform(post("/clientApi/appCenter/publish").contentType(MediaType.APPLICATION_JSON).content("""
+                {"appCode":"app-existing","published":true}
+                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.published").value(true));
+        mvc.perform(post("/clientApi/appCenter/updateStatus").contentType(MediaType.APPLICATION_JSON).content("""
+                {"appCode":"app-existing","status":"UNKNOWN"}
+                """))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void deletesOwnedAppAndReportsMissing() throws Exception {
+        when(apps.deleteByOwnerAndCenter(12L, "app-existing")).thenReturn(1);
+        mvc.perform(post("/clientApi/appCenter/delete").contentType(MediaType.APPLICATION_JSON).content("""
+                {"appCode":"app-existing"}
+                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").value(true));
+        mvc.perform(post("/clientApi/appCenter/delete").contentType(MediaType.APPLICATION_JSON).content("""
+                {"appCode":"app-other-owner"}
+                """))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(404));
     }
 }

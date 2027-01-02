@@ -30,7 +30,6 @@ FROM public.sys_menu WITH NO DATA;
 INSERT INTO md_demo_menu VALUES
   (0,'top-home','个人空间','/home','grid',NULL,'TOP',NULL,false,true,10,'ENABLED'),
   (0,'top-appcenter','应用中心','/appcenter','box',NULL,'TOP',NULL,false,true,20,'ENABLED'),
-  (0,'account-profile','个人信息','/profile','edit',NULL,'ACCOUNT',NULL,true,true,10,'ENABLED'),
   (0,'account-space','作品主页','/space','compass',NULL,'ACCOUNT',NULL,false,true,20,'ENABLED'),
   (0,'account-appcenter','应用中心','/appcenter','grid',NULL,'ACCOUNT',NULL,false,true,30,'ENABLED'),
   (0,'account-app-access','应用接入管理','/appAccess','gear','auth:app:query','ACCOUNT',NULL,true,true,40,'ENABLED'),
@@ -121,7 +120,7 @@ WHERE NOT r.deleted AND r.status = 'ENABLED'
   )))
 ON CONFLICT (role_id, permission_id) WHERE NOT deleted DO NOTHING;
 
--- requires_account 只限制游客，普通登录用户也应获得「个人信息」等无需管理权限的菜单。
+-- requires_account 只限制游客，普通登录用户也应获得「作品主页」等无需管理权限的菜单。
 INSERT INTO public.sys_role_menu (role_id, menu_id)
 SELECT r.id, m.id
 FROM public.sys_role r

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.miledock.module.app.dal.mapper.WorkspaceMapper">
+    <sql id="withVersion">
+        payload::text AS payload,
+        (EXTRACT(EPOCH FROM update_time) * 1000000)::bigint::text AS version
+    </sql>
+
+    <select id="findByOwner" resultType="com.miledock.module.app.controller.client.workspace.vo.WorkspaceRespVO">
+        SELECT <include refid="withVersion"/>
+        FROM app_workspace
+        WHERE owner_id = #{ownerId}
+    </select>
+
+    <!-- 每个账号只保留一份最新快照，重复保存原子替换并推进版本。 -->
+    <select id="save" resultType="com.miledock.module.app.controller.client.workspace.vo.WorkspaceRespVO">
+        WITH saved AS (
+            INSERT INTO app_workspace (owner_id, payload, creator, updater)
+            VALUES (#{ownerId}, CAST(#{payload} AS jsonb), #{ownerId}::text, #{ownerId}::text)
+            ON CONFLICT (owner_id)
+            DO UPDATE SET payload = EXCLUDED.payload,
+                          updater = EXCLUDED.updater,
+                          update_time = GREATEST(clock_timestamp(), app_workspace.update_time + INTERVAL '1 microsecond')
+            RETURNING owner_id, payload, create_time, update_time
+        )
+        SELECT <include refid="withVersion"/>
+        FROM saved
+    </select>
+</mapper>

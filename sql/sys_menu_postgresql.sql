@@ -68,7 +68,6 @@ WHERE r.code='super_admin' AND NOT r.deleted
 INSERT INTO public.sys_menu (parent_id,code,name,path,icon,permission_code,placement,group_name,requires_account,visible,sort,status) VALUES
   (0,'top-home','个人空间','/home','grid',NULL,'TOP',NULL,false,true,10,'ENABLED'),
   (0,'top-appcenter','应用中心','/appcenter','box',NULL,'TOP',NULL,false,true,20,'ENABLED'),
-  (0,'account-profile','个人信息','/profile','edit',NULL,'ACCOUNT',NULL,true,true,10,'ENABLED'),
   (0,'account-space','作品主页','/space','compass',NULL,'ACCOUNT',NULL,false,true,20,'ENABLED'),
   (0,'account-appcenter','应用中心','/appcenter','grid',NULL,'ACCOUNT',NULL,false,true,30,'ENABLED'),
   (0,'account-app-access','应用接入管理','/appAccess','gear','auth:app:query','ACCOUNT',NULL,true,true,40,'ENABLED'),
@@ -89,6 +88,11 @@ ON CONFLICT DO NOTHING;
 UPDATE public.sys_menu
 SET group_name = '系统管理', sort = 10, update_time = CURRENT_TIMESTAMP
 WHERE code = 'center-access' AND NOT deleted AND (group_name IS DISTINCT FROM '系统管理' OR sort <> 10);
+
+-- 存量库清理：个人信息页面已下线，软删除对应菜单，账号菜单不再展示
+UPDATE public.sys_menu
+SET deleted = true, visible = false, update_time = CURRENT_TIMESTAMP
+WHERE code = 'account-profile' AND NOT deleted;
 
 -- user 与 admin 授予全部工作台菜单（普通用户不含需权限项的应用接入管理在前端按 requiresAccount/permission 过滤；
 -- 此处给 user 仅公开菜单，给 admin 全部菜单）
