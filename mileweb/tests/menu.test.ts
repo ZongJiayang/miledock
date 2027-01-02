@@ -50,8 +50,8 @@ describe('menu helpers', () => {
     expect(isMenuRouteActive(null, '/systemUsers', null)).toBe(false)
   })
 
-  it('includes all 17 menus in fallback seeds with system management group', () => {
-    expect(FALLBACK_MENUS).toHaveLength(17)
+  it('includes all 18 menus in fallback seeds with system management group', () => {
+    expect(FALLBACK_MENUS).toHaveLength(18)
     const systemMenus = FALLBACK_MENUS.filter((item) => item.groupName === '系统管理')
     expect(systemMenus.map((item) => item.path)).toEqual([
       '/appAccess',

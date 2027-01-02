@@ -96,7 +96,7 @@ async function submit() {
           应用简介
           <textarea v-model="description" :maxlength="512" rows="3" placeholder="介绍这个应用的用途" />
         </label>
-        <AppIconPicker v-model="appearance" />
+        <AppIconPicker v-model="appearance" :app-code="app.appCode" :app-name="app.name" />
       </fieldset>
       <p v-if="formError" class="profile-error" role="alert">{{ formError }}</p>
       <div class="profile-actions">

@@ -3,8 +3,22 @@ import { onBeforeUnmount, ref } from 'vue'
 import Icon from '@/components/Icon.vue'
 import AppTileIcon from '@/components/AppTileIcon.vue'
 import type { AppAppearance } from '@/api/appCenter'
+import { galleryApi, type GalleryAsset } from '@/api/gallery'
+import { openGalleryPicker } from '@/composables/useGalleryPicker'
+import { useWorkspace } from '@/stores/workspace'
+import {
+  cropImageToSquarePng, galleryBlobToDataUrl,
+} from '@/modules/gallery/imageTools'
+
+const props = defineProps<{
+  /** 已保存应用的应用编码；创建流程没有编码时仅设置图标，不归档派生图标素材。 */
+  appCode?: string
+  /** 应用名称，用于生成图标素材名称与使用说明。 */
+  appName?: string
+}>()
 
 const appearance = defineModel<AppAppearance | null>({ required: true })
+const workspace = useWorkspace()
 const symbols = [
   ['box', '工具箱'],
   ['sparkles', '灵感'],
@@ -111,6 +125,62 @@ async function readImage(event: Event) {
     }
   }
 }
+
+// 从图库选择图标时先裁剪为 128×128 PNG 写入应用外观，再按需归档派生图标素材并登记引用。
+async function pickFromGallery() {
+  if (!workspace.isAccount) {
+    error.value = '登录后可从我的图库选择图标'
+    return
+  }
+  error.value = ''
+  const [asset] = await openGalleryPicker({ title: '选择应用图标', category: 'app' })
+  if (!asset) return
+  const id = ++requestId
+  reading.value = true
+  update()
+  try {
+    const source = await galleryApi.contentBlob(asset.id)
+    const png = await cropImageToSquarePng(source, 128)
+    if (id !== requestId) return
+    const dataUrl = await galleryBlobToDataUrl(png)
+    if (id !== requestId) return
+    mode.value = 'image'
+    image.value = dataUrl
+    void archiveGalleryIcon(asset, png)
+  } catch {
+    if (id === requestId) error.value = '无法读取所选图库图片，请换一张重试'
+  } finally {
+    if (id === requestId) {
+      reading.value = false
+      update()
+    }
+  }
+}
+
+// 仅对已保存的应用归档派生图标并登记引用，归档失败不影响图标立即生效。
+async function archiveGalleryIcon(source: GalleryAsset, png: Blob) {
+  const appCode = props.appCode
+  if (!appCode) return
+  try {
+    const baseName = (props.appName || source.name || 'icon').replace(/\.[^.]+$/, '')
+    const fileName = `${baseName}-图标.png`
+    const [created] = await galleryApi.upload(
+      [new File([png], fileName, { type: 'image/png' })],
+      [null],
+      { categoryCodes: ['icon'], sourceAssetId: source.id },
+    )
+    if (!created) return
+    await galleryApi.bindReference({
+      assetId: created.id,
+      businessType: 'app',
+      businessId: appCode,
+      businessObjectId: 'icon',
+      usageNote: `应用：${props.appName || appCode} 图标`,
+    })
+  } catch {
+    // 图标已经写入应用外观，素材归档与引用登记属于附加信息。
+  }
+}
 </script>
 
 <template>
@@ -184,9 +254,13 @@ async function readImage(event: Event) {
           <Icon name="image" :size="16" />
           {{ reading ? '正在读取图片…' : image ? '更换图片' : '选择图片' }}
         </button>
+        <button class="btn" type="button" :disabled="reading" @click="pickFromGallery">
+          <Icon name="pic" :size="16" />
+          从图库选择
+        </button>
       </div>
       <p v-if="error" role="alert">{{ error }}</p>
-      <p v-else class="hint">支持 PNG、JPG、WebP，最大 5 MiB。图片会裁成正方形。</p>
+      <p v-else class="hint">支持 PNG、JPG、WebP，最大 5 MiB；也可从我的图库选择。图片会裁成正方形。</p>
     </template>
   </fieldset>
 </template>
@@ -260,6 +334,9 @@ button[aria-pressed='true']:not(.swatch) {
   cursor: pointer;
 }
 .image-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
   margin-top: 10px;
 }
 .icon-picker p {

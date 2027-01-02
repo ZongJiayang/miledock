@@ -5,6 +5,7 @@ import Feedback from '@/components/Feedback.vue'
 import DesktopDialogs from '@/modules/desktop/DesktopDialogs.vue'
 import RunDialog from '@/runtime/RunDialog.vue'
 import LoginDialog from '@/modules/auth/LoginDialog.vue'
+import GalleryPicker from '@/modules/gallery/GalleryPicker.vue'
 import { useWorkspace } from '@/stores/workspace'
 import { useUi } from '@/stores/ui'
 
@@ -27,4 +28,5 @@ watch(
   <DesktopDialogs />
   <RunDialog />
   <LoginDialog v-if="ui.dialog === 'login'" />
+  <GalleryPicker />
 </template>

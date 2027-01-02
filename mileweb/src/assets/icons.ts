@@ -43,6 +43,7 @@ export const paths: Record<string, string> = {
   fullscreen: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
   maximize: 'M5 5h14v14H5z',
   restore: 'M8 8h11v11H8zM5 16V5h11',
+  check: 'M5 12.5l4.2 4.2L19 7',
   // 八齿外轮廓以 12,12 为中心，与 Icon 组件绘制的内圆同心。
   gear:
     'M10.1 4.6L10.6 2.5H13.4L13.9 4.6 15.9 5.5 17.7 4.3 19.7 6.3 18.5 8.1 ' +

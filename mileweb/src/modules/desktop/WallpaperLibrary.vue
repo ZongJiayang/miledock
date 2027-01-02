@@ -2,18 +2,23 @@
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
 import AppDialog from '@/components/AppDialog.vue'
 import Icon from '@/components/Icon.vue'
+import { galleryApi } from '@/api/gallery'
+import { openGalleryPicker } from '@/composables/useGalleryPicker'
 import { useUi } from '@/stores/ui'
+import { useWorkspace } from '@/stores/workspace'
 import {
   defaultWallpaper, loadWallpaperImage, presets, useWallpaper, type WallpaperChoice,
 } from '@/stores/wallpaper'
 import { prepareWallpaper } from './wallpaperUpload'
 
 const wallpaper = useWallpaper()
+const workspace = useWorkspace()
 const ui = useUi()
 const categories = [
   { id: 'preset', name: '内置壁纸', icon: 'pic' },
   { id: 'color', name: '纯色', icon: 'layers' },
   { id: 'local', name: '本地上传', icon: 'share' },
+  { id: 'gallery', name: '我的图库', icon: 'image' },
 ] as const
 const colors = [
   { name: '墨青', value: defaultWallpaper.color },
@@ -42,12 +47,15 @@ const canApply = computed(() => {
   const next = draft.value.choice
   if (next.kind === 'preset' && current.kind === 'preset') return next.id !== current.id
   if (next.kind === 'color' && current.kind === 'color') return next.color !== current.color
+  if (next.kind === 'gallery' && current.kind === 'gallery') return next.assetId !== current.assetId
   return true
 })
 
 function clearDraft() {
   const old = draft.value
-  if (old?.choice.kind === 'local' && old.src) URL.revokeObjectURL(old.src)
+  if ((old?.choice.kind === 'local' || old?.choice.kind === 'gallery') && old.src) {
+    URL.revokeObjectURL(old.src)
+  }
   draft.value = undefined
 }
 
@@ -114,14 +122,75 @@ function previewDefault() {
   pickColor(defaultWallpaper.color, '墨青')
 }
 
+// 从「我的图库」挑选壁纸：需登录后读取素材内容，选择结果作为壁纸副本保存在本地。
+async function pickFromGallery() {
+  if (!workspace.isAccount) {
+    error.value = '登录后可从我的图库选择壁纸。'
+    return
+  }
+  error.value = ''
+  const [asset] = await openGalleryPicker({ title: '选择壁纸', category: 'space' })
+  if (!asset) return
+  const ticket = ++request
+  loading.value = true
+  let objectUrl = ''
+  try {
+    const image = await galleryApi.contentBlob(asset.id)
+    if (ticket !== request) return
+    objectUrl = URL.createObjectURL(image)
+    await loadWallpaperImage(objectUrl)
+    if (ticket !== request) {
+      URL.revokeObjectURL(objectUrl)
+      return
+    }
+    clearDraft()
+    draft.value = {
+      choice: { kind: 'gallery', assetId: asset.id, name: asset.name, image },
+      name: asset.name,
+      src: objectUrl,
+    }
+  } catch (cause) {
+    if (objectUrl) URL.revokeObjectURL(objectUrl)
+    if (ticket === request) {
+      error.value = cause instanceof Error && cause.name === 'Error'
+        ? cause.message
+        : '无法读取图库图片，请重新选择。'
+    }
+  } finally {
+    if (ticket === request) loading.value = false
+  }
+}
+
 async function apply() {
   if (!canApply.value || !draft.value) return
   applying.value = true
   error.value = ''
+  const previous = wallpaper.choice
+  const next = draft.value.choice
   try {
-    await wallpaper.apply(draft.value.choice)
+    await wallpaper.apply(next)
     ui.close()
     ui.toast('壁纸已应用')
+    // 应用成功后再同步图库引用：登记失败不影响壁纸本身，下次应用会重新登记。
+    try {
+      if (next.kind === 'gallery') {
+        await galleryApi.bindReference({
+          assetId: next.assetId,
+          businessType: 'space',
+          businessId: 'wallpaper',
+          businessObjectId: 'home',
+          usageNote: '我的空间：壁纸',
+        })
+      } else if (previous.kind === 'gallery') {
+        await galleryApi.unbindReference({
+          businessType: 'space',
+          businessId: 'wallpaper',
+          businessObjectId: 'home',
+        })
+      }
+    } catch {
+      // 引用登记属于辅助信息，网络或登录态异常时保持壁纸可用。
+    }
   } catch {
     error.value = '壁纸保存失败，请检查浏览器存储空间后重试。'
   } finally {
@@ -199,7 +268,7 @@ async function apply() {
             自定义颜色
           </label>
         </div>
-        <div v-else class="library-upload">
+        <div v-else-if="category === 'local'" class="library-upload">
           <label class="upload-button">
             <Icon name="share" :size="17" /> 选择图片
             <input
@@ -210,6 +279,18 @@ async function apply() {
             />
           </label>
           <small>支持 JPG、PNG、WebP 和 AVIF，最大 20 MiB。图片保存在当前浏览器。</small>
+        </div>
+        <div v-else class="library-upload">
+          <button
+            type="button"
+            class="upload-button"
+            :disabled="applying || loading"
+            @click="pickFromGallery"
+          >
+            <Icon name="image" :size="17" />
+            {{ selected.kind === 'gallery' ? '更换图库图片' : '从我的图库选择' }}
+          </button>
+          <small>{{ workspace.isAccount ? '从我的图库挑选壁纸，使用位置会被记录。' : '登录后可访问我的图库。' }}</small>
         </div>
       </div>
     </div>

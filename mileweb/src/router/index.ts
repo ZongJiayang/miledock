@@ -23,6 +23,7 @@ const router = createRouter({
       component: appCenterPage,
       meta: { appCenter: true, auth: true, requiresSession: true },
     },
+    { path: '/gallery', component: appCenterPage, meta: { appCenter: true, auth: true, requiresSession: true } },
     { path: '/appAccess', component: appCenterPage, meta: { appCenter: true, auth: true, requiresSession: true } },
     { path: '/systemUsers', component: appCenterPage, meta: { appCenter: true, auth: true, requiresSession: true } },
     { path: '/systemRoles', component: appCenterPage, meta: { appCenter: true, auth: true, requiresSession: true } },

@@ -45,6 +45,8 @@ export type WallpaperChoice =
   | { kind: 'preset'; id: string }
   | { kind: 'color'; color: string }
   | { kind: 'local'; name: string; image: Blob }
+  // 图库壁纸同时保存素材 ID 与图片副本：断网或退出登录时仍可恢复，素材 ID 用于登记使用引用。
+  | { kind: 'gallery'; assetId: number; name: string; image: Blob }
 
 interface WallpaperView {
   name: string
@@ -61,6 +63,8 @@ function describeWallpaper(choice: WallpaperChoice): WallpaperView {
         color: choice.color,
       }
     case 'local':
+      return { name: choice.name, src: URL.createObjectURL(choice.image), color: defaultWallpaper.color }
+    case 'gallery':
       return { name: choice.name, src: URL.createObjectURL(choice.image), color: defaultWallpaper.color }
     case 'preset': {
       const legacy = oldThemes.find((entry) => entry.id === choice.id)
@@ -117,7 +121,7 @@ async function saveChoice(choice: WallpaperChoice) {
 }
 
 function releaseView(choice: WallpaperChoice, view: WallpaperView) {
-  if (choice.kind === 'local' && view.src) URL.revokeObjectURL(view.src)
+  if ((choice.kind === 'local' || choice.kind === 'gallery') && view.src) URL.revokeObjectURL(view.src)
 }
 
 async function prepareView(choice: WallpaperChoice) {

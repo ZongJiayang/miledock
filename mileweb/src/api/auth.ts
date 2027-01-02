@@ -37,6 +37,17 @@ interface RequestOptions {
   query?: Record<string, string | number>
 }
 
+/** 拼接用户端或管理端接口地址，供音视频/图片等需要自行发起请求的场景复用。 */
+export function apiUrl(
+  scope: 'clientApi' | 'adminApi',
+  path: string,
+  query?: Record<string, string | number>,
+): URL {
+  const url = new URL(`${BASE}/${scope}${path}`, location.origin)
+  for (const [key, value] of Object.entries(query ?? {})) url.searchParams.set(key, String(value))
+  return url
+}
+
 export async function request<T>({
   scope = 'clientApi',
   path,
@@ -44,8 +55,7 @@ export async function request<T>({
   body,
   query,
 }: RequestOptions): Promise<T> {
-  const url = new URL(`${BASE}/${scope}${path}`, location.origin)
-  for (const [key, value] of Object.entries(query ?? {})) url.searchParams.set(key, String(value))
+  const url = apiUrl(scope, path, query)
   const token = getToken()
   // 上传文件时由浏览器为 FormData 生成含分隔符的 Content-Type。
   const requestBody = body instanceof FormData ? body : JSON.stringify(body)

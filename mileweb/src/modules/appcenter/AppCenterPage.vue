@@ -24,6 +24,7 @@ const RolesPage = loadPanel(() => import('@/modules/system/RolesPage.vue'))
 const PermissionsPage = loadPanel(() => import('@/modules/system/PermissionsPage.vue'))
 const MenusPage = loadPanel(() => import('@/modules/system/MenusPage.vue'))
 const DefaultTagsPage = loadPanel(() => import('@/modules/system/DefaultTagsPage.vue'))
+const GalleryPage = loadPanel(() => import('@/modules/gallery/GalleryPage.vue'))
 
 // 应用中心各菜单共用一个内容滚动区，侧栏和顶栏始终保留。
 const route = useRoute()
@@ -75,6 +76,7 @@ type Page =
   | 'systemPermissions'
   | 'systemMenus'
   | 'systemDefaultTags'
+  | 'gallery'
 const menu = useMenu()
 // 侧栏由系统菜单配置驱动；跳过无路径的目录项，requiresAccount 项仅账密账号可见，分组按配置顺序保留。
 const centerGroups = computed(() => {
@@ -105,6 +107,7 @@ const page = computed<Page>(() => {
   if (route.path === '/systemPermissions') return 'systemPermissions'
   if (route.path === '/systemMenus') return 'systemMenus'
   if (route.path === '/systemDefaultTags') return 'systemDefaultTags'
+  if (route.path === '/gallery') return 'gallery'
   const section = currentSection.value
   return section === 'discover' || section === 'account' || section === 'preferences'
     ? section
@@ -181,6 +184,7 @@ const defaultCrumbs: Record<Page, string> = {
   systemPermissions: '权限管理',
   systemMenus: '菜单管理',
   systemDefaultTags: '默认标签管理',
+  gallery: '我的图库',
 }
 const crumb = computed(() => {
   const active = menu.list('APPCENTER').find((item) => isActiveItem(item))
@@ -692,6 +696,7 @@ function switchSettingsTab(tab: string) {
             <PermissionsPage v-else-if="page === 'systemPermissions'" />
             <MenusPage v-else-if="page === 'systemMenus'" />
             <DefaultTagsPage v-else-if="page === 'systemDefaultTags'" />
+            <GalleryPage v-else-if="page === 'gallery'" />
 
             <div v-else-if="page === 'discover'">
               <section class="settings-panel-card">
