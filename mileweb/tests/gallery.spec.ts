@@ -12,6 +12,8 @@ async function loginAt(page: Page, path: string, account: { username: string; pa
 }
 
 test('图库管理页支持筛选、文件夹、重命名、移动分类及刷新后保留', async ({ page }) => {
+  // 使用足够宽的视口，保证打开详情面板后素材卡片不会因变窄而换行，从而单独验证高度不跳动
+  await page.setViewportSize({ width: 1440, height: 900 })
   const account = await stubAuth(page)
   const gallery = await stubGallery(page, account.token)
   gallery.assets.push(
@@ -50,13 +52,21 @@ test('图库管理页支持筛选、文件夹、重命名、移动分类及刷�
   const folderRow = nav.locator('.gallery-folder-row', { hasText: '壁纸' })
   await expect(folderRow).toBeVisible()
 
-  // 打开详情：预览与信息
+  // 打开详情：预览与信息；左右两栏高度不因详情出现而跳动
   const detail = page.locator('.gallery-detail')
+  const catsBox = await nav.boundingBox()
+  const mainBox = await page.locator('.gallery-main').boundingBox()
   await page.locator('.gallery-card[data-name="春日山湖"] .gallery-card-open').click()
   await expect(detail).toBeVisible()
   await expect(detail.locator('.detail-name')).toHaveText('春日山湖')
   await expect(detail).toContainText('PNG')
   await expect(detail).toContainText('暂未被引用')
+  const catsBoxAfter = await nav.boundingBox()
+  const mainBoxAfter = await page.locator('.gallery-main').boundingBox()
+  const detailBox = await detail.boundingBox()
+  expect(catsBoxAfter?.height).toBeCloseTo(catsBox?.height ?? -1, 0)
+  // 主区按自身内容高度展示，不被右侧详情面板拉伸（详情面板明显高于主区内容）
+  expect(mainBoxAfter?.height ?? Infinity).toBeLessThan((detailBox?.height ?? 0) - 100)
 
   // 重命名
   await detail.getByRole('button', { name: '修改名称' }).click()

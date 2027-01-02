@@ -90,8 +90,8 @@
     display: grid;
     grid-template-columns: 172px minmax(0, 1fr);
     gap: 14px;
-    // 各列面板保持等高，避免打开详情或选中素材后左右高度不一致
-    align-items: stretch;
+    // 各列按自身内容高度展示：打开或关闭右侧详情时不拉伸其他列，避免布局纵向跳动
+    align-items: start;
     min-width: 0;
 
     &.has-detail {
