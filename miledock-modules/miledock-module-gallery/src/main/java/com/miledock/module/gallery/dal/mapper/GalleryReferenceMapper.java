@@ -16,6 +16,9 @@ public interface GalleryReferenceMapper {
     /** 批量查询多张素材的有效引用，用于删除保护时汇总使用位置。 */
     List<GalleryReferenceRespVO> listByAssets(@Param("ownerId") long ownerId, @Param("assetIds") List<Long> assetIds);
 
+    /** 管理端批量查询多张素材的有效引用，不限定账号。 */
+    List<GalleryReferenceRespVO> listByAssetsForAdmin(@Param("assetIds") List<Long> assetIds);
+
     /** 查询指定业务位置当前的有效引用，不存在时返回 null。 */
     GalleryReferenceRespVO findAtPosition(@Param("ownerId") long ownerId,
                                           @Param("businessType") String businessType,

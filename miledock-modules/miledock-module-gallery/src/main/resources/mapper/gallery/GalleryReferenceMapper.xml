@@ -20,6 +20,14 @@
         ORDER BY r.asset_id ASC, r.create_time ASC, r.id ASC
     </select>
 
+    <select id="listByAssetsForAdmin" resultType="com.miledock.module.gallery.controller.client.reference.vo.GalleryReferenceRespVO">
+        SELECT <include refid="columns"/>
+        FROM gallery_asset_reference r
+        WHERE NOT r.deleted
+          AND r.asset_id IN <foreach collection="assetIds" item="assetId" open="(" separator="," close=")">#{assetId}</foreach>
+        ORDER BY r.asset_id ASC, r.create_time ASC, r.id ASC
+    </select>
+
     <select id="findAtPosition" resultType="com.miledock.module.gallery.controller.client.reference.vo.GalleryReferenceRespVO">
         SELECT <include refid="columns"/>
         FROM gallery_asset_reference r

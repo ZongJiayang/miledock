@@ -2,9 +2,10 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.miledock.module.gallery.dal.mapper.GalleryFolderMapper">
     <sql id="columns">
-        f.id, f.name, f.parent_id, f.category_code, f.sort, f.create_time, f.update_time,
+        f.id, f.name, f.parent_id, f.category_code, f.sort,
         (SELECT count(*) FROM gallery_asset a WHERE a.folder_id = f.id AND a.owner_id = f.owner_id
-            AND NOT a.deleted) AS asset_count
+            AND NOT a.deleted) AS asset_count,
+        f.create_time, f.update_time
     </sql>
 
     <select id="listByOwner" resultType="com.miledock.module.gallery.controller.client.folder.vo.GalleryFolderRespVO">

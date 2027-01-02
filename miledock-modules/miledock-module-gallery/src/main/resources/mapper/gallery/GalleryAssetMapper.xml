@@ -4,8 +4,9 @@
     <sql id="rowColumns">
         a.id, a.owner_id, a.name, a.original_file_name, a.file_type, a.mime_type, a.file_size, a.width, a.height,
         a.category_codes::text AS category_codes_json, a.folder_id, a.storage_key, a.thumbnail_key, a.status,
-        a.source_asset_id, a.create_time, a.update_time,
-        (SELECT count(*) FROM gallery_asset_reference r WHERE r.asset_id = a.id AND NOT r.deleted) AS reference_count
+        a.source_asset_id,
+        (SELECT count(*) FROM gallery_asset_reference r WHERE r.asset_id = a.id AND NOT r.deleted) AS reference_count,
+        a.create_time, a.update_time
     </sql>
 
     <sql id="filters">
@@ -91,5 +92,84 @@
         UPDATE gallery_asset
         SET folder_id = NULL, updater = #{operator}, update_time = clock_timestamp()
         WHERE owner_id = #{ownerId} AND folder_id = #{folderId} AND NOT deleted
+    </update>
+
+    <!-- 管理端素材列：顺序与 GalleryAdminAssetRow 构造参数一致，末尾附带所属文件夹名称。 -->
+    <sql id="adminColumns">
+        a.id, a.owner_id, a.name, a.original_file_name, a.file_type, a.mime_type, a.file_size, a.width, a.height,
+        a.category_codes::text AS category_codes_json, a.folder_id, a.storage_key, a.thumbnail_key, a.status,
+        a.source_asset_id,
+        (SELECT count(*) FROM gallery_asset_reference r WHERE r.asset_id = a.id AND NOT r.deleted) AS reference_count,
+        a.create_time, a.update_time, f.name AS folder_name
+    </sql>
+
+    <sql id="adminFilters">
+        NOT a.deleted
+        <if test="ownerId != null">
+            AND a.owner_id = #{ownerId}
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND (a.name ILIKE '%' || #{keyword} || '%' OR a.original_file_name ILIKE '%' || #{keyword} || '%')
+        </if>
+        <if test="fileType != null and fileType != ''">
+            AND a.file_type = #{fileType}
+        </if>
+        <if test="uncategorized">
+            AND jsonb_array_length(a.category_codes) = 0
+        </if>
+        <if test="categoryJson != null and categoryJson != ''">
+            AND a.category_codes @&gt; CAST(#{categoryJson} AS jsonb)
+        </if>
+    </sql>
+
+    <select id="listForAdmin" resultType="com.miledock.module.gallery.service.asset.GalleryAdminAssetRow">
+        SELECT <include refid="adminColumns"/>
+        FROM gallery_asset a
+        LEFT JOIN gallery_folder f ON f.id = a.folder_id AND f.owner_id = a.owner_id AND NOT f.deleted
+        WHERE <include refid="adminFilters"/>
+        ORDER BY
+        <choose>
+            <when test="sort == 'oldest'">a.create_time ASC, a.id ASC</when>
+            <when test="sort == 'name'">a.name ASC, a.id ASC</when>
+            <otherwise>a.create_time DESC, a.id DESC</otherwise>
+        </choose>
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countForAdmin" resultType="long">
+        SELECT count(*)
+        FROM gallery_asset a
+        WHERE <include refid="adminFilters"/>
+    </select>
+
+    <select id="listByIdsForAdmin" resultType="com.miledock.module.gallery.service.asset.GalleryAdminAssetRow">
+        SELECT <include refid="adminColumns"/>
+        FROM gallery_asset a
+        LEFT JOIN gallery_folder f ON f.id = a.folder_id AND f.owner_id = a.owner_id AND NOT f.deleted
+        WHERE NOT a.deleted AND a.id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ORDER BY a.id ASC
+    </select>
+
+    <select id="findByIdForAdmin" resultType="com.miledock.module.gallery.service.asset.GalleryAdminAssetRow">
+        SELECT <include refid="adminColumns"/>
+        FROM gallery_asset a
+        LEFT JOIN gallery_folder f ON f.id = a.folder_id AND f.owner_id = a.owner_id AND NOT f.deleted
+        WHERE a.id = #{id} AND NOT a.deleted
+    </select>
+
+    <select id="listOwners" resultType="com.miledock.module.gallery.service.asset.GalleryAdminOwnerRow">
+        SELECT owner_id, count(*)::int8 AS asset_count
+        FROM gallery_asset
+        WHERE NOT deleted
+        GROUP BY owner_id
+        ORDER BY asset_count DESC, owner_id ASC
+    </select>
+
+    <update id="markDeletedForAdmin">
+        UPDATE gallery_asset
+        SET deleted = true, status = 'DELETED', updater = #{operator}, update_time = clock_timestamp()
+        WHERE NOT deleted AND id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
     </update>
 </mapper>

@@ -17,6 +17,7 @@ import com.miledock.module.gallery.dal.mapper.GalleryReferenceMapper;
 import com.miledock.module.gallery.service.image.DetectedImage;
 import com.miledock.module.gallery.service.image.GalleryImageInspector;
 import com.miledock.module.gallery.service.storage.GalleryStorage;
+import com.miledock.module.gallery.service.support.GalleryCategoryCodec;
 import com.miledock.module.gallery.service.support.GalleryOwner;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -107,7 +108,7 @@ public class GalleryAssetServiceImpl implements GalleryAssetService {
         require(files.size() <= MAX_FILES, TOO_MANY_FILES);
         if (folderId != null) require(folders.findById(ownerId, folderId) != null, FOLDER_NOT_FOUND);
         if (sourceAssetId != null) require(assets.findById(ownerId, sourceAssetId) != null, SOURCE_NOT_FOUND);
-        String codesJson = toJson(normalizeCategories(categoryCodes));
+        String codesJson = GalleryCategoryCodec.toJson(normalizeCategories(categoryCodes));
         List<GalleryAssetRow> created = new ArrayList<>();
         List<String> writtenKeys = new ArrayList<>();
         try {
@@ -155,7 +156,7 @@ public class GalleryAssetServiceImpl implements GalleryAssetService {
         long ownerId = owner.requireOwnerId();
         require(assets.findById(ownerId, request.id()) != null, HTTP_404);
         String name = normalizeName(request.name());
-        String codesJson = toJson(normalizeCategories(request.categoryCodes()));
+        String codesJson = GalleryCategoryCodec.toJson(normalizeCategories(request.categoryCodes()));
         if (request.folderId() != null) require(folders.findById(ownerId, request.folderId()) != null, FOLDER_NOT_FOUND);
         require(assets.update(ownerId, request.id(), name, codesJson, request.folderId()) > 0, HTTP_404);
         GalleryAssetRow updated = assets.findById(ownerId, request.id());
@@ -232,7 +233,8 @@ public class GalleryAssetServiceImpl implements GalleryAssetService {
 
     private GalleryAssetRespVO toResp(GalleryAssetRow row) {
         return new GalleryAssetRespVO(row.id(), row.name(), row.originalFileName(), row.fileType(),
-                row.mimeType(), row.fileSize(), row.width(), row.height(), parseCategories(row.categoryCodesJson()),
+                row.mimeType(), row.fileSize(), row.width(), row.height(),
+                GalleryCategoryCodec.parse(row.categoryCodesJson()),
                 row.folderId(), row.sourceAssetId(), row.status(),
                 row.referenceCount() == null ? 0 : row.referenceCount(), row.createTime(), row.updateTime());
     }
@@ -283,27 +285,6 @@ public class GalleryAssetServiceImpl implements GalleryAssetService {
         }
         require(codes.size() <= 8, INVALID_CATEGORY);
         return List.copyOf(codes.keySet());
-    }
-
-    private String toJson(List<String> codes) {
-        return codes.stream().map(code -> "\"" + code + "\"").collect(Collectors.joining(",", "[", "]"));
-    }
-
-    private List<String> parseCategories(String json) {
-        if (json == null) return List.of();
-        String body = json.strip();
-        if (body.startsWith("[")) body = body.substring(1);
-        if (body.endsWith("]")) body = body.substring(0, Math.max(0, body.length() - 1));
-        if (body.isBlank()) return List.of();
-        List<String> codes = new ArrayList<>();
-        for (String part : body.split(",")) {
-            String code = part.strip();
-            if (code.length() >= 2 && code.startsWith("\"") && code.endsWith("\"")) {
-                code = code.substring(1, code.length() - 1);
-            }
-            if (!code.isEmpty()) codes.add(code);
-        }
-        return List.copyOf(codes);
     }
 
     private String sanitizeFileName(String raw, String extension) {
