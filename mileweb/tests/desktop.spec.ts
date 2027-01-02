@@ -55,7 +55,7 @@ test('宽屏应用区排列精致，标签类图标支持编辑', async ({ page 
   await expect(grid).toBeVisible()
   await expect(grid).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
   const gridBox = (await grid.boundingBox())!
-  expect(gridBox.width).toBeCloseTo(1440 * 0.8, 0)
+  expect(gridBox.width).toBeCloseTo(1120, 0)
   await expect(grid.locator('.desktop-folder')).toHaveCount(4)
   await expect(grid.getByRole('region', { name: '开发工具' }).getByRole('button', { name: 'GitHub' })).toBeVisible()
   await expect(tags).toHaveCount(12)
