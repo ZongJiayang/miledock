@@ -403,7 +403,9 @@
   .gallery-grid {
     display: grid;
     align-content: start;
-    grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+    // 卡片使用固定列宽，打开详情后主区变窄只减少每行列数，不改变卡片尺寸，避免布局跳动
+    grid-template-columns: repeat(auto-fill, 170px);
+    justify-content: start;
     gap: 12px;
     transition: opacity 0.15s ease;
 
@@ -468,7 +470,8 @@
 
   .gallery-thumb {
     display: block;
-    aspect-ratio: 4 / 3;
+    // 固定缩略图高度，避免卡片宽度变化时高度随比例缩放
+    height: 128px;
     background: var(--glass-input);
   }
 
@@ -1028,6 +1031,10 @@
 }
 
 @media (max-width: 860px) {
+  .app-center-page .gallery-grid {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  }
+
   .app-center-page .gallery-body,
   .app-center-page .gallery-body.has-detail {
     grid-template-columns: minmax(0, 1fr);

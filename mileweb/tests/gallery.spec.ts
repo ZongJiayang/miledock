@@ -56,6 +56,7 @@ test('图库管理页支持筛选、文件夹、重命名、移动分类及刷�
   const detail = page.locator('.gallery-detail')
   const catsBox = await nav.boundingBox()
   const mainBox = await page.locator('.gallery-main').boundingBox()
+  const cardBox = await page.locator('.gallery-card[data-name="春日山湖"]').boundingBox()
   await page.locator('.gallery-card[data-name="春日山湖"] .gallery-card-open').click()
   await expect(detail).toBeVisible()
   await expect(detail.locator('.detail-name')).toHaveText('春日山湖')
@@ -64,7 +65,12 @@ test('图库管理页支持筛选、文件夹、重命名、移动分类及刷�
   const catsBoxAfter = await nav.boundingBox()
   const mainBoxAfter = await page.locator('.gallery-main').boundingBox()
   const detailBox = await detail.boundingBox()
+  const cardBoxAfter = await page.locator('.gallery-card[data-name="春日山湖"]').boundingBox()
   expect(catsBoxAfter?.height).toBeCloseTo(catsBox?.height ?? -1, 0)
+  // 卡片尺寸固定：打开详情后主区变窄只影响列数，卡片尺寸与主区高度均不跳动
+  expect(cardBoxAfter?.width).toBeCloseTo(cardBox?.width ?? -1, 0)
+  expect(cardBoxAfter?.height).toBeCloseTo(cardBox?.height ?? -1, 0)
+  expect(mainBoxAfter?.height).toBeCloseTo(mainBox?.height ?? -1, 0)
   // 主区按自身内容高度展示，不被右侧详情面板拉伸（详情面板明显高于主区内容）
   expect(mainBoxAfter?.height ?? Infinity).toBeLessThan((detailBox?.height ?? 0) - 100)
 
